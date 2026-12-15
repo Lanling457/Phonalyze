@@ -1,0 +1,92 @@
+body.listening #lyricStrip,body.listening #lyrics { display:none }
+#lyrics { font-size:15px; font-weight:600 }
+#lyricStrip { flex:none; border-top:1px solid var(--border) }
+#lyOpen {
+  width:100%; height:51px; padding:0 22px; border-radius:0;
+  display:grid; grid-template-columns:96px minmax(0,1fr) 96px;
+  color:var(--muted); font-size:13px;
+}
+#lyOpen:active { transform:none }
+#lyOpen:focus-visible { outline-offset:-3px }
+#lyOpen:hover { background:#ffffff04; color:var(--lav) }
+.ly-label,.ly-more { display:flex; align-items:center; gap:8px }
+.ly-label svg { width:16px; height:16px; color:var(--lav) }
+.ly-more { justify-content:flex-end }
+.ly-more svg { width:15px; height:15px; transform:rotate(180deg) }
+#lyCurrent {
+  font-weight:600; font-size:18px; line-height:1.6; letter-spacing:.07em;
+  text-align:center; color:#e0d7fc; overflow:hidden; text-overflow:ellipsis;
+}
+.ly-sung { color:#79ddcf }
+.ly-syllable { color:#8dffed; text-shadow:0 0 10px #5cead745 }
+.ly-next { color:#c1bfd0 }
+
+#lyricsPanel {
+  width:min(610px,94vw); height:min(590px,88dvh); max-height:95dvh;
+  border-radius:18px; padding:0; background:var(--card);
+}
+#lyricsPanel[open] { display:flex; flex-direction:column }
+.ly-head,.ly-tools,.ly-player,.ly-shift { display:flex; align-items:center; gap:10px }
+.ly-head { padding:20px 18px 18px 24px; border-bottom:1px solid var(--border) }
+.ly-name { flex:1; min-width:0 }
+#lyTitle { font-size:18px }
+#lyName { margin-top:4px; color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#lyricsPanel .btn { height:33px; padding:0 11px; font-size:13px; gap:6px }
+#lyricsPanel .btn svg { width:16px; height:16px }
+#lyList,#lyText { scrollbar-color:#444653 transparent; scrollbar-width:thin; overscroll-behavior:contain }
+#lyList {
+  position:relative; flex:1; min-height:90px; overflow:auto; padding:22px 14px;
+  background:linear-gradient(180deg,#181920,#15161d);
+}
+#lyList button {
+  width:100%; display:grid; grid-template-columns:66px minmax(0,1fr) 66px;
+  white-space:pre-wrap; overflow-wrap:anywhere; min-height:54px;
+  font-size:16px; padding:12px; color:#a7a7b6; letter-spacing:.03em; line-height:1.65;
+}
+#lyList button:hover { background:#ffffff07; color:var(--fg) }
+#lyList button:active { transform:none }
+#lyList time { font:12px var(--num); letter-spacing:0; text-align:left; color:#9092a5 }
+#lyList button[aria-current] { color:#dfd5ff; background:#b59bff12; font-weight:600; font-size:18px }
+#lyList button[aria-current] time { color:var(--lav) }
+#lyEditor { flex:1; min-height:235px; display:flex; flex-direction:column; padding:0 22px 16px; gap:12px }
+#lyEditor p { margin:12px 0 0 }
+#lyText {
+  flex:1; width:100%; min-height:86px; resize:none; user-select:text; font:15px/28px "Segoe UI","Microsoft YaHei UI",sans-serif;
+  background:#121319; color:var(--fg); border-radius:10px; padding:12px 14px; border:1px solid var(--line);
+}
+#lyText:focus { outline:none; border-color:var(--lav) }
+.ly-tools { flex-wrap:wrap; gap:8px }
+#lyCancel { margin-left:auto }
+#lyRemove { padding:6px; color:var(--muted); font-size:13px }
+#lyRemove:hover { color:#f9b5c1 }
+#lyStatus { font-size:13px; color:#dfd5ff; padding:8px 20px; text-align:center; background:#b59bff0e }
+.ly-player { padding:16px 22px; border-top:1px solid var(--border); gap:13px }
+#lyPlay { background:var(--lav); color:#231840; width:36px; height:36px; flex:none; border-radius:50% }
+#lyPlay svg { width:15px; height:15px }
+#lyClock { font:600 14px var(--num); min-width:57px }
+#lySeek { flex:1; min-width:30px }
+.ly-shift { margin-left:6px; gap:3px; color:var(--muted); font-size:13px }
+.ly-shift>span { margin-right:6px }
+.ly-shift button { color:#e2ddf6; background:#ffffff08; border-radius:6px; height:28px; min-width:28px; font-size:17px }
+.ly-shift button:hover { background:#ffffff14 }
+#lyDelay { font:600 13px var(--num); min-width:54px; padding:0 5px }
+@media (max-height:760px) {
+  #lyOpen { height:43px }
+  #lyCurrent { font-size:16px }
+}
+@media (max-width:600px) {
+  #lyOpen { grid-template-columns:57px minmax(0,1fr) 57px; padding:0 12px; gap:4px; font-size:12px }
+  #lyCurrent { font-size:16px }
+  .ly-label svg,.ly-more svg,.ly-head .btn svg,.ly-shift>span { display:none }
+  #lyricsPanel { width:96vw; max-width:96vw }
+  #lyricsPanel .btn { font-size:12px; padding:0 8px; height:30px }
+  #lyTitle { font-size:15px }
+  .ly-head,.ly-player { gap:6px; padding:14px 12px }
+  #lyList { padding:10px 8px }
+  #lyList button { grid-template-columns:60px minmax(0,1fr); padding:10px 6px; text-align:left; font-size:15px }
+  #lyList button[aria-current] { font-size:16px }
+  #lyEditor { padding:0 12px 14px; min-height:278px }
+  .ly-tools { gap:5px }
+  #lyRemove { order:3 }
+  #lyPlay { width:30px; height:30px }
+}

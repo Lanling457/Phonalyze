@@ -1,0 +1,539 @@
+//! Offline predominant melody tracking. All frequencies stay continuous until
+//! display/export. A silent frame keeps its timestamp and has zero Hz.
+use rayon::prelude::*;
+use rustfft::{num_complex::Complex32, Fft, FftPlanner};
+use serde::Serialize;
+use std::{
+    borrow::Cow,
+    f32::consts::{PI, TAU},
+    sync::{Arc, OnceLock},
+};
+
+const HOP_MS: usize = 16;
+pub const HOP: f64 = HOP_MS as f64 / 1000.0;
+const MIN_HZ: f32 = 58.0;
+const MAX_HZ: f32 = 1250.0;
+const HARMONICS: [f32; 11] = [0., 1., 0.82, 0.7, 0.57, 0.48, 0.41, 0.36, 0.32, 0.28, 0.25];
+const BLOCK: usize = 128;
+const WORKERS: usize = 4;
+const CHOICES: usize = 6;
+
+#[derive(Debug, Serialize, Clone, Copy, Default)]
+pub struct Frame {
+    pub time: f64,
+    pub hz: f32,
+    pub confidence: f32,
+}
+
+// Share a bounded pool across files. Short recordings and single-core hosts
+// can run directly on the caller's analysis thread.
+fn pool() -> Option<&'static rayon::ThreadPool> {
+    static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
+    POOL.get_or_init(|| {
+        let cores = std::thread::available_parallelism().ok()?.get();
+        if cores <= 2 {
+            return None;
+        }
+        rayon::ThreadPoolBuilder::new()
+            .num_threads((cores - 1).min(WORKERS))
+            .thread_name(|i| format!("pitch-{i}"))
+            .build()
+            .ok()
+    })
+    .as_ref()
+}
+
+struct Plan {
+    step: usize,
+    rate: f64,
+    taps: Vec<f32>,
+    window: Vec<f32>,
+    fft: Arc<dyn Fft<f32>>,
+}
+
+impl Plan {
+    fn new(sample_rate: u32) -> Self {
+        let step = ((sample_rate as f64 / 10000.).round() as usize).max(1);
+        let rate = sample_rate as f64 / step as f64;
+        // Low pass before decimation to keep high partials out of the F0 band.
+        // The final zero tap of the windowed sinc can be omitted.
+        let half = (step * 4) as i32;
+        let mut taps: Vec<_> = (-half..half)
+            .map(|i| {
+                let x = PI * i as f32 / step as f32;
+                let sinc = if i == 0 {
+                    1.
+                } else {
+                    (0.86 * x).sin() / (0.86 * x)
+                };
+                sinc * (1. + (0.25 * x).cos())
+            })
+            .collect();
+        let gain = taps.iter().sum::<f32>();
+        for tap in &mut taps {
+            *tap /= gain;
+        }
+        let n = (0.060 * rate).round() as usize;
+        let window = (0..n)
+            .map(|i| 0.5 - 0.5 * (TAU * i as f32 / n as f32).cos())
+            .collect();
+        let size = (n + n.div_ceil(2)).next_power_of_two();
+        let fft = FftPlanner::new().plan_fft_forward(size);
+        Self {
+            step,
+            rate,
+            taps,
+            window,
+            fft,
+        }
+    }
+
+    fn decimate<'a>(&self, input: &'a [f32], start: usize, end: usize) -> Cow<'a, [f32]> {
+        if self.step == 1 {
+            return Cow::Borrowed(&input[start..end]);
+        }
+        let half = self.taps.len() / 2;
+        let output = (start..end)
+            .map(|i| {
+                let center = i * self.step;
+                let samples = &input[center.saturating_sub(half)..(center + half).min(input.len())];
+                let taps = &self.taps[half.saturating_sub(center)..];
+                samples.iter().zip(taps).map(|(x, h)| x * h).sum()
+            })
+            .collect();
+        Cow::Owned(output)
+    }
+
+    // Each block owns its overlapping PCM margin and reuses a single workspace.
+    // All positions use the original timeline, including at block boundaries.
+    fn block(&self, samples: &[f32], first: usize, rows: &mut [Row]) {
+        let n = samples.len().div_ceil(self.step);
+        let len = self.window.len().min(n);
+        let start = |i: usize| {
+            let center = (i as f64 * HOP * self.rate).round() as usize;
+            center.saturating_sub(len / 2).min(n - len)
+        };
+        let left = start(first);
+        let right = start(first + rows.len() - 1) + len;
+        let signal = self.decimate(samples, left, right);
+        let mut work = Workspace::new(self);
+        for (i, row) in rows.iter_mut().enumerate() {
+            let offset = start(first + i) - left;
+            work.measure(self, &signal[offset..offset + len], row);
+        }
+    }
+}
+
+struct Peak {
+    hz: f32,
+    energy: f32,
+    weight: f32,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Candidate {
+    hz: f32,
+    confidence: f32,
+    score: f32,
+    prev: u8,
+}
+
+#[derive(Clone, Default)]
+struct Row {
+    choices: [Candidate; CHOICES],
+    len: usize,
+}
+
+struct Workspace {
+    fft: Vec<Complex32>,
+    scratch: Vec<Complex32>,
+    power: Vec<f32>,
+    peaks: Vec<Peak>,
+    candidates: Vec<Candidate>,
+}
+
+impl Workspace {
+    fn new(plan: &Plan) -> Self {
+        let n = plan.fft.len();
+        Self {
+            fft: vec![Complex32::default(); n],
+            scratch: vec![Complex32::default(); plan.fft.get_inplace_scratch_len()],
+            power: vec![0.; n / 2],
+            peaks: Vec::with_capacity(n / 4),
+            candidates: Vec::with_capacity(48),
+        }
+    }
+
+    fn measure(&mut self, plan: &Plan, samples: &[f32], row: &mut Row) {
+        let mean = samples.iter().sum::<f32>() / samples.len() as f32;
+        let mut energy = 0.;
+        self.fft.fill(Complex32::default());
+        for ((z, x), w) in self.fft.iter_mut().zip(samples).zip(&plan.window) {
+            z.re = (x - mean) * w;
+            energy += z.re * z.re;
+        }
+        if !energy.is_finite() || energy < plan.window.len() as f32 * 3e-8 {
+            return;
+        }
+        plan.fft
+            .process_with_scratch(&mut self.fft, &mut self.scratch);
+
+        let bin = plan.rate as f32 / self.fft.len() as f32;
+        let first = (MIN_HZ / bin) as usize;
+        let last = ((0.43 * plan.rate as f32).min(4200.) / bin) as usize;
+        let mut total = 0.;
+        for i in first - 1..=last + 1 {
+            self.power[i] = self.fft[i].norm_sqr();
+            total += self.power[i];
+        }
+        // Peak height for a single sinusoid under a Hann window.
+        let unit = total * 2. * plan.window.len() as f32 / (3. * self.fft.len() as f32);
+        if unit < 1e-8 || !unit.is_finite() {
+            return;
+        }
+        self.peaks.clear();
+        for i in first..=last {
+            let p = self.power[i];
+            if p < unit * 0.001 || p < self.power[i - 1] || p <= self.power[i + 1] {
+                continue;
+            }
+            // Sub-bin interpolation of a parabola in log power.
+            let left = ((self.power[i - 1] + 1e-24) / p).ln();
+            let right = ((self.power[i + 1] + 1e-24) / p).ln();
+            let offset = 0.5 * (left - right) / (left + right).min(-f32::EPSILON);
+            let hz = (i as f32 + offset) * bin;
+            if hz < MIN_HZ - 1. {
+                continue;
+            }
+            let energy = (p * (0.25 * (right - left) * offset).exp() / unit).min(1.);
+            self.peaks.push(Peak {
+                hz,
+                energy,
+                weight: 0.,
+            });
+        }
+        self.peaks
+            .sort_unstable_by(|a, b| b.energy.total_cmp(&a.energy));
+        if self.peaks.is_empty() || self.peaks[0].energy < 0.08 {
+            return;
+        }
+        self.peaks.truncate(24);
+        for peak in &mut self.peaks {
+            peak.weight = peak.energy.powf(0.4);
+        }
+        self.candidates.clear();
+        for p in self.peaks.iter().take(12) {
+            for divisor in 1..=4 {
+                let root = p.hz / divisor as f32;
+                if !(MIN_HZ..=MAX_HZ).contains(&root) {
+                    continue;
+                }
+                let Some(candidate) = evaluate(root, &self.peaks) else {
+                    continue;
+                };
+                let hz = candidate.hz;
+                if let Some(old) = self
+                    .candidates
+                    .iter_mut()
+                    .find(|c| (c.hz - hz).abs() < 0.012 * hz)
+                {
+                    if candidate.score > old.score {
+                        *old = candidate;
+                    }
+                } else {
+                    self.candidates.push(candidate);
+                }
+            }
+        }
+        self.candidates
+            .sort_unstable_by(|a, b| b.score.total_cmp(&a.score));
+        row.len = self.candidates.len().min(CHOICES);
+        row.choices[..row.len].copy_from_slice(&self.candidates[..row.len]);
+    }
+}
+
+// Match at most one peak per harmonic and use the partials to refine F0.
+fn evaluate(root: f32, peaks: &[Peak]) -> Option<Candidate> {
+    let mut mask = 0u16;
+    let (mut score, mut explained, mut weight, mut weighted_hz) = (0., 0., 0., 0.);
+    for p in peaks {
+        let h = (p.hz / root + 0.5) as usize;
+        if h == 0 || h >= HARMONICS.len() || mask & (1 << h) != 0 {
+            continue;
+        }
+        let err = (p.hz - h as f32 * root).abs() / (0.31 * root).min(8. + 0.016 * p.hz);
+        if err > 1. {
+            continue;
+        }
+        let fit = 1. - err * err * 0.85;
+        mask |= 1 << h;
+        score += fit * p.weight * HARMONICS[h];
+        explained += fit * p.energy;
+        let w = fit * p.energy / (1. + p.hz / 1000.);
+        weighted_hz += w * p.hz;
+        weight += w * h as f32;
+    }
+    if explained < 0.15 {
+        return None;
+    }
+    if mask & 2 == 0 {
+        // A missing fundamental needs evidence from both odd and even harmonics.
+        if mask & 0xAAAA == 0 || mask & 0x5555 == 0 {
+            return None;
+        }
+        score *= 0.89;
+    }
+    let hz = weighted_hz / weight;
+    // A bass instrument can coincide with a subharmonic of the melody.
+    // Only bias toward the vocal range in a mix.
+    if explained < 0.97 {
+        if hz < 170. {
+            score *= 0.4 + 0.6 * hz / 170.;
+        }
+        if peaks[0].hz > root * 1.5 && peaks[0].energy > explained * 0.65 {
+            score *= 0.88;
+        }
+    }
+    Some(Candidate {
+        hz,
+        confidence: ((explained.sqrt() - 0.24) / 0.75).min(1.),
+        score,
+        prev: 0,
+    })
+}
+
+fn distance(a: f32, b: f32) -> f32 {
+    (12. * (a / b).log2()).abs()
+}
+
+// Viterbi in log space. Convert each candidate's local score to a path cost.
+// Normalizing the row keeps fine intonation differences meaningful on long tracks.
+fn track(rows: &mut [Row]) {
+    let mut previous: &[Candidate] = &[];
+    for row in rows {
+        let reference = row.choices[0].score;
+        let current = &mut row.choices[..row.len];
+        let mut minimum = f32::INFINITY;
+        for c in current.iter_mut() {
+            let mut cost = if previous.is_empty() {
+                0.
+            } else {
+                f32::INFINITY
+            };
+            for (i, p) in previous.iter().enumerate() {
+                let jump = (distance(c.hz, p.hz) - 0.15).max(0.);
+                let trial = p.score + (0.28 * jump.min(2.) + 0.09 * jump).min(2.);
+                if trial < cost {
+                    c.prev = i as u8;
+                    cost = trial;
+                }
+            }
+            c.score = cost + (reference / c.score).ln();
+            minimum = minimum.min(c.score);
+        }
+        for c in current.iter_mut() {
+            c.score -= minimum;
+        }
+        previous = current;
+    }
+}
+
+fn trace(rows: &[Row]) -> Vec<Frame> {
+    let mut result = vec![Frame::default(); rows.len()];
+    let mut best = None;
+    for (i, row) in rows.iter().enumerate().rev() {
+        let frame = &mut result[i];
+        frame.time = i as f64 * HOP;
+        if row.len == 0 {
+            best = None;
+            continue;
+        }
+        let index = best.unwrap_or_else(|| {
+            row.choices[..row.len]
+                .iter()
+                .position(|c| c.score == 0.)
+                .unwrap_or(0)
+        });
+        let c = row.choices[index];
+        frame.hz = c.hz;
+        frame.confidence = c.confidence;
+        best = Some(c.prev as usize);
+    }
+    // Remove isolated spikes without flattening intentional vibrato.
+    for i in 1..result.len().saturating_sub(1) {
+        let (a, b, c) = (result[i - 1], result[i], result[i + 1]);
+        if a.hz == 0. && c.hz == 0. {
+            result[i].hz = 0.;
+            result[i].confidence = 0.;
+        } else if a.hz > 0.
+            && c.hz > 0.
+            && distance(a.hz, c.hz) < 0.8
+            && (b.hz == 0. || (distance(a.hz, b.hz) > 1. && distance(c.hz, b.hz) > 1.))
+        {
+            result[i].hz = (a.hz * c.hz).sqrt();
+            result[i].confidence = 0.7 * a.confidence.min(c.confidence);
+        }
+    }
+    result
+}
+
+/// Analyze normalized mono PCM. Progress callbacks run on the calling thread.
+/// Returning false from any callback cancels the operation.
+pub fn analyze(
+    samples: &[f32],
+    sample_rate: u32,
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<Frame>, String> {
+    if sample_rate < 4000 {
+        return Err("采样率过低，无法检测音高".into());
+    }
+    let mut report = |p| {
+        if progress(p) {
+            Ok(())
+        } else {
+            Err(String::from("分析已取消"))
+        }
+    };
+    report(0.)?;
+    let count = (samples.len() * 1000).div_ceil(sample_rate as usize * HOP_MS);
+    let plan = Plan::new(sample_rate);
+    let mut rows = vec![Row::default(); count];
+    let batch_size = BLOCK * WORKERS;
+    for (batch_index, batch) in rows.chunks_mut(batch_size).enumerate() {
+        let first = batch_index * batch_size;
+        let workers = if batch.len() > BLOCK { pool() } else { None };
+        if let Some(workers) = workers {
+            workers.install(|| {
+                batch
+                    .par_chunks_mut(BLOCK)
+                    .enumerate()
+                    .for_each(|(i, part)| {
+                        plan.block(samples, first + i * BLOCK, part);
+                    });
+            });
+        } else {
+            plan.block(samples, first, batch);
+        }
+        report(0.96 * (first + batch.len()) as f32 / count as f32)?;
+    }
+    track(&mut rows);
+    report(0.99)?;
+    let frames = trace(&rows);
+    report(1.)?;
+    Ok(frames)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::TAU;
+
+    fn render(rate: u32, seconds: f64, mut sample: impl FnMut(f64) -> f64) -> Vec<f32> {
+        (0..(seconds * rate as f64).round() as usize)
+            .map(|i| sample(i as f64 / rate as f64) as f32)
+            .collect()
+    }
+
+    fn cents(hz: f32, reference: f64) -> f64 {
+        1200. * (hz as f64 / reference).log2().abs()
+    }
+
+    #[test]
+    fn single_tones_across_sample_rates() {
+        for rate in [8000, 16000, 24000, 44100, 48000, 96000] {
+            for hz in [65.41, 110., 261.63, 440., 880., 1100.] {
+                let samples = render(rate, 0.25, |t| 0.4 * (TAU * hz * t).sin());
+                let frames = analyze(&samples, rate, &mut |_| true).unwrap();
+                assert_eq!(frames.len(), 16);
+                for (i, f) in frames.iter().enumerate() {
+                    assert_eq!(f.time, i as f64 * HOP);
+                    assert!(
+                        cents(f.hz, hz) < 3.,
+                        "{rate} Hz, expected {hz} Hz, got {f:?}"
+                    );
+                    assert!((0.95..=1.).contains(&f.confidence));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn weak_or_missing_fundamental() {
+        for base in [0., 0.08] {
+            let samples = render(48000, 0.3, |t| {
+                let p = TAU * 110. * t;
+                base * p.sin() + 0.45 * (2. * p).sin() + 0.36 * (3. * p).sin()
+            });
+            let frames = analyze(&samples, 48000, &mut |_| true).unwrap();
+            assert!(frames.iter().all(|f| cents(f.hz, 110.) < 3.));
+        }
+    }
+
+    #[test]
+    fn glide_and_vibrato_across_processing_blocks() {
+        let samples = render(44100, 9., |t| {
+            0.6 * (TAU * (220. * t + 12. * t * t) + 1.2 * (TAU * 5. * t).sin()).sin()
+        });
+        let frames = analyze(&samples, 44100, &mut |_| true).unwrap();
+        for f in &frames[2..frames.len() - 2] {
+            let target = 220. + 24. * f.time + 6. * (TAU * 5. * f.time).cos();
+            assert!(cents(f.hz, target) < 5., "expected {target}, got {f:?}");
+        }
+    }
+
+    #[test]
+    fn lead_against_bass_and_chords() {
+        let samples = render(48000, 2., |t| {
+            let p = TAU * 440. * t + 0.95 * (TAU * 5. * t).sin();
+            0.28 * p.sin()
+                + 0.1 * (2. * p).sin()
+                + 0.06 * (3. * p).sin()
+                + 0.12 * (TAU * 82.41 * t).sin()
+                + 0.06 * (TAU * 261.63 * t).sin()
+                + 0.05 * (TAU * 329.63 * t).sin()
+        });
+        let frames = analyze(&samples, 48000, &mut |_| true).unwrap();
+        let correct = frames.iter().filter(|f| cents(f.hz, 440.) < 30.).count();
+        assert!(correct * 100 >= frames.len() * 95);
+    }
+
+    #[test]
+    fn silence_dc_and_broadband_noise() {
+        for level in [0., 0.1, f32::NAN] {
+            let samples = vec![level; 44100];
+            let frames = analyze(&samples, 44100, &mut |_| true).unwrap();
+            assert!(frames.iter().all(|f| f.hz == 0. && f.confidence == 0.));
+        }
+        let mut seed = 7_u64;
+        let noise = render(44100, 2., |_| {
+            seed = (seed * 16807) % 2147483647;
+            (seed as f64 / 2147483647. - 0.5) * 0.04
+        });
+        let frames = analyze(&noise, 44100, &mut |_| true).unwrap();
+        assert!(frames.iter().filter(|f| f.hz != 0.).count() < 3);
+    }
+
+    #[test]
+    fn progress_and_cancellation() {
+        let samples = vec![0.; 48000 * 10];
+        let mut progress = Vec::new();
+        let result = analyze(&samples, 48000, &mut |p| {
+            progress.push(p);
+            true
+        })
+        .unwrap();
+        assert_eq!(result.len(), 625);
+        assert_eq!(progress.first(), Some(&0.));
+        assert_eq!(progress.last(), Some(&1.));
+        assert!(progress.windows(2).all(|p| p[0] <= p[1]));
+        let mut calls = 0;
+        assert!(analyze(&samples, 48000, &mut |_| {
+            calls += 1;
+            calls < 2
+        })
+        .is_err());
+        assert_eq!(calls, 2);
+        assert!(analyze(&[], 48000, &mut |_| true).unwrap().is_empty());
+        assert!(analyze(&[], 0, &mut |_| true).is_err());
+    }
+}

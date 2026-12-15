@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <title>Phonalyze · 音高分析</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23171820' width='40' height='40' rx='10'/%3E%3Cpath d='M6 16v8m7-15v22m7-17v12m7-18v24m7-16v8' stroke='%23b9a3ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="lyrics.css">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="insights.css">
+  <script defer src="icons.js"></script>
+  <script defer src="demo.js"></script>
+  <script defer src="pitch.js"></script>
+  <script defer src="microphone.js"></script>
+  <script defer src="spectrogram.js"></script>
+  <script defer src="music.js"></script>
+  <script defer src="roll.js"></script>
+  <script defer src="lyrics.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="insights.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-bar">
+    <div class="shell header-row">
+      <div class="brand" aria-label="Phonalyze">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
+          <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
+        </svg>
+        Phonalyze
+      </div>
+      <span class="divider brand-line"></span>
+      <nav aria-label="工作区">
+        <button id="pitchView" aria-pressed="true" title="音高分析"><i data-i="wave"></i>音高分析</button>
+        <button id="statsView" aria-pressed="false" title="音域统计"><i data-i="stats"></i>音域统计</button>
+        <button id="library" title="本地曲库与任务"><i data-i="library"></i>曲库</button>
+      </nav>
+      <div class="actions">
+        <button id="engine" title="选择导入时使用的分析引擎" hidden><span></span><b></b><i data-i="chevron"></i></button>
+        <button class="btn mic" id="live" title="用麦克风实时检测音高"><i data-i="mic"></i><span>实时测音</span></button>
+        <button class="btn primary" id="import" title="选择一个或多个音频、视频或歌词文件"><i data-i="upload"></i>导入音频</button>
+        <span class="divider"></span>
+        <button class="icon-btn" id="settings" title="分析设置"><i data-i="settings"></i></button>
+        <button class="icon-btn" id="help" title="使用帮助与快捷键"><i data-i="help"></i></button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <div id="jobs" hidden role="status">
+      <i data-i="wave"></i><button id="jobName"></button><span id="jobStage"></span><progress id="jobProgress" max="1"></progress><button id="jobCancel" class="icon-btn" title="取消当前任务"><i data-i="close"></i></button>
+    </div>
+    <section class="summary" aria-label="音频和音高数据">
+      <div class="track">
+        <div id="art" aria-hidden="true"></div>
+        <div id="movie" hidden>
+          <video id="media" playsinline preload="auto"></video>
+          <button id="videoSize" title="展开视频"><i data-i="expand"></i></button>
+        </div>
+        <div class="track-copy">
+          <div class="track-name"><h1 id="song">暮色回声</h1><span id="tag">示例音频</span></div>
+          <div class="metadata" id="meta"></div>
+        </div>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </div>
+      <div class="metrics">
+        <div class="metric current"><span>当前音高</span><strong id="note">—</strong></div>
+        <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
+        <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
+        <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
+        <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
+      </div>
+      <div class="popover-host export-host">
+        <button class="btn" id="export" aria-haspopup="true" aria-expanded="false"><i data-i="download"></i>导出<i data-i="chevron"></i></button>
+        <div class="popover" id="exports" hidden>
+          <button data-save="png"><i data-i="image"></i>当前视图 <small>PNG</small></button>
+          <button data-save="csv"><i data-i="table"></i>音高数据 <small>CSV</small></button>
+          <button data-save="mid"><i data-i="music"></i>旋律音符 <small>MIDI</small></button>
+          <button data-save="wav"><i data-i="wave"></i>音频 <small>WAV</small></button>
+          <button data-save="vocal"><i data-i="mic"></i><span>人声</span> <small>WAV</small></button>
+          <button data-save="backing"><i data-i="music"></i>伴奏 <small>WAV</small></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="editor" aria-label="音高分析工作区">
+      <div class="toolbar">
+        <h2><i data-i="pulse"></i>音高轨迹</h2>
+        <span class="divider"></span>
+        <div class="legend">
+          <button id="curve" aria-pressed="true" title="显示或隐藏连续音高曲线"><span class="key-line"></span>音高曲线</button>
+          <button id="blocks" aria-pressed="true" title="显示或隐藏半音音符块"><span class="key-block"></span>音符块</button>
+        </div>
+        <div class="tools">
+          <button role="switch" aria-checked="true" id="spectrum"><span></span>频谱图</button>
+          <span class="divider"></span>
+          <button id="overview" aria-pressed="false" title="查看完整音高轨迹，再次点击返回局部"><i data-i="fit"></i>全曲</button>
+          <div class="zoom">
+            <button id="out" class="icon-btn" title="缩小时间轴"><i data-i="minusZoom"></i></button>
+            <input type="range" id="zoom" aria-label="时间轴缩放" min="0" max="100" value="45" step="1">
+            <button id="in" class="icon-btn" title="放大时间轴"><i data-i="plusZoom"></i></button>
+          </div>
+          <span class="divider"></span>
+          <button class="icon-btn" id="expand" title="专注模式 (F)"><i data-i="expand"></i></button>
+        </div>
+      </div>
+      <div class="visual">
+        <canvas id="plot" aria-label="音高曲线与频谱图，点击定位，拖动浏览，单击琴键试听" tabindex="0"></canvas>
+        <div class="tip" id="tip" hidden></div>
+        <div id="noPitch" hidden>未检测到稳定音高，试试清晰的独唱或单音乐器</div>
+      </div>
+    </section>
+    <section id="insights" hidden></section>
+    <div id="lyricStrip" hidden></div>
+
+    <section class="player" aria-label="播放控制">
+      <div id="seek" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0">
+        <canvas id="waveform"></canvas>
+      </div>
+      <div class="transport">
+        <div class="transport-left">
+          <div class="time"><span id="now">00:00.00</span><span class="slash">/</span><span id="end">00:54.40</span></div>
+          <div id="stems" aria-label="试听音轨" hidden>
+            <button data-stem="mix" aria-pressed="true">原曲</button>
+            <button data-stem="vocal" aria-pressed="false">人声</button>
+            <button data-stem="backing" aria-pressed="false">伴奏</button>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="icon-btn" id="loop" aria-pressed="false" title="单曲循环 (R)"><i data-i="loop"></i></button>
+          <button class="icon-btn jump" id="back" title="后退 5 秒 (←)"><i data-i="back"></i></button>
+          <button id="play" title="播放 (空格)"><i data-i="play"></i></button>
+          <button class="icon-btn jump" id="forward" title="前进 5 秒 (→)"><i data-i="forward"></i></button>
+          <button class="icon-btn" id="ab" aria-pressed="false" title="设置 A–B 循环起点"><i data-i="ab"></i></button>
+        </div>
+        <div class="sound">
+          <button class="icon-btn" id="lyrics" title="显示歌词 (L)">词</button>
+          <div class="popover-host">
+            <button id="speed" aria-haspopup="true" aria-expanded="false" title="播放速度"><span>1.0×</span><i data-i="chevron"></i></button>
+            <div class="popover" id="rates" hidden></div>
+          </div>
+          <span class="divider"></span>
+          <button class="icon-btn" id="mute" title="静音 (M)"><i data-i="volume"></i></button>
+          <input type="range" id="volume" aria-label="音量" min="0" max="100" value="75">
+        </div>
+      </div>
+      <div id="loopHint" hidden></div>
+    </section>
+    <section id="monitor" hidden>
+      <span class="recording"><i></i>实时测音</span><b id="elapsed">00:00</b>
+      <meter id="level" min="0" max="1" value="0"></meter>
+      <button id="discard" class="btn">取消</button>
+      <button id="stop" class="btn primary"><i data-i="stop"></i>结束并分析</button>
+    </section>
+  </main>
+
+  <input type="file" id="file" multiple accept="audio/*,video/mp4,video/webm,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.webm,.lrc,.srt,.txt" hidden>
+  <dialog id="shelf">
+    <div class="dialog-title"><h2><i data-i="library"></i>本地曲库</h2><button class="icon-btn" id="shelfClose" title="关闭"><i data-i="close"></i></button></div>
+    <div class="search-row"><i data-i="search"></i><input type="search" id="search" placeholder="搜索歌曲" aria-label="搜索歌曲"></div>
+    <div id="queueList"></div><div id="tracks"></div>
+    <div class="shelf-footer"><span id="capacity"></span><button class="btn primary" id="more"><i data-i="upload"></i>导入文件</button></div>
+  </dialog>
+  <div class="dropzone" hidden><i data-i="upload"></i>松开文件即可分析音高</div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="dialog">
+    <div class="dialog-title"><h2></h2><button class="icon-btn" title="关闭" id="close"><i data-i="close"></i></button></div>
+    <div class="dialog-body"></div>
+  </dialog>
+
+  <template id="preferences">
+    <label class="pref">导入后保存在本地曲库<input type="checkbox" id="remember"></label>
+    <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
+    <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
+    <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
+    <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
+    <label class="pref">音域显示 <select id="range"><option value="auto">跟随旋律</option><option value="full">全曲音域</option><option value="low">低音区 C2 – C4</option><option value="mid">中音区 C3 – C5</option><option value="high">高音区 C4 – C6</option></select></label>
+    <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
+    <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
+    <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
+  </template>
+  <template id="instructions">
+    <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认将导入文件和结果保存在本地曲库，可在设置中关闭，录音需自行导出保存。删除曲库记录不会删除原文件。</p>
+    <p>桌面版可在顶部选择分离模式。切换试听音轨不改变音高图的分析来源。和声、伴奏和混响仍可能干扰判断。</p>
+    <h3>同步歌词</h3>
+    <p>按 L 或点击「词」显示或隐藏歌词，点击歌词栏可编辑时间、逐句跳转。可单独导入 LRC、SRT、TXT，也可与同名歌曲一起拖入。未存入曲库的录音和歌曲请在切换前导出歌词。</p>
+    <h3>读图与试听</h3>
+    <p>青色曲线表示连续音高，紫色音符块表示最接近的半音。正音分表示偏高，负音分表示偏低。频谱的亮色表示该频率能量较强。若伴奏低音过多，可在设置里开启低音过滤。它会同时影响曲线、统计和音高导出，原音保持不变。</p>
+    <p>点击时间轴定位，拖动曲线区浏览，滚轮缩放时间，点击左侧琴键试听。按住 Shift 在图上拖动，或依次点击 A–B 标记循环的起点和终点。</p>
+    <p>「全曲」可查看整首歌的旋律起伏。在「音域统计」中点击一个音高，跳转到该音持续最久的片段。</p>
+    <div class="shortcuts"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd> <kbd>→</kbd> 跳转 5 秒</span><span><kbd>F</kbd> 专注模式</span><span><kbd>R</kbd> 单曲循环</span><span><kbd>M</kbd> 静音</span><span><kbd>?</kbd> 使用帮助</span></div>
+    <div class="dialog-buttons"><button class="btn" id="loadDemo"><i data-i="music"></i>载入示例音频</button><button class="btn primary" id="ok">知道了</button></div>
+  </template>
+</body>
+</html>

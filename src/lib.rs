@@ -1,0 +1,107 @@
+pub mod mdx;
+pub mod pitch;
+pub mod separate;
+
+use serde::Serialize;
+use std::{path::Path, time::Instant};
+
+#[derive(Serialize)]
+struct ResultInfo {
+    frames: Vec<pitch::Frame>,
+    hop: f64,
+    elapsed_ms: u128,
+    has_voice: bool,
+}
+
+/// The UI sends planar little-endian PCM directly, never base64. Return
+/// a 4-byte JSON length, padded JSON and an optional aligned f32 vocal stem.
+pub fn process(
+    home: &Path,
+    mode: &str,
+    rate: u32,
+    channels: usize,
+    bytes: Vec<u8>,
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<u8>, String> {
+    let start = Instant::now();
+    if !(1..=2).contains(&channels)
+        || !(8000..=96000).contains(&rate)
+        || bytes.is_empty()
+        || !bytes.len().is_multiple_of(4 * channels)
+        || bytes.len() > 512 * 1024 * 1024
+    {
+        return Err("音频为空、格式无效或解码后的音频过长，请分段导入".into());
+    }
+    let pcm: Vec<f32> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
+        .collect();
+    drop(bytes);
+    if !pcm.iter().all(|x| x.is_finite()) {
+        return Err("音频含有非数值采样".into());
+    }
+    let (left, second) = pcm.split_at(pcm.len() / channels);
+    let right = if channels == 1 { left } else { second };
+    let split = if mode == "dry" { 0.0 } else { 0.8 };
+    let mut on_stem = |p: f32| progress(p * split);
+    let signal = match mode {
+        "dsp" => separate::separate(left, right, rate, &mut on_stem)?,
+        "mdx" if rate == 44100 => mdx::separate(home, left, right, &mut on_stem)?,
+        "dry" => left.iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
+        _ => return Err("不支持的分析模式或采样率".into()),
+    };
+    drop(pcm);
+    let frames = pitch::analyze(&signal, rate, &mut |v| progress(split + v * (1. - split)))?;
+    let info = ResultInfo {
+        frames,
+        hop: pitch::HOP,
+        elapsed_ms: start.elapsed().as_millis(),
+        has_voice: split > 0.0,
+    };
+    let mut out = vec![0; 4];
+    serde_json::to_writer(&mut out, &info).map_err(|e| e.to_string())?;
+    while !out.len().is_multiple_of(4) {
+        out.push(b' ')
+    }
+    let len = (out.len() - 4) as u32;
+    out[..4].copy_from_slice(&len.to_le_bytes());
+    if info.has_voice {
+        out.reserve(signal.len() * 4);
+        for v in signal {
+            out.extend_from_slice(&v.to_le_bytes())
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn transport() {
+        let input: Vec<u8> = (0..44100)
+            .flat_map(|i| {
+                (i as f32 * 440. * std::f32::consts::TAU / 44100.)
+                    .sin()
+                    .to_le_bytes()
+            })
+            .collect();
+        for mode in ["dry", "dsp"] {
+            let stereo = [input.clone(), input.clone()].concat();
+            let result = process(Path::new("."), mode, 44100, 2, stereo, &mut |_| true).unwrap();
+            let n = u32::from_le_bytes(result[..4].try_into().unwrap()) as usize;
+            assert_eq!(n % 4, 0);
+            let info: serde_json::Value = serde_json::from_slice(&result[4..4 + n]).unwrap();
+            assert_eq!(info["frames"].as_array().unwrap().len(), 63);
+            assert_eq!(
+                result.len() - 4 - n,
+                if mode == "dry" { 0 } else { input.len() }
+            );
+        }
+        for input in [vec![], vec![1, 2], f32::NAN.to_le_bytes().to_vec()] {
+            assert!(process(Path::new("."), "dry", 44100, 1, input, &mut |_| true).is_err());
+        }
+    }
+}

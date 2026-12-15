@@ -1,0 +1,97 @@
+# Phonalyze · 音高工作台
+
+在 Windows 上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。Phonalyze 把人声分离、音高曲线、同步歌词和片段循环放在同一条时间轴上。Rust 引擎在本机处理音频，无需注册账号。
+
+**[下载 Windows x64 安装版](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe)**　·　[便携 ZIP](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest)
+
+![音高曲线、音符、频谱、同步歌词与分轨试听](assets/workspace.png)
+
+> 图中使用内置原创器乐练习曲《暮色回声》和配套练习词。示例轨迹来自合成器参数。导入自己的音频后，软件会从信号中估计主导旋律。截图来自共用前端，Windows 客户端另有导入分析模式菜单。
+
+## 第一次打开
+
+1. 在 64 位 Windows 10 或 11 上运行安装程序，或将便携包完整解压到可写目录，双击 `Phonalyze.exe`。程序需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。发布文件未做代码签名，可将 `Get-FileHash` 结果与同一版本的 `SHA256SUMS.txt` 对照。
+2. 按空格听示例。暂停后将鼠标放到曲线上读出音名、频率和偏差。点击左侧钢琴键试听基准音。
+3. 从顶栏选择分析模式。拖入一首歌，也可以把同名歌词文件一起拖入。支持 WAV、MP3、FLAC、M4A 等音频以及带音轨的 MP4、WebM，实际可解码格式取决于 WebView2 和系统。批量导入时可在「曲库」检查或取消排队任务。
+4. 播放时切换原曲、人声和伴奏。试听切换不会改变分析结果。需要更换分析模式时，请选好模式后重新导入原文件。
+
+### 选择分析模式
+
+| 模式 | 适用素材 | 处理过程 |
+| --- | --- | --- |
+| AI 人声分离 | 有明显伴奏的歌曲 | 本地 MDX-Net 模型分段提取人声后检测音高，耗时取决于 CPU |
+| 快速分离 | 居中演唱的立体声录音 | 无模型，用声道与频谱特征减弱部分伴奏，首次安装默认可用 |
+| 原音分析 | 清唱、讲话或单音乐器 | 直接分析原始混音，不生成分轨 |
+
+首次选择「AI 人声分离」后，点击「下载并启用」即可从 [UVR 模型仓库](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) 下载约 67 MB 的可选权重。下载后会校验 SHA-256，后续可离线使用。安装包和便携包均不包含模型。
+
+也可使用程序目录的 `Install-Model.ps1`，或手动将 [UVR-MDX-NET-Voc_FT.onnx](https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx) 放在 `Phonalyze.exe` 同级的 `models` 文件夹，保留文件名并重启。模型 SHA-256 为 `534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111`。若校验失败，请移走原文件后重新下载。
+
+## 读图与练习
+
+- **音高分析**　青绿色是连续音高，紫色块是近似半音。正音分表示高于最近的十二平均律音，负值表示偏低。顶部显示当前音名、基频、MIDI 编号、音分和整曲音域。
+- **导航**　滚轮缩放，拖动音高图浏览，点击波形定位。底部波形的浅色方框对应当前视窗。点「全曲」查看旋律整体走向。按住 Shift 拖选片段或分两次点击 A–B 循环练习。支持 0.5 至 2 倍速播放。
+- **同步歌词**　按 L 或点「词」切换显示，点歌词栏逐句跳转、编辑或导出 LRC。支持 LRC、带逐字时间标记的增强 LRC、SRT 和 TXT。无时间戳的文本可以逐行打点或均分时间，再以 0.1 秒步长调整整段偏移。软件不自动听写歌词。
+- **实时测音**　允许麦克风后，可边唱边看音高。单次最长 5 分钟，结束后可重算、回放和导出。切换曲目或关闭程序前请自行保存录音。
+- **设置与导出**　可调 A4 标准频率、升降号、显示音区、曲线平滑和低音过滤，按需显示频谱和电平。可导出当前音高图 PNG、逐帧 CSV、近似单旋律 MIDI，以及可用的录音和分轨 WAV。
+
+### 定位一个音
+
+![音高时长分布、常用音符和音分偏差统计](assets/insights.png)
+
+「音域统计」按检测到稳定音高的时长加权。主要音域取第 5 至 95 百分位，减少极短的高低音对范围的影响。点击音柱或常用音符可跳到这个音持续最久的位置。音分偏差相对最近的半音计算，滑音和颤音也算在内，不能单独用作演唱评分。
+
+| 操作 | 快捷键 |
+| --- | --- |
+| 播放或暂停 | 空格 |
+| 前后跳转 5 秒 / 0.1 秒 | ← → / Shift + ← → |
+| 歌词 / 专注模式 | L / F |
+| 单曲循环 / 静音 | R / M |
+| 收起菜单、退出专注模式或清除区间 | Esc |
+| 帮助 | ? |
+
+## 本地数据与边界
+
+- 应用不上传音频、录音或歌词。用户主动选择安装模型时才会向 GitHub 请求模型文件。WebView2 运行时由系统管理。
+- 默认在本机曲库缓存导入文件副本、分析结果和可用的人声轨。桌面端的曲库、歌词、进度和偏好位于 `%LOCALAPPDATA%\Phonalyze\WebView`。便携版也使用此目录。关闭「导入后保存在本地曲库」后，新导入的单曲和配套歌词仅留在当前会话。曲库中移除歌曲不会删除原始文件。卸载程序会保留用户数据和另行下载的模型。
+- 每个时刻估计一个主导音高。和声、强混响、居中的乐器和失真可能造成漏检、误检或八度跳变。提取的人声为单声道，伴奏由原声道减去该人声估算。分轨可能有残留和相位伪影。
+- 导入文件会解码到内存。送入 Rust 的 PCM 上限为 512 MiB，长录音建议分段。检测的目标基频约为 58 至 1250 Hz，分析步长 16 ms。低音过滤会影响音域统计和导出，曲线平滑用于显示。
+
+## 开发与构建
+
+Windows x64 构建需要 Rust stable 的 MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK、Node.js 22 或更高版本、WebView2 和 PowerShell。前端无 npm 依赖。
+
+```powershell
+node build.cjs
+cargo build --release --locked --bin Phonalyze
+.\target\release\Phonalyze.exe
+```
+
+`build.cjs` 将 HTML、CSS 和 JavaScript 打成 `Phonalyze.html`，Rust 在编译时嵌入它。修改界面后需要重新执行该步骤。也可以用桌面浏览器打开这个单文件体验 JavaScript 版的音高分析，Rust 和人声分离需要桌面程序。
+
+```powershell
+node --test tests/*.test.cjs
+cargo test --release --locked --lib
+cargo clippy --release --locked --all-targets -- -D warnings
+cargo run --release --locked --features smoke --bin Phonalyze
+```
+
+最后一条命令在独立的临时 WebView2 目录中验证导入、播放、统计、歌词与曲库。若 `target\release` 下同时有运行库和有效模型，也会测试 AI 分离。带 `smoke` 特性的构建仅用于测试。
+
+### 生成发布包
+
+```powershell
+.\packaging\release.ps1
+```
+
+脚本构建正式版，按需获取并校验 ONNX Runtime 1.23.2 和 NSIS 3.13，生成依赖声明、当前用户安装包、便携 ZIP 和 SHA-256 清单。输出目录为 `dist`。公开包通过文件清单构建，排除本地模型和测试媒体。
+
+- `src/main.rs` 管理 Windows 窗口、WebView2、进度与取消。界面通过进程内协议传输二进制 PCM，无需监听本机端口。
+- `src/pitch.rs` 进行并行频谱分析、谐波候选选择和跨帧跟踪。`src/separate.rs` 与 `src/mdx.rs` 分别处理快速分离和 ONNX 推理。
+- `roll.js`、`spectrogram.js` 和 `insights.js` 负责音高图、分块频谱和音域统计。`studio.js` 管理任务与曲库，`lyrics.js` 管理歌词。
+
+## 许可与致谢
+
+Phonalyze 的原创代码、图形和示例采用 [MIT 许可](LICENSE)。交互设计参考了 [VocalPitchLab](https://github.com/Atal1a/VocalPitchLab/releases/tag/v1.3.0) 等音高分析工具的使用场景，界面、音高算法和示例独立实现。
+
+Rust 依赖、WebView2 加载器与 [ONNX Runtime](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2) 的许可和声明见发布包内的 `THIRD-PARTY.txt`、`ONNX-LICENSE.txt` 和 `ONNX-NOTICES.txt`。外部模型的使用和再分发请遵守其发布方条款。
