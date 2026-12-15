@@ -2,7 +2,7 @@
 
 在 Windows 上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。Phonalyze 把人声分离、音高曲线、同步歌词和片段循环放在同一条时间轴上。Rust 引擎在本机处理音频，无需注册账号。
 
-**[下载 Windows x64 安装版](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe)**　·　[便携 ZIP](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest)
+**[下载 Windows x64 安装版](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe)**　·　[便携 ZIP](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest)　·　[AI 人声分离模型（可选，约 67 MB）](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)
 
 ![音高曲线、音符、频谱、同步歌词与分轨试听](assets/workspace.png)
 
@@ -23,9 +23,42 @@
 | 快速分离 | 居中演唱的立体声录音 | 无模型，用声道与频谱特征减弱部分伴奏，首次安装默认可用 |
 | 原音分析 | 清唱、讲话或单音乐器 | 直接分析原始混音，不生成分轨 |
 
-首次选择「AI 人声分离」后，点击「下载并启用」即可从 [UVR 模型仓库](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) 下载约 67 MB 的可选权重。下载后会校验 SHA-256，后续可离线使用。安装包和便携包均不包含模型。
+### 安装 AI 人声分离模型（可选）
 
-也可使用程序目录的 `Install-Model.ps1`，或手动将 [UVR-MDX-NET-Voc_FT.onnx](https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx) 放在 `Phonalyze.exe` 同级的 `models` 文件夹，保留文件名并重启。模型 SHA-256 为 `534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111`。若校验失败，请移走原文件后重新下载。
+「AI 人声分离」需要一份约 67 MB 的 `UVR-MDX-NET-Voc_FT.onnx` 权重文件。安装包和便携包都不包含它；不安装也能使用「快速分离」和「原音分析」。模型只需安装一次，之后可完全离线使用。
+
+**第一步：下载模型**
+
+从本项目 Releases 下载 [UVR-MDX-NET-Voc_FT.onnx](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)（推荐），或从 [UVR 原始模型仓库](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) 获取同一份权重。两者内容完全相同，SHA-256 均为 `534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111`。
+
+**第二步：放到正确目录**
+
+把下载的文件放进 `Phonalyze.exe` 所在目录下的 `models` 文件夹，保留文件名 `UVR-MDX-NET-Voc_FT.onnx`，然后重启 Phonalyze：
+
+```
+程序目录\
+├── Phonalyze.exe
+├── Install-Model.ps1
+└── models\
+    └── UVR-MDX-NET-Voc_FT.onnx   ← 模型放这里
+```
+
+| 安装方式 | `Phonalyze.exe` 所在目录 | 模型完整路径 |
+| --- | --- | --- |
+| 安装版（默认） | `%LOCALAPPDATA%\Programs\Phonalyze` | `%LOCALAPPDATA%\Programs\Phonalyze\models\UVR-MDX-NET-Voc_FT.onnx` |
+| 便携版 | 解压 ZIP 的目录，例如 `D:\Phonalyze` | `D:\Phonalyze\models\UVR-MDX-NET-Voc_FT.onnx` |
+
+也可以自动安装：在程序目录中打开 PowerShell，运行 `.\Install-Model.ps1`，脚本会下载到 `models` 并校验 SHA-256。程序内首次选择「AI 人声分离」时点击「下载并启用」同样可用，该按钮从 UVR 原始仓库获取权重。
+
+**第三步：启用并校验**
+
+打开 Phonalyze，在顶栏选择「AI 人声分离」，重新导入原文件即可。若下载后想核对文件，在程序目录运行：
+
+```powershell
+Get-FileHash .\models\UVR-MDX-NET-Voc_FT.onnx -Algorithm SHA256
+```
+
+输出应为 `534B2070FCC7DF514B13EF660DC8CBB328679C2374D04354A5C42BB14ECCE111`。若校验不符，请移走该文件后重新下载。模型版权归原发布方所有，使用和再分发请遵守其条款。
 
 ## 读图与练习
 
