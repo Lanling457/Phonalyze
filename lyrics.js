@@ -227,10 +227,10 @@
     }
     function persist() {
       // An open song can be removed from the library while it is playing.
-      if (!key || (!track.demo && !track.saved)) return;
+      if (!key || (!track.demo && !track.builtin && !track.saved)) return;
       try {
-        if (!source) localStorage.removeItem(key);
-        else localStorage.setItem(key, JSON.stringify({source:original ? null : source, delay, visible}));
+        if (!source && !track.embedded) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify({source:original || source===track.embedded ? null : source, delay, visible}));
       } catch { notify('本地存储不可用，请导出 LRC 保留修改'); }
     }
     function renderWords(el, line) {
@@ -288,7 +288,7 @@
       strip.hidden = !visible;
       button.title = !lines.length ? '导入或编辑歌词' : visible ? '隐藏歌词' : '显示歌词';
       button.setAttribute('aria-pressed', visible);
-      $('lyKind').textContent = original ? '练习词' : '歌词';
+      $('lyKind').textContent = original ? '练习词' : source && source===track.embedded ? '内嵌歌词' : '歌词';
       if (visible) tick(getTime());
     }
     function showRows() {
@@ -315,8 +315,8 @@
       list.hidden = $('lyShift').hidden = $('lyEdit').hidden = $('lySave').hidden = true;
       editor.hidden = false;
       $('lyTitle').textContent = '编辑歌词';
-      $('lyRemove').textContent = track.demo ? '恢复练习词' : '移除歌词';
-      $('lyRemove').hidden = !source || original;
+      $('lyRemove').textContent = track.demo ? '恢复练习词' : track.embedded && source!==track.embedded ? '恢复内嵌歌词' : '移除歌词';
+      $('lyRemove').hidden = (!source && !track.embedded) || original;
       field.value = text;
       field.focus();
       field.setSelectionRange(0,0);
@@ -352,18 +352,18 @@
       ++importId;
       track = song;
       // Microphone recordings and temporary imports keep lyrics in memory only.
-      key = song.demo ? storageKey('demo') : song.saved && song.key ? storageKey(song.key) : null;
+      key = song.demo ? storageKey('demo') : song.builtin ? storageKey('demo-tao') : song.saved && song.key ? storageKey(song.key) : null;
       let saved;
       try { if (key) saved = JSON.parse(localStorage.getItem(key)); } catch { /* private browsing */ }
       original = !!song.demo && !saved?.source;
-      const text = original ? practice : typeof saved?.source === 'string' ? saved.source : '';
+      const text = original ? practice : typeof saved?.source === 'string' ? saved.source : song.embedded || '';
       try { ({source, lines} = parse(text)); }
       catch { source = ''; lines = []; }
       active = -2;
       activeRow = null;
       delay = Number.isFinite(saved?.delay) ? saved.delay : 0;
       setVisible(saved?.visible !== false);
-      if (source && !lines.length) toast('歌词尚未标记时间，点击「词」编辑');
+      if (source && !lines.length) toast((song.embedded?'已读取内嵌歌词，':'')+'没有时间戳，点击「词」查看或标记时间');
     }
     async function readLyrics(file) {
       if (file.size > 2 * 1024 * 1024) throw new Error('请选择不超过 2 MB 的歌词文件');
@@ -471,6 +471,12 @@
       } catch (error) { notify(error.message); }
     };
     $('lyRemove').onclick = () => {
+      if(track.embedded && source!==track.embedded){
+        const parsed=parse(track.embedded);
+        if(parsed.lines.length) return apply(parsed);
+        source=parsed.source; lines=[]; delay=0; active=-2; activeRow=null;
+        setVisible(false); persist(); edit(source); notify('已恢复内嵌歌词，可逐行标记时间'); return;
+      }
       if ($('lyRemove').textContent !== '确认移除') {
         $('lyRemove').textContent = '确认移除';
         return notify('这会移除当前歌曲的本地歌词，原文件保持不变');

@@ -24,10 +24,13 @@ pub fn process(
     progress: &mut dyn FnMut(f32) -> bool,
 ) -> Result<Vec<u8>, String> {
     let start = Instant::now();
+    // A cached analysis sends the original channel planes followed by the
+    // isolated vocal. Reuse that estimate when upgrading the pitch detector.
+    let planes = channels.saturating_add(usize::from(mode == "stem"));
     if !(1..=2).contains(&channels)
         || !(8000..=96000).contains(&rate)
         || bytes.is_empty()
-        || !bytes.len().is_multiple_of(4 * channels)
+        || !bytes.len().is_multiple_of(4 * planes)
         || bytes.len() > 512 * 1024 * 1024
     {
         return Err("音频为空、格式无效或解码后的音频过长，请分段导入".into());
@@ -42,23 +45,34 @@ pub fn process(
     if !pcm.iter().all(|x| x.is_finite()) {
         return Err("音频含有非数值采样".into());
     }
-    let (left, second) = pcm.split_at(pcm.len() / channels);
+    let (mix, stem) = pcm.split_at(pcm.len() / planes * channels);
+    let (left, second) = mix.split_at(mix.len() / channels);
     let right = if channels == 1 { left } else { second };
-    let split = if mode == "dry" { 0.0 } else { 0.8 };
+    let split = if matches!(mode, "dry" | "stem") {
+        0.0
+    } else {
+        0.8
+    };
     let mut on_stem = |p: f32| progress(p * split);
     let signal = match mode {
         "dsp" => separate::separate(left, right, rate, &mut on_stem)?,
+        "stem" => stem.to_vec(),
         "mdx" if rate == 44100 => mdx::separate(home, left, right, &mut on_stem)?,
         "dry" => left.iter().zip(right).map(|(l, r)| (l + r) * 0.5).collect(),
         _ => return Err("不支持的分析模式或采样率".into()),
     };
-    drop(pcm);
-    let frames = pitch::analyze(&signal, rate, &mut |v| progress(split + v * (1. - split)))?;
+    let frames = if mode != "dry" {
+        pitch::vocals(&signal, left, right, rate, &mut |v| {
+            progress(split + v * (1. - split))
+        })?
+    } else {
+        pitch::analyze(&signal, rate, progress)?
+    };
     let info = ResultInfo {
         frames,
         hop: pitch::HOP,
         elapsed_ms: start.elapsed().as_millis(),
-        has_voice: split > 0.0,
+        has_voice: mode != "dry",
     };
     let mut out = vec![0; 4];
     serde_json::to_writer(&mut out, &info).map_err(|e| e.to_string())?;

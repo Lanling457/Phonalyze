@@ -1,6 +1,33 @@
 (() => {
   const $=id=>document.getElementById(id);
   const native=window.phonalyzeDesktop;
+  const example={name:'暮色回声',demo:true,duration:54.4};
+  async function loadExample(){
+    const fetchPart=async part=>{
+      const response=await fetch('/engine/demo/'+part,{headers:{'X-Phonalyze':'1'}});
+      if(!response.ok)throw Error('示例资源加载失败');
+      return response;
+    };
+    const name='爱我还是他 - 陶喆';
+    const [data,body]=await Promise.all([
+      fetchPart('song').then(r=>r.blob()).then(blob=>decode(new File([blob],name+'.mp3',{type:'audio/mpeg'}))),
+      fetchPart('analysis').then(r=>r.arrayBuffer())
+    ]);
+    const info=unpack(body);
+    if(!info.voice || Math.abs(info.voice.length-data.samples.length)>2304)throw Error('示例音轨长度不符');
+    if(info.voice.length!==data.samples.length){
+      const aligned=new Float32Array(data.samples.length);
+      aligned.set(info.voice.subarray(0,aligned.length));info.voice=aligned;
+    }
+    Object.assign(example,{name,duration:data.duration,thumb:data.thumb});
+    return {...data,...info,builtin:true,mode:'mdx'};
+  }
+  function unpack(body){
+    const size=new DataView(body).getUint32(0,true);
+    const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
+    const voice=info.has_voice?new Float32Array(body,4+size):null;
+    return {frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+  }
   let modelReady=!!native?.mdx,installing=false;
   const modes={mdx:'AI 人声分离',dsp:'快速分离',dry:'原音分析',web:'原音分析'};
   const isLyric=f=>/\.(lrc|srt|txt)$/i.test(f.name);
@@ -49,8 +76,8 @@
       try{
         if(item){
           const {name,duration,original,mode,sampleRate,frames,hop,voice,elapsed}=item;
-          tx.objectStore('catalog').put({key,name,duration,mode,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed},key);
+          tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision:3},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -71,9 +98,28 @@
     }
     return file.name+'-'+file.size+'-'+file.lastModified;
   }
+  async function artwork(blob) {
+    if(!blob)return {};
+    let bitmap;
+    try {
+      bitmap=await createImageBitmap(blob);
+      const side=Math.min(bitmap.width,bitmap.height);
+      function square(size) {
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=Math.min(side,size);
+        const ctx=canvas.getContext('2d');
+        ctx.imageSmoothingQuality='high';
+        ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,canvas.width,canvas.height);
+        return canvas.toDataURL('image/webp',.91);
+      }
+      return {cover:square(480),thumb:square(80)};
+    } catch {return {}} finally {bitmap?.close()}
+  }
   async function decode(file) {
     const decoder=new OfflineAudioContext(1,1,44100);
-    const buffer=await decoder.decodeAudioData(await file.arrayBuffer());
+    const bytes=await file.arrayBuffer();
+    const {embedded,cover}=readId3(bytes);
+    const [buffer,images]=await Promise.all([decoder.decodeAudioData(bytes),artwork(cover)]);
     const channels=buffer.numberOfChannels;
     const samples=new Float32Array(buffer.length);
     for(let ch=0; ch<channels; ch++) {
@@ -81,7 +127,7 @@
       for(let i=0; i<samples.length; i++) samples[i]+=channel[i]/channels;
     }
     const ext=file.name.match(/\.([\da-z]{1,6})$/i);
-    return {name:baseName(file)||file.name,original:file,format:ext?ext[1].toUpperCase():'音频',
+    return {name:baseName(file)||file.name,original:file,embedded,...images,format:ext?ext[1].toUpperCase():'音频',
             channels,samples,buffer,sampleRate:buffer.sampleRate,duration:buffer.duration};
   }
 
@@ -89,6 +135,7 @@
     const token=crypto.getRandomValues(new Uint32Array(1))[0]||1;
     const channels=method!=='dry' && data.buffer?.numberOfChannels===2?2:1;
     const parts=channels===2?[data.buffer.getChannelData(0),data.buffer.getChannelData(1)]:[data.samples];
+    if(method==='stem')parts.push(data.voice);
     const bytes=new Blob(parts,{type:'application/octet-stream'});
     if(bytes.size>512*1024*1024) throw new Error('解码后音频超过 512 MB，请分段导入');
     const request=(cmd,params={})=>fetch('/engine/'+cmd,{headers:{'X-Phonalyze':'1'},...params});
@@ -110,11 +157,9 @@
       signal.throwIfAborted();
       if(!response.ok) throw new Error(await response.text());
       const body=await response.arrayBuffer();
-      const size=new DataView(body).getUint32(0,true);
-      const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
-      const voice=info.has_voice?new Float32Array(body,4+size):null;
-      if(voice && voice.length!==data.samples.length) throw new Error('分轨长度与原音不一致');
-      return {frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+      const result=unpack(body);
+      if(result.voice && result.voice.length!==data.samples.length) throw new Error('分轨长度与原音不一致');
+      return result;
     } finally {
       finished=true; clearInterval(timer); signal.removeEventListener('abort',cancel);
     }
@@ -172,7 +217,7 @@
       const name=song.demo?'主旋律':'人声';
       group.querySelector('[data-stem=vocal]').textContent=name;
       document.querySelector('[data-save=vocal] span').textContent=name;
-      for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing]')) btn.hidden=!song.voice;
+      for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing],[data-save=stems]')) btn.hidden=!song.voice;
     }};
   }
   globalThis.createStudio=function({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume}){
@@ -268,6 +313,11 @@
       const captured=++rev;
       read('recordings',item.key).then(async data=>{
         if(!data)throw new Error();
+        if(native && data.pitchRevision!==3 && s.prefs.remember && !busy && captured===rev && !s.live){
+          queue.push({file:data.original,mode:data.mode,voice:data.voice,remember:true,controller:new AbortController(),select:true,resume:item.key});
+          refreshQueue();processQueue();
+          return;
+        }
         const decoded=await decode(data.original);
         if(captured!==rev || s.live)return;
         const track={...decoded,...data,key:item.key,saved:true};
@@ -284,11 +334,11 @@
         const mb=items.reduce((acc,v)=>acc+v.size,0)/1048576;
         $('capacity').textContent=items.length+' 首本地歌曲 · 约 '+mb.toFixed(1)+' MB';
       }catch{$('capacity').textContent='本地曲库不可用，仍可临时分析'}
-      items.push({name:'暮色回声',demo:true,duration:54.4});
+      items.push(example);
       list.replaceChildren();
       for(const item of items){
         if(!item.name.toLowerCase().includes(query))continue;
-        const selected=item.demo?s.track?.demo:item.key===s.track?.key;
+        const selected=item.demo?s.track?.demo||s.track?.builtin:item.key===s.track?.key;
         const sub=(item.demo?'示例音频':modes[item.mode])+' · '+Music.time(item.duration,false);
         const remove=async e=>{
           const b=e.currentTarget;
@@ -305,7 +355,14 @@
             refresh();
           }catch{toast('移除失败')}
         };
-        list.append(row(item.name,sub,()=>open(item),item.demo?null:remove,selected));
+        const entry=row(item.name,sub,()=>open(item),item.demo?null:remove,selected);
+        const thumb=item.thumb || (selected && s.track?.thumb);
+        if(thumb){
+          const img=new Image(40,40);
+          img.alt='';img.src=thumb;img.style.cssText='border-radius:9px;flex:none';
+          entry.querySelector('.lib-open svg').replaceWith(img);
+        }
+        list.append(entry);
       }
       if(!list.children.length)list.textContent='没有匹配的歌曲';
     }
@@ -337,7 +394,8 @@
           const decoded=await decode(file);
           signal.throwIfAborted();
           const split=['dsp','mdx'].includes(q.mode);
-          const info=await run(decoded,q.mode,signal,p=>report(split&&p<.8?modes[q.mode]:'音高分析',p));
+          const cached=q.voice && q.voice.length===decoded.samples.length && q.voice.byteLength*(decoded.channels===2?3:2)<=512*1024*1024;
+          const info=await run(cached?{...decoded,voice:q.voice}:decoded,cached?'stem':q.mode,signal,p=>report(!cached&&split&&p<.8?modes[q.mode]:'音高分析',p));
           signal.throwIfAborted();
           const song={...decoded,...info,key,mode:q.mode,saved:false};
           // Write immutable analysis data before rendering adds transient fields.
@@ -353,7 +411,9 @@
           commit();
           if(q.select||!song.saved){
             ++rev;
-            useTrack(song);
+            let pos=0;
+            try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
+            useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
@@ -383,6 +443,6 @@
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,enqueue,storePosition,isBusy:()=>busy};
+    return {monitor,run,enqueue,storePosition,loadExample,isBusy:()=>busy};
   };
 })();

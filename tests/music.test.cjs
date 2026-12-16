@@ -1,7 +1,38 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 require('../music.js');
+test('both stems are separate UTF-8 WAV entries, with original channel counts',async()=>{
+  const samples=new Float32Array(800);
+  const files=[Music.wave(samples,8000),Music.wave(samples,8000,samples,samples)];
+  const archive=Buffer.from(await (await Music.stemZip(...files)).arrayBuffer());
+  let pos=0;
+  for(const [i,file] of files.entries()){
+    assert.equal(archive.readUInt32LE(pos),0x04034b50);
+    const start=pos+30+archive.readUInt16LE(pos+26);
+    assert.equal(archive.toString('utf8',pos+30,start),['人声.wav','伴奏.wav'][i]);
+    assert.equal(archive.readUInt16LE(start+22),i+1);
+    assert.deepEqual(archive.subarray(start,start+file.size),Buffer.from(await file.arrayBuffer()));
+    pos=start+file.size;
+  }
+  assert.equal(archive.readUInt32LE(archive.length-6),pos);
+});
 const pref = {tuning:440,notation:'sharp',smoothing:1};
+test('confidence gate includes the threshold, combines with cutoff and restores original frames',async()=>{
+  const t=fixture(Array(11).fill(440));
+  t.frames[0].hz=90;
+  t.frames[1].confidence=.8;
+  t.frames[5].confidence=.799;
+  Music.prepare(t,{...pref,cutoff:100,minConfidence:80});
+  assert.equal(t.frames[0].value,0);
+  assert.equal(t.frames[1].value,69);
+  assert.equal(t.frames[5].y,0);
+  assert.equal(t.notes.length,2);
+  assert.match((await Music.csv(t,pref).text()).split('\r\n')[6],/,,,,,0\.0000$/);
+  Music.prepare(t,pref);
+  assert.equal(t.frames[5].value,69);
+  assert.equal(t.frames[5].confidence,.799);
+  assert.equal(t.notes.length,1);
+});
 function fixture(frequencies, hop=.016) {
   const track = {hop,duration:frequencies.length*hop,
     frames:frequencies.map((hz,i)=>({hz,time:i*hop,confidence:hz?1:0}))};

@@ -29,9 +29,13 @@
     const i = lower(track.frames, t), p = track.frames[i - 1], q = track.frames[i];
     return (!q || (p && t - p.time < q.time - t)) ? p : q;
   }
+  function filteredMidi(f, prefs) {
+    if (f.hz < prefs.cutoff || (f.confidence ?? 0) < prefs.minConfidence / 100) return 0;
+    return midi(f.hz, prefs.tuning);
+  }
   function prepare(track, prefs) {
     const { frames, hop } = track, radius = prefs.smoothing;
-    for (const f of frames) f.value = f.hz < prefs.cutoff ? 0 : midi(f.hz, prefs.tuning);
+    for (const f of frames) f.value = filteredMidi(f, prefs);
     const runs = [];
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i];
@@ -61,7 +65,7 @@
       run.start = Math.max(0, run.start);
       run.end = Math.min(run.end, track.duration);
       const prev = notes[notes.length - 1];
-      if (prev && prev.n === run.n && run.start - prev.end < .08) prev.end = run.end;
+      if (prev && prev.n === run.n && run.start - prev.end < (prefs.minConfidence ? 1e-9 : .08)) prev.end = run.end;
       else notes.push(run);
     }
     track.notes = notes;
@@ -133,5 +137,32 @@
     const head = [77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,len>>24,len>>16,len>>8,len];
     return new Blob([new Uint8Array(head), new Uint8Array(bytes)], {type:'audio/midi'});
   }
-  globalThis.Music = {clamp,midi,note,time,lower,at,prepare,wave,csv,midiFile};
+  // Store the PCM files verbatim. Stream CRC calculation to avoid copying
+  // both full recordings into another contiguous buffer.
+  async function stemZip(vocal,backing,demo=false) {
+    const table=Uint32Array.from({length:256},(_,n)=>{
+      for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
+      return n;
+    });
+    const u16=n=>[n&255,n>>>8&255];
+    const u32=n=>[...u16(n),...u16(n>>>16)];
+    const parts=[],directory=[];
+    let offset=0;
+    for(const [name,file] of [[demo?'主旋律.wav':'人声.wav',vocal],['伴奏.wav',backing]]) {
+      const label=new TextEncoder().encode(name);
+      let crc=-1;
+      for await(const chunk of file.stream()){
+        for(let i=0;i<chunk.length;i++)crc=table[(crc^chunk[i])&255]^(crc>>>8);
+      }
+      const fields=[...u16(20),...u16(2048),0,0,0,0,33,0,...u32(~crc),
+        ...u32(file.size),...u32(file.size),...u16(label.length),0,0];
+      const header=new Uint8Array([80,75,3,4,...fields,...label]);
+      parts.push(header,file);
+      directory.push(new Uint8Array([80,75,1,2,20,0,...fields,...new Array(10).fill(0),...u32(offset),...label]));
+      offset+=header.length+file.size;
+    }
+    const end=new Uint8Array([80,75,5,6,0,0,0,0,2,0,2,0,...u32(directory[0].length+directory[1].length),...u32(offset),0,0]);
+    return new Blob([...parts,...directory,end],{type:'application/zip'});
+  }
+  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,wave,csv,midiFile,stemZip};
 })();

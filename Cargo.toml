@@ -1,6 +1,6 @@
 [package]
 name = "phonalyze"
-version = "1.0.0"
+version = "1.0.6"
 description = "Local vocal separation and pitch workstation"
 edition = "2021"
 license = "MIT"

@@ -3,6 +3,9 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
+if ($env:PHONALYZE_DEMO_DIR) {
+    throw 'Unset PHONALYZE_DEMO_DIR before building public packages. Local demo audio must stay out of the public release.'
+}
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
 $tools = Join-Path $root '.tools'

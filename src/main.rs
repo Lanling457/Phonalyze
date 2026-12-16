@@ -52,6 +52,54 @@ mod desktop {
         .body(data.into()).unwrap();
         res.respond(resp);
     }
+    fn save_export(req: Request<Vec<u8>>) -> Result<String, String> {
+        use std::{fs, io::Write};
+        let bytes = req.into_body();
+        let index = bytes
+            .iter()
+            .take(1024)
+            .position(|&x| x == 0)
+            .ok_or("导出数据不完整")?;
+        let (header, data) = (&bytes[..index], &bytes[index + 1..]);
+        let filename = std::str::from_utf8(header).map_err(|_| "文件名无效")?;
+        let (stem, ext) = filename.rsplit_once('.').ok_or("缺少文件格式")?;
+        if !matches!(ext, "csv" | "wav" | "zip" | "png" | "mid" | "lrc") || data.is_empty() {
+            return Err("无效的导出格式".into());
+        }
+        let stem: String = stem
+            .chars()
+            .filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c))
+            .take(90)
+            .collect();
+        let stem = stem.trim_matches([' ', '.']);
+        let root = if cfg!(feature = "smoke") {
+            env::temp_dir().join(format!("Phonalyze-test-{}", std::process::id()))
+        } else {
+            PathBuf::from(env::var_os("USERPROFILE").ok_or("找不到用户目录")?)
+                .join("Downloads/Phonalyze")
+        };
+        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        for i in 0..10000 {
+            let suffix = if i == 0 {
+                String::new()
+            } else {
+                format!(" ({i})")
+            };
+            let path = root.join(format!("Phonalyze - {stem}{suffix}.{ext}"));
+            let mut f = match fs::File::create_new(&path) {
+                Ok(file) => file,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.to_string()),
+            };
+            if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {
+                drop(f);
+                let _ = fs::remove_file(&path);
+                return Err(e.to_string());
+            }
+            return Ok(path.to_string_lossy().into_owned());
+        }
+        Err("同名文件过多".into())
+    }
     fn handle(req: Request<Vec<u8>>, resp: RequestAsyncResponder, active: Active, home: PathBuf) {
         let path = req.uri().path();
         let plain = "text/plain; charset=utf-8";
@@ -68,6 +116,27 @@ mod desktop {
             .and_then(|val| val.parse::<u64>().ok())
             .unwrap_or(0);
         match parts.get(2).copied() {
+            #[cfg(local_demo)]
+            Some("demo") if req.method() == "GET" => {
+                let (mime, bytes): (&str, &'static [u8]) = match parts.get(3).copied() {
+                    Some("song") => (
+                        "audio/mpeg",
+                        include_bytes!(concat!(env!("PHONALYZE_DEMO_DIR"), "/song.mp3")),
+                    ),
+                    Some("analysis") => (
+                        "application/octet-stream",
+                        include_bytes!(concat!(env!("PHONALYZE_DEMO_DIR"), "/analysis.bin")),
+                    ),
+                    _ => return reply(resp, 404, plain, "Not found"),
+                };
+                thread::spawn(move || reply(resp, 200, mime, bytes));
+            }
+            Some("export") if req.method() == "POST" => {
+                thread::spawn(move || match save_export(req) {
+                    Ok(path) => reply(resp, 200, plain, path),
+                    Err(err) => reply(resp, 422, plain, err),
+                });
+            }
             Some("install") if req.method() == "POST" => {
                 static BUSY: AtomicBool = AtomicBool::new(false);
                 if BUSY.swap(true, Ordering::AcqRel) {
@@ -141,13 +210,30 @@ mod desktop {
             env::var_os("LOCALAPPDATA").unwrap_or_else(|| env::temp_dir().into_os_string()),
         )
         .join("Phonalyze");
+        // A portable build can isolate WebView2 from a blocked system profile.
+        // Only opt in explicitly, never silently switch an existing library.
+        let portable = home.join("portable.ini").is_file() && !cfg!(feature = "smoke");
+        // WebView2 starts helper processes during construction. Give them a
+        // writable temp path independent of the shell's TEMP/TMP settings.
+        // Do this before starting any threads, leaving the profile untouched.
+        let local_temp = home.join("RuntimeTemp");
+        let temp = if portable && std::fs::create_dir_all(&local_temp).is_ok() {
+            local_temp
+        } else {
+            data.join("Temp")
+        };
+        if !cfg!(feature = "smoke") {
+            std::fs::create_dir_all(&temp)?;
+            env::set_var("TEMP", &temp);
+            env::set_var("TMP", &temp);
+        }
         let profile = if cfg!(feature = "smoke") {
             env::temp_dir().join(format!("Phonalyze-test-{}", std::process::id()))
+        } else if portable {
+            home.join("UserData")
         } else {
             data.join("WebView")
         };
-        #[cfg(feature = "smoke")]
-        let csv = profile.join("analysis.csv");
         let mut context = WebContext::new(Some(profile));
         let threads = thread::available_parallelism()
             .map_or(2, usize::from)
@@ -182,14 +268,14 @@ mod desktop {
             .with_taskbar_icon(icon)
             .with_inner_size(initial)
             .with_min_inner_size(minimum)
-            .with_visible(!cfg!(feature = "smoke"))
+            .with_visible(false)
             .build(&event_loop)?;
         let state: Active = Default::default();
         let init = format!(
-            "window.phonalyzeDesktop=Object.freeze({{version:'{}',mdx:{},threads:{}}});",
+            "window.phonalyzeDesktop=Object.freeze({{version:'{}',mdx:{},threads:{},localDemo:{}}});",
             env!("CARGO_PKG_VERSION"),
             phonalyze::mdx::available(&home),
-            threads
+            threads,cfg!(local_demo)
         );
         let builder = WebViewBuilder::new_with_web_context(&mut context)
             .with_https_scheme(true)
@@ -206,36 +292,38 @@ mod desktop {
         let builder = {
             let proxy = event_loop.create_proxy();
             let timer = proxy.clone();
-            let downloads = proxy.clone();
             thread::spawn(move || {
                 thread::sleep(std::time::Duration::from_secs(150));
                 let _ = timer.send_event("FAIL timeout".into());
             });
             builder
                 .with_initialization_script(include_str!("../tests/webview-smoke.js"))
-                .with_download_started_handler(move |_, destination| {
-                    destination.clone_from(&csv);
-                    true
-                })
-                .with_download_completed_handler(move |_, path, success| {
-                    let valid = success
-                        && path
-                            .and_then(|p| std::fs::read_to_string(p).ok())
-                            .is_some_and(|s| s.contains("基频(Hz)") && s.contains("A4"));
-                    let result = if valid {
-                        "CSV saved"
-                    } else {
-                        "FAIL CSV export"
-                    };
-                    let _ = downloads.send_event(result.into());
-                })
                 .with_ipc_handler(move |msg| {
                     let _ = proxy.send_event(msg.into_body());
                 })
         };
+        #[cfg(not(feature = "smoke"))]
+        let builder = {
+            let proxy = event_loop.create_proxy();
+            let ready = Arc::new(AtomicBool::new(false));
+            let check = ready.clone();
+            thread::spawn(move || {
+                thread::sleep(std::time::Duration::from_secs(30));
+                if !check.load(Ordering::Acquire) {
+                    super::startup_error(&std::io::Error::other(
+                        "等待工作台加载超时。请关闭其他 Phonalyze 窗口后重启。",
+                    ));
+                    std::process::exit(1);
+                }
+            });
+            builder.with_ipc_handler(move |msg| {
+                if msg.body() == "workspace-ready" {
+                    ready.store(true, Ordering::Release);
+                    let _ = proxy.send_event(msg.into_body());
+                }
+            })
+        };
         let _webview = builder.build(&window)?;
-        #[cfg(feature = "smoke")]
-        let mut checks = (false, false);
         event_loop.run(move |event, _, flow| {
             *flow = ControlFlow::Wait;
             match event {
@@ -243,15 +331,18 @@ mod desktop {
                     event: WindowEvent::CloseRequested,
                     ..
                 } => *flow = ControlFlow::Exit,
+                #[cfg(not(feature = "smoke"))]
+                Event::UserEvent(msg) if msg == "workspace-ready" => {
+                    window.set_visible(true);
+                    window.set_focus();
+                }
                 #[cfg(feature = "smoke")]
                 Event::UserEvent(msg) => {
                     println!("{msg}");
                     if msg.starts_with("FAIL") {
                         std::process::exit(1);
                     }
-                    checks.0 |= msg == "OK";
-                    checks.1 |= msg == "CSV saved";
-                    if checks.0 && checks.1 {
+                    if msg == "OK" {
                         *flow = ControlFlow::Exit;
                     }
                 }
@@ -262,6 +353,12 @@ mod desktop {
 }
 #[cfg(all(windows, not(feature = "smoke")))]
 fn startup_error(error: &dyn std::error::Error) {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::fs::write(
+            exe.with_file_name("startup-error.log"),
+            format!("{error:?}"),
+        );
+    }
     #[link(name = "user32")]
     extern "system" {
         fn MessageBoxW(

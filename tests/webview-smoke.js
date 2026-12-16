@@ -21,10 +21,45 @@
   window.addEventListener('unhandledrejection',e=>report('FAIL '+e.reason));
   window.addEventListener('load',async()=>{
     report('WebView ready '+location.origin+' '+JSON.stringify(window.phonalyzeDesktop));
+    if(window.phonalyzeDesktop.localDemo){
+      await wait(()=>$('song').textContent==='爱我还是他 - 陶喆');
+      await wait(()=>document.querySelector('#art img')?.naturalWidth>0);
+      expect(!$('stems').hidden && !$('lyricStrip').hidden,'demo voice and lyrics');
+      expect($('end').textContent.startsWith('04:52'),'full duration');
+      expect(+$('hz').textContent>0,'demo vocal pitch');
+      $('mute').click();$('play').click();
+      await wait(()=>$('media').currentTime>68.2);
+      $('play').click();
+      $('lySeek').oninput({target:{value:'156.66'}});
+      expect($('note').textContent==='D♯4' && Math.abs(Number($('hz').textContent)-312)<1,'octave regression');
+      report('02:36.66 '+$('note').textContent+' '+$('hz').textContent+' Hz');
+      expect($('confidence').textContent==='99%','confidence readout');
+      $('settings').click();
+      $('minConfidence').value=100;
+      $('minConfidence').oninput();
+      expect($('threshold').textContent==='100%','confidence preview');
+      $('apply').click();
+      expect($('hz').textContent==='—','confidence filter');
+      $('settings').click();
+      expect($('minConfidence').value==='100','saved threshold');
+      $('reset').click();$('apply').click();
+      expect($('note').textContent==='D♯4','restore filtered pitch');
+      $('library').click();await wait(()=>document.querySelector('#tracks .lib-open b')?.textContent===$('song').textContent);
+      document.querySelector('#tracks .lib-open').click();
+      await wait(()=>$('now').textContent==='01:08.00');
+      report('Local demo verified '+$('hz').textContent+' Hz, '+$('end').textContent);
+      report('OK');return;
+    }
     expect($('hz').textContent==='443.0','initial dataset');
     $('mute').click();
+    const timer=$('now'),start=$('stems').getBoundingClientRect().left;
+    for(const value of ['11:11.11','00:08.88','10:59.99']){
+      timer.textContent=value;
+      expect($('stems').getBoundingClientRect().left===start,'stem position');
+    }
     $('export').click();
     document.querySelector('[data-save=csv]').click();
+    await wait(()=>$('toast').textContent.endsWith('.csv'));
     $('overview').click();
     expect($('zoom').disabled && $('overview').ariaPressed==='true','overview');
     $('overview').click();
@@ -63,6 +98,12 @@
       expect($('stems').hidden===(id==='dry'),'stems '+id+' '+$('toast').textContent);
       expect($('lyCurrent').textContent.includes('一'),'external lyrics');
       if(id!=='dry'){
+        for(const kind of ['vocal','backing','stems']){
+          $('export').click();
+          document.querySelector('[data-save='+kind+']').click();
+          await wait(()=>$('toast').textContent.startsWith('已保存') && $('toast').textContent.endsWith(kind==='stems'?'.zip':'.wav'));
+          report($('toast').textContent);
+        }
         document.querySelector('[data-stem=vocal]').click();
         expect(document.querySelector('[data-stem=vocal]').ariaPressed==='true','vocal monitor');
         document.querySelector('[data-stem=backing]').click();
@@ -90,6 +131,29 @@
       $('help').click();$('loadDemo').click();
       n++;
     }
+    // MPEG-1 Layer III, 128 kbps, silent frames with an ID3v2.4 tag.
+    $('engine').click();document.querySelectorAll('.engine-option')[2].click();
+    const silent=new Uint8Array(417*96);
+    for(let i=0;i<96;i++)silent.set([255,251,144,0],417*i);
+    const enc=new TextEncoder();
+    const size=n=>[n>>21,n>>14&127,n>>7&127,n&127];
+    const id3Frame=(id,body)=>[...enc.encode(id),...size(body.length),0,0,...body];
+    const cover=document.createElement('canvas');
+    cover.width=cover.height=32;
+    cover.getContext('2d').fillRect(0,0,32,32);
+    const png=Uint8Array.from(atob(cover.toDataURL().split(',')[1]),c=>c.charCodeAt(0));
+    const tags=[...id3Frame('USLT',[3,...enc.encode('zho\0[00:00.00]内嵌测试\n[00:01.00]下一句')]),
+                ...id3Frame('APIC',[3,...enc.encode('image/png\0'),3,0,...png])];
+    const header=new Uint8Array([73,68,51,4,0,0,...size(tags.length),...tags]);
+    selectFiles([new File([header,silent],'embedded.mp3',{type:'audio/mpeg'})]);
+    await wait(()=>$('jobs').hidden);
+    expect($('song').textContent==='embedded','MP3 decode '+$('toast').textContent);
+    expect($('lyCurrent').textContent==='内嵌测试','embedded lyrics');
+    await wait(()=>document.querySelector('#art img')?.naturalWidth>0);
+    $('library').click();
+    await wait(()=>document.querySelector('.lib-open img')?.naturalWidth>0);
+    $('shelfClose').click();
+    report('MP3 lyrics and artwork OK');
     report('Checked '+n+' import modes');report('OK');
   });
 })();

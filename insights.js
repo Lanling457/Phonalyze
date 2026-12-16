@@ -201,8 +201,8 @@
       data = summarize(track);
       if (!data) {
         panel.innerHTML = '<div class="is-empty">' + barsIcon + '<h2>没有可统计的音高</h2><p></p></div>';
-        panel.querySelector('p').textContent = prefs.cutoff
-          ? '已过滤 ' + prefs.cutoff + ' Hz 以下的音高，可在设置中调低过滤门限。'
+        panel.querySelector('p').textContent = prefs.cutoff || prefs.minConfidence
+          ? '过滤后没有可统计的音高，请在分析设置中调低最低置信度或低音过滤门限。'
           : '试试清晰的独唱或单音乐器录音。';
         return;
       }
@@ -250,7 +250,7 @@
       deviations();
     }
     function load(song, settings) {
-      const id = [settings.tuning, settings.notation, settings.cutoff, song.frames.length, song.duration].join(':');
+      const id = [settings.tuning, settings.notation, settings.cutoff, settings.minConfidence, song.frames.length, song.duration].join(':');
       if (track?.frames !== song.frames || signature !== id) {
         // Keep only what Music.at needs. A cached view must not pin the
         // original audio, separated stems or spectrogram of a previous song.

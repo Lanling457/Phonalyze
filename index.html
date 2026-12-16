@@ -18,6 +18,7 @@
   <script defer src="music.js"></script>
   <script defer src="roll.js"></script>
   <script defer src="lyrics.js"></script>
+  <script defer src="id3.js"></script>
   <script defer src="studio.js"></script>
   <script defer src="insights.js"></script>
   <script defer src="app.js"></script>
@@ -67,7 +68,7 @@
       </div>
       <div class="metrics">
         <div class="metric current"><span>当前音高</span><strong id="note">—</strong></div>
-        <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
+        <div class="metric"><span>基频 <b id="confidence" title="当前帧的音高置信度">—</b></span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
         <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
         <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
         <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
@@ -81,6 +82,7 @@
           <button data-save="wav"><i data-i="wave"></i>音频 <small>WAV</small></button>
           <button data-save="vocal"><i data-i="mic"></i><span>人声</span> <small>WAV</small></button>
           <button data-save="backing"><i data-i="music"></i>伴奏 <small>WAV</small></button>
+          <button data-save="stems" title="打包两份独立的 WAV 音轨"><i data-i="stack"></i>全部分轨 <small>ZIP</small></button>
         </div>
       </div>
     </section>
@@ -175,6 +177,11 @@
     <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
     <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
     <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
+    <label class="pref confidence-pref">最低置信度
+      <input id="minConfidence" type="range" min="0" max="100" step="1" aria-label="最低置信度">
+      <output id="threshold" for="minConfidence"></output>
+    </label>
+    <div id="retained"></div>
     <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
     <label class="pref">音域显示 <select id="range"><option value="auto">跟随旋律</option><option value="full">全曲音域</option><option value="low">低音区 C2 – C4</option><option value="mid">中音区 C3 – C5</option><option value="high">高音区 C4 – C6</option></select></label>
     <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
@@ -184,6 +191,8 @@
   <template id="instructions">
     <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认将导入文件和结果保存在本地曲库，可在设置中关闭，录音需自行导出保存。删除曲库记录不会删除原文件。</p>
     <p>桌面版可在顶部选择分离模式。切换试听音轨不改变音高图的分析来源。和声、伴奏和混响仍可能干扰判断。</p>
+    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。Windows 版保存在用户目录下的 Downloads\Phonalyze。</p>
+    <p>导入 MP3 时自动读取内嵌封面和歌词。无时间戳的歌词可点击「词」查看、标记时间。</p>
     <h3>同步歌词</h3>
     <p>按 L 或点击「词」显示或隐藏歌词，点击歌词栏可编辑时间、逐句跳转。可单独导入 LRC、SRT、TXT，也可与同名歌曲一起拖入。未存入曲库的录音和歌曲请在切换前导出歌词。</p>
     <h3>读图与试听</h3>

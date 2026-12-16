@@ -142,6 +142,7 @@ struct Candidate {
 struct Row {
     choices: [Candidate; CHOICES],
     len: usize,
+    vocal: bool,
 }
 
 struct Workspace {
@@ -228,7 +229,7 @@ impl Workspace {
                 if !(MIN_HZ..=MAX_HZ).contains(&root) {
                     continue;
                 }
-                let Some(candidate) = evaluate(root, &self.peaks) else {
+                let Some(candidate) = evaluate(root, &self.peaks, row.vocal) else {
                     continue;
                 };
                 let hz = candidate.hz;
@@ -253,8 +254,11 @@ impl Workspace {
 }
 
 // Match at most one peak per harmonic and use the partials to refine F0.
-fn evaluate(root: f32, peaks: &[Peak]) -> Option<Candidate> {
+fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
     let mut mask = 0u16;
+    let mut odd = 0.;
+    let mut second = 0.;
+    let mut third = 0.;
     let (mut score, mut explained, mut weight, mut weighted_hz) = (0., 0., 0., 0.);
     for p in peaks {
         let h = (p.hz / root + 0.5) as usize;
@@ -266,6 +270,15 @@ fn evaluate(root: f32, peaks: &[Peak]) -> Option<Candidate> {
             continue;
         }
         let fit = 1. - err * err * 0.85;
+        if h % 2 == 1 {
+            odd += fit * p.energy;
+        }
+        if h == 2 {
+            second = fit * p.energy;
+        }
+        if h == 3 {
+            third = fit * p.energy;
+        }
         mask |= 1 << h;
         score += fit * p.weight * HARMONICS[h];
         explained += fit * p.energy;
@@ -273,20 +286,41 @@ fn evaluate(root: f32, peaks: &[Peak]) -> Option<Candidate> {
         weighted_hz += w * p.hz;
         weight += w * h as f32;
     }
-    if explained < 0.15 {
+    if explained < 0.15 || (vocal && (explained < 0.32 || mask.count_ones() < 2)) {
         return None;
     }
+    // A missing H1 is common on vowel formants. A strong H2 plus a
+    // resolved H3 establishes the 3:2 relationship even if H1 is below
+    // the peak floor. Pure octave jumps lack that intervening partial.
+    let pair = second > 0.15 * explained
+        && third > 0.012 * explained
+        && mask & 16 != 0
+        && odd < 0.5 * explained;
     if mask & 2 == 0 {
         // A missing fundamental needs evidence from both odd and even harmonics.
         if mask & 0xAAAA == 0 || mask & 0x5555 == 0 {
             return None;
         }
-        score *= 0.89;
+        if !pair {
+            score *= 0.89;
+        }
     }
     let hz = weighted_hz / weight;
     // A bass instrument can coincide with a subharmonic of the melody.
     // Only bias toward the vocal range in a mix.
-    if explained < 0.97 {
+    if pair {
+        score *= 1.32;
+    } else if vocal {
+        // Weak odd partials distinguish the real fundamental from a dominant
+        // second harmonic. Never halve a pitch on even partials alone.
+        if mask & 4 != 0
+            && odd < 0.5 * explained
+            && odd > 0.006 * explained
+            && (mask & 2 != 0 || (mask & 0xAAAA).count_ones() >= 2)
+        {
+            score *= 1.26;
+        }
+    } else if explained < 0.97 {
         if hz < 170. {
             score *= 0.4 + 0.6 * hz / 170.;
         }
@@ -384,6 +418,25 @@ pub fn analyze(
     sample_rate: u32,
     progress: &mut dyn FnMut(f32) -> bool,
 ) -> Result<Vec<Frame>, String> {
+    detect(samples, sample_rate, None, progress)
+}
+
+pub(crate) fn vocals(
+    samples: &[f32],
+    left: &[f32],
+    right: &[f32],
+    rate: u32,
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<Frame>, String> {
+    detect(samples, rate, Some((left, right)), progress)
+}
+
+fn detect(
+    samples: &[f32],
+    sample_rate: u32,
+    mix: Option<(&[f32], &[f32])>,
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<Frame>, String> {
     if sample_rate < 4000 {
         return Err("采样率过低，无法检测音高".into());
     }
@@ -398,6 +451,11 @@ pub fn analyze(
     let count = (samples.len() * 1000).div_ceil(sample_rate as usize * HOP_MS);
     let plan = Plan::new(sample_rate);
     let mut rows = vec![Row::default(); count];
+    if mix.is_some() {
+        for row in &mut rows {
+            row.vocal = true;
+        }
+    }
     let batch_size = BLOCK * WORKERS;
     for (batch_index, batch) in rows.chunks_mut(batch_size).enumerate() {
         let first = batch_index * batch_size;
@@ -416,9 +474,47 @@ pub fn analyze(
         }
         report(0.96 * (first + batch.len()) as f32 / count as f32)?;
     }
+    if let Some((left, right)) = mix {
+        // Reject faint stem bleed before path tracking. Compare against the
+        // stereo residual so that off-centre instruments still count.
+        for (i, row) in rows.iter_mut().enumerate() {
+            if row.len == 0 {
+                continue;
+            }
+            let center = (i as f64 * HOP * sample_rate as f64).round() as usize;
+            let radius = sample_rate as usize / 50;
+            let start = center.saturating_sub(radius);
+            let end = (center + radius).min(samples.len());
+            let (mut voice, mut backing) = (0., 0.);
+            for j in (start..end).step_by(4) {
+                let v = samples[j];
+                voice += v * v;
+                backing += (left[j] - v).powi(2) + (right[j] - v).powi(2);
+            }
+            if voice < 0.025 * backing || voice < (end - start) as f32 * 0.000001 {
+                row.len = 0;
+            }
+        }
+    }
     track(&mut rows);
     report(0.99)?;
-    let frames = trace(&rows);
+    let mut frames = trace(&rows);
+    if mix.is_some() {
+        for (frame, row) in frames.iter_mut().zip(&rows) {
+            if row.len == 0 {
+                frame.hz = 0.;
+                frame.confidence = 0.;
+            }
+        }
+        for run in frames.chunk_by_mut(|a, b| (a.hz > 0.) == (b.hz > 0.)) {
+            if run.len() < 4 {
+                for f in run {
+                    f.hz = 0.;
+                    f.confidence = 0.;
+                }
+            }
+        }
+    }
     report(1.)?;
     Ok(frames)
 }
@@ -436,6 +532,78 @@ mod tests {
 
     fn cents(hz: f32, reference: f64) -> f64 {
         1200. * (hz as f64 / reference).log2().abs()
+    }
+
+    #[test]
+    fn vocals_keep_real_octaves_and_recover_weak_fundamentals() {
+        for hz in [110., 220., 440.] {
+            let stem = render(44100, 0.5, |t| {
+                let a = TAU * hz * t;
+                0.035 * a.sin()
+                    + 0.42 * (2. * a).sin()
+                    + 0.028 * (3. * a).sin()
+                    + 0.15 * (4. * a).sin()
+            });
+            let frames = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
+            assert!(
+                frames.iter().all(|f| cents(f.hz, hz) < 10.),
+                "{hz} {:?}",
+                frames[4]
+            );
+        }
+    }
+
+    #[test]
+    fn formant_with_missing_first_partial_does_not_jump_an_octave() {
+        for root in [155.56, 312.15, 393.0] {
+            let stem = render(44100, 0.78, |t| {
+                let a = TAU * root * t;
+                let first = if (0.12..0.64).contains(&t) { 0. } else { 0.06 };
+                first * a.sin()
+                    + 0.41 * (2. * a).sin()
+                    + 0.075 * (3. * a).sin()
+                    + 0.085 * (4. * a).sin()
+                    + 0.028 * (10. * a).sin()
+                    + 0.023 * (12. * a).sin()
+            });
+            for frames in [
+                vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap(),
+                analyze(&stem, 44100, &mut |_| true).unwrap(),
+            ] {
+                assert!(
+                    frames.iter().all(|f| cents(f.hz, root) < 12.),
+                    "{root} {:?}",
+                    frames[24]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn genuine_octave_change_survives_a_weak_intervening_peak() {
+        let stem = render(44100, 1., |t| {
+            let a = TAU * 312. * t;
+            let n = if t < 0.25 || t > 0.75 { 1. } else { 2. };
+            0.45 * (n * a).sin() + 0.12 * (2. * n * a).sin() + 0.023 * (3. * a).sin()
+        });
+        let f = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
+        assert!(f[20..43].iter().all(|f| cents(f.hz, 624.) < 10.));
+        assert!(f[50..].iter().all(|f| cents(f.hz, 312.) < 10.));
+    }
+
+    #[test]
+    fn vocal_gate_rejects_leaked_instrument_in_rest() {
+        let mix = render(44100, 1., |t| {
+            0.4 * (TAU * 330. * t).sin() + 0.12 * (TAU * 660. * t).sin()
+        });
+        let stem: Vec<_> = mix
+            .iter()
+            .enumerate()
+            .map(|(i, x)| if i < 22050 { 0.06 * x } else { *x })
+            .collect();
+        let frames = vocals(&stem, &mix, &mix, 44100, &mut |_| true).unwrap();
+        assert!(frames[..29].iter().all(|f| f.hz == 0.));
+        assert!(frames[34..].iter().all(|f| cents(f.hz, 330.) < 10.));
     }
 
     #[test]

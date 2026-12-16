@@ -436,6 +436,10 @@ body.listening #lyricStrip,body.listening #lyrics { display:none }
 #jobProgress { width:18%; flex:none }
 .transport-left,#stems { display:flex; align-items:center }
 .transport-left { gap:clamp(12px,1.8vw,32px) }
+.time { font-family:Consolas,monospace; flex:none }
+#now,#end { display:inline-block; width:8ch; flex:none }
+#stems { flex:none }
+#stems button { min-width:4em; font-weight:500 }
 #stems { padding:3px; background:#1c1d25; border:1px solid #2b2c37; border-radius:9px }
 #stems button { padding:5px clamp(10px,.9vw,17px); font-size:13px; border-radius:6px; color:var(--muted) }
 #stems button:hover { color:#e8e1ff }
@@ -671,6 +675,13 @@ body.focus .summary:before { display:none }
   .brand-line { margin:0 }
   .summary { margin-block:9px }
 }
+
+#confidence { display:inline-block; min-width:4ch; text-align:right; color:#69e4cc; font-variant-numeric:tabular-nums }
+#confidence.rejected { color:#efb879 }
+.pref.confidence-pref { border:0; min-height:45px }
+#minConfidence { width:42%; margin-left:auto }
+#threshold { width:62px; text-align:right; color:var(--lav); font-variant-numeric:tabular-nums }
+#retained { font-size:12px; color:var(--muted); padding-bottom:10px; border-bottom:1px solid var(--border) }
 
 </style>
   <style>
@@ -932,7 +943,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
       </div>
       <div class="metrics">
         <div class="metric current"><span>当前音高</span><strong id="note">—</strong></div>
-        <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
+        <div class="metric"><span>基频 <b id="confidence" title="当前帧的音高置信度">—</b></span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
         <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
         <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
         <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
@@ -946,6 +957,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
           <button data-save="wav"><i data-i="wave"></i>音频 <small>WAV</small></button>
           <button data-save="vocal"><i data-i="mic"></i><span>人声</span> <small>WAV</small></button>
           <button data-save="backing"><i data-i="music"></i>伴奏 <small>WAV</small></button>
+          <button data-save="stems" title="打包两份独立的 WAV 音轨"><i data-i="stack"></i>全部分轨 <small>ZIP</small></button>
         </div>
       </div>
     </section>
@@ -1040,6 +1052,11 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
     <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
     <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
     <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
+    <label class="pref confidence-pref">最低置信度
+      <input id="minConfidence" type="range" min="0" max="100" step="1" aria-label="最低置信度">
+      <output id="threshold" for="minConfidence"></output>
+    </label>
+    <div id="retained"></div>
     <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
     <label class="pref">音域显示 <select id="range"><option value="auto">跟随旋律</option><option value="full">全曲音域</option><option value="low">低音区 C2 – C4</option><option value="mid">中音区 C3 – C5</option><option value="high">高音区 C4 – C6</option></select></label>
     <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
@@ -1049,6 +1066,8 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
   <template id="instructions">
     <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认将导入文件和结果保存在本地曲库，可在设置中关闭，录音需自行导出保存。删除曲库记录不会删除原文件。</p>
     <p>桌面版可在顶部选择分离模式。切换试听音轨不改变音高图的分析来源。和声、伴奏和混响仍可能干扰判断。</p>
+    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。Windows 版保存在用户目录下的 Downloads\Phonalyze。</p>
+    <p>导入 MP3 时自动读取内嵌封面和歌词。无时间戳的歌词可点击「词」查看、标记时间。</p>
     <h3>同步歌词</h3>
     <p>按 L 或点击「词」显示或隐藏歌词，点击歌词栏可编辑时间、逐句跳转。可单独导入 LRC、SRT、TXT，也可与同名歌曲一起拖入。未存入曲库的录音和歌曲请在切换前导出歌词。</p>
     <h3>读图与试听</h3>
@@ -1959,9 +1978,13 @@ initPitchEngine();
     const i = lower(track.frames, t), p = track.frames[i - 1], q = track.frames[i];
     return (!q || (p && t - p.time < q.time - t)) ? p : q;
   }
+  function filteredMidi(f, prefs) {
+    if (f.hz < prefs.cutoff || (f.confidence ?? 0) < prefs.minConfidence / 100) return 0;
+    return midi(f.hz, prefs.tuning);
+  }
   function prepare(track, prefs) {
     const { frames, hop } = track, radius = prefs.smoothing;
-    for (const f of frames) f.value = f.hz < prefs.cutoff ? 0 : midi(f.hz, prefs.tuning);
+    for (const f of frames) f.value = filteredMidi(f, prefs);
     const runs = [];
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i];
@@ -1991,7 +2014,7 @@ initPitchEngine();
       run.start = Math.max(0, run.start);
       run.end = Math.min(run.end, track.duration);
       const prev = notes[notes.length - 1];
-      if (prev && prev.n === run.n && run.start - prev.end < .08) prev.end = run.end;
+      if (prev && prev.n === run.n && run.start - prev.end < (prefs.minConfidence ? 1e-9 : .08)) prev.end = run.end;
       else notes.push(run);
     }
     track.notes = notes;
@@ -2063,7 +2086,34 @@ initPitchEngine();
     const head = [77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,len>>24,len>>16,len>>8,len];
     return new Blob([new Uint8Array(head), new Uint8Array(bytes)], {type:'audio/midi'});
   }
-  globalThis.Music = {clamp,midi,note,time,lower,at,prepare,wave,csv,midiFile};
+  // Store the PCM files verbatim. Stream CRC calculation to avoid copying
+  // both full recordings into another contiguous buffer.
+  async function stemZip(vocal,backing,demo=false) {
+    const table=Uint32Array.from({length:256},(_,n)=>{
+      for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
+      return n;
+    });
+    const u16=n=>[n&255,n>>>8&255];
+    const u32=n=>[...u16(n),...u16(n>>>16)];
+    const parts=[],directory=[];
+    let offset=0;
+    for(const [name,file] of [[demo?'主旋律.wav':'人声.wav',vocal],['伴奏.wav',backing]]) {
+      const label=new TextEncoder().encode(name);
+      let crc=-1;
+      for await(const chunk of file.stream()){
+        for(let i=0;i<chunk.length;i++)crc=table[(crc^chunk[i])&255]^(crc>>>8);
+      }
+      const fields=[...u16(20),...u16(2048),0,0,0,0,33,0,...u32(~crc),
+        ...u32(file.size),...u32(file.size),...u16(label.length),0,0];
+      const header=new Uint8Array([80,75,3,4,...fields,...label]);
+      parts.push(header,file);
+      directory.push(new Uint8Array([80,75,1,2,20,0,...fields,...new Array(10).fill(0),...u32(offset),...label]));
+      offset+=header.length+file.size;
+    }
+    const end=new Uint8Array([80,75,5,6,0,0,0,0,2,0,2,0,...u32(directory[0].length+directory[1].length),...u32(offset),0,0]);
+    return new Blob([...parts,...directory,end],{type:'application/zip'});
+  }
+  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,wave,csv,midiFile,stemZip};
 })();
 
 </script>
@@ -2647,10 +2697,10 @@ initPitchEngine();
     }
     function persist() {
       // An open song can be removed from the library while it is playing.
-      if (!key || (!track.demo && !track.saved)) return;
+      if (!key || (!track.demo && !track.builtin && !track.saved)) return;
       try {
-        if (!source) localStorage.removeItem(key);
-        else localStorage.setItem(key, JSON.stringify({source:original ? null : source, delay, visible}));
+        if (!source && !track.embedded) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify({source:original || source===track.embedded ? null : source, delay, visible}));
       } catch { notify('本地存储不可用，请导出 LRC 保留修改'); }
     }
     function renderWords(el, line) {
@@ -2708,7 +2758,7 @@ initPitchEngine();
       strip.hidden = !visible;
       button.title = !lines.length ? '导入或编辑歌词' : visible ? '隐藏歌词' : '显示歌词';
       button.setAttribute('aria-pressed', visible);
-      $('lyKind').textContent = original ? '练习词' : '歌词';
+      $('lyKind').textContent = original ? '练习词' : source && source===track.embedded ? '内嵌歌词' : '歌词';
       if (visible) tick(getTime());
     }
     function showRows() {
@@ -2735,8 +2785,8 @@ initPitchEngine();
       list.hidden = $('lyShift').hidden = $('lyEdit').hidden = $('lySave').hidden = true;
       editor.hidden = false;
       $('lyTitle').textContent = '编辑歌词';
-      $('lyRemove').textContent = track.demo ? '恢复练习词' : '移除歌词';
-      $('lyRemove').hidden = !source || original;
+      $('lyRemove').textContent = track.demo ? '恢复练习词' : track.embedded && source!==track.embedded ? '恢复内嵌歌词' : '移除歌词';
+      $('lyRemove').hidden = (!source && !track.embedded) || original;
       field.value = text;
       field.focus();
       field.setSelectionRange(0,0);
@@ -2772,18 +2822,18 @@ initPitchEngine();
       ++importId;
       track = song;
       // Microphone recordings and temporary imports keep lyrics in memory only.
-      key = song.demo ? storageKey('demo') : song.saved && song.key ? storageKey(song.key) : null;
+      key = song.demo ? storageKey('demo') : song.builtin ? storageKey('demo-tao') : song.saved && song.key ? storageKey(song.key) : null;
       let saved;
       try { if (key) saved = JSON.parse(localStorage.getItem(key)); } catch { /* private browsing */ }
       original = !!song.demo && !saved?.source;
-      const text = original ? practice : typeof saved?.source === 'string' ? saved.source : '';
+      const text = original ? practice : typeof saved?.source === 'string' ? saved.source : song.embedded || '';
       try { ({source, lines} = parse(text)); }
       catch { source = ''; lines = []; }
       active = -2;
       activeRow = null;
       delay = Number.isFinite(saved?.delay) ? saved.delay : 0;
       setVisible(saved?.visible !== false);
-      if (source && !lines.length) toast('歌词尚未标记时间，点击「词」编辑');
+      if (source && !lines.length) toast((song.embedded?'已读取内嵌歌词，':'')+'没有时间戳，点击「词」查看或标记时间');
     }
     async function readLyrics(file) {
       if (file.size > 2 * 1024 * 1024) throw new Error('请选择不超过 2 MB 的歌词文件');
@@ -2891,6 +2941,12 @@ initPitchEngine();
       } catch (error) { notify(error.message); }
     };
     $('lyRemove').onclick = () => {
+      if(track.embedded && source!==track.embedded){
+        const parsed=parse(track.embedded);
+        if(parsed.lines.length) return apply(parsed);
+        source=parsed.source; lines=[]; delay=0; active=-2; activeRow=null;
+        setVisible(false); persist(); edit(source); notify('已恢复内嵌歌词，可逐行标记时间'); return;
+      }
       if ($('lyRemove').textContent !== '确认移除') {
         $('lyRemove').textContent = '确认移除';
         return notify('这会移除当前歌曲的本地歌词，原文件保持不变');
@@ -2932,9 +2988,158 @@ initPitchEngine();
 
 </script>
 <script>
+// Read lyrics and artwork from the same bytes passed to Web Audio.
+(() => {
+  'use strict';
+  function number(b,p,n,sync=false) {
+    if(p+n>b.length) throw Error('truncated');
+    let v=0;
+    for(let i=p;i<p+n;i++) {
+      if(sync && b[i]>127) throw Error('invalid synchsafe size');
+      v=v*(sync?128:256)+b[i];
+    }
+    return v;
+  }
+  const unstuff=b=>b.filter((v,i)=>v!==0 || b[i-1]!==255);
+  function frameMs(bytes,start) {
+    for(let p=start;p<Math.min(start+4096,bytes.length-3);p++) {
+      const v=bytes[p+1]>>3&3, rate=bytes[p+2]>>2&3;
+      if(bytes[p]!==255 || (bytes[p+1]&230)!==226 || v===1 || rate===3)continue;
+      return (v===0?2304:1152)*1000/[44100,48000,32000][rate];
+    }
+    return 0;
+  }
+  function lyrics(b,kind,unit) {
+    const enc=b[0],wide=enc===1||enc===2;
+    if(enc>3)return '';
+    let charset=['windows-1252','utf-16le','utf-16be','utf-8'][enc];
+    let p=kind==='custom'?1:kind==='sync'?6:4;
+    function field(rest=false) {
+      const start=p, step=wide?2:1;
+      if(rest)p=b.length;
+      else {
+        while(p+step<=b.length && (b[p] || (wide&&b[p+1])))p+=step;
+        if(p+step>b.length)throw Error('missing terminator');
+      }
+      const raw=b.subarray(start,p);
+      if(!rest)p+=step;
+      if(enc===1 && raw[0]===254 && raw[1]===255)charset='utf-16be';
+      if(enc===1 && raw[0]===255 && raw[1]===254)charset='utf-16le';
+      if(enc===0) {
+        try{return new TextDecoder('utf-8',{fatal:true}).decode(raw)}catch{}
+        if(String.fromCharCode(b[1],b[2],b[3]).match(/chi|zho/i))charset='gb18030';
+      }
+      return new TextDecoder(charset).decode(raw).replace(/\0+$/,'');
+    }
+    const desc=field();
+    if(kind==='custom'&&!/^(?:unsync(?:hroni[sz]ed)?[ _-]?)?(?:lyrics?|uslt|lrc|歌词)(?:[:_-].*)?$/i.test(desc.trim()))return '';
+    if(kind!=='sync')return field(true).replace(/\0/g,'\n').trim();
+    if(![0,1].includes(b[5]) || !unit)return '';
+    const rows=[];
+    while(p<b.length && rows.length<20000) {
+      const text=field(), t=Math.round(number(b,p,4)*unit);
+      p+=4;
+      const pad=n=>String(n).padStart(2,'0');
+      const stamp=pad(Math.floor(t/60000))+':'+pad(Math.floor(t/1000)%60)+'.'+String(t%1000).padStart(3,'0');
+      rows.push({text,stamp});
+    }
+    if(!rows.some(r=>r.text.trim()))return '';
+    const grouped=rows.some(r=>/[\r\n]/.test(r.text));
+    let out='',newline=true;
+    for(const {text,stamp} of rows) {
+      if(!grouped || newline || /^[\r\n]/.test(text))out+='\n['+stamp+']';
+      if(grouped)out+='<'+stamp+'>';
+      out+=text.replace(/[\r\n]+/g,'');
+      newline=/[\r\n]$/.test(text);
+    }
+    return out.trim();
+  }
+  function picture(b,legacy) {
+    let p=legacy?4:b.indexOf(0,1)+1;
+    if(!p || p>=b.length || b[0]>3)return;
+    const type=b[p++], step=b[0]===1||b[0]===2?2:1;
+    while(p+step<=b.length && (b[p] || (step===2&&b[p+1])))p+=step;
+    const raw=b.subarray(p+step);
+    const mime=raw[0]===255 && raw[1]===216?'image/jpeg':
+      raw[0]===137 && raw[1]===80?'image/png':
+      raw[0]===82 && raw[8]===87?'image/webp':raw[0]===71 && raw[1]===73?'image/gif':'';
+    if(mime)return {rank:type===3?3:type===0?2:1,blob:new Blob([raw],{type:mime})};
+  }
+  function read(buffer,result) {
+    const bytes=new Uint8Array(buffer), v=bytes[3], flags=bytes[5];
+    if(bytes.length<10 || number(bytes,0,3)!==0x494433 || ![2,3,4].includes(v))return '';
+    const end=10+number(bytes,6,4,true);
+    if(end>bytes.length || end>32*1024*1024 || (v===2 && flags&64))return '';
+    let tag=bytes.subarray(10,end),p=0,rank=0,artRank=0;
+    if(v<4 && flags&128)tag=unstuff(tag);
+    if(flags&64)p=number(tag,0,4,v===4)+(v===3?4:0);
+    const header=v===2?6:10;
+    for(let n=0;n<4096 && p+header<=tag.length && tag[p];n++) {
+      const id=String.fromCharCode(...tag.subarray(p,p+(v===2?3:4)));
+      const size=v===2?number(tag,p+3,3):number(tag,p+4,4,v===4);
+      const f=v===2?0:tag[p+9];
+      p+=header;
+      if(p+size>tag.length)break;
+      let b=tag.subarray(p,p+size);
+      p+=size;
+      const kind={USLT:'plain',ULT:'plain',SYLT:'sync',SLT:'sync',TXXX:'custom',TXX:'custom'}[id];
+      const art=id==='APIC'||id==='PIC';
+      if((!kind&&!art) || !size || size>(art?16777216:2097152) || f&(v===4?12:192))continue;
+      if(v===4 && ((flags&128)||(f&2)))b=unstuff(b);
+      if(f&(v===4?64:32))b=b.subarray(1);
+      if(v===4 && f&1)b=b.subarray(4);
+      try {
+        if(art){
+          const image=picture(b,v===2);
+          if(image && image.rank>artRank){result.cover=image.blob;artRank=image.rank;}
+          continue;
+        }
+        const value=lyrics(b,kind,b[4]===1?frameMs(bytes,end):b[4]===2?1:0);
+        const score=kind==='sync'?4:/\[\d+:\d\d/.test(value)?3:kind==='plain'?2:1;
+        if(value && score>rank){result.embedded=value.replace(/\r\n?/g,'\n');rank=score;}
+      } catch { /* Skip a broken frame without blocking playback. */ }
+    }
+  }
+  globalThis.readId3=buffer=>{
+    const result={embedded:'',cover:null};
+    try{read(buffer,result)}catch{ /* Keep any complete frames before truncation. */ }
+    return result;
+  };
+  if(typeof module!=='undefined')module.exports=globalThis.readId3;
+})();
+
+</script>
+<script>
 (() => {
   const $=id=>document.getElementById(id);
   const native=window.phonalyzeDesktop;
+  const example={name:'暮色回声',demo:true,duration:54.4};
+  async function loadExample(){
+    const fetchPart=async part=>{
+      const response=await fetch('/engine/demo/'+part,{headers:{'X-Phonalyze':'1'}});
+      if(!response.ok)throw Error('示例资源加载失败');
+      return response;
+    };
+    const name='爱我还是他 - 陶喆';
+    const [data,body]=await Promise.all([
+      fetchPart('song').then(r=>r.blob()).then(blob=>decode(new File([blob],name+'.mp3',{type:'audio/mpeg'}))),
+      fetchPart('analysis').then(r=>r.arrayBuffer())
+    ]);
+    const info=unpack(body);
+    if(!info.voice || Math.abs(info.voice.length-data.samples.length)>2304)throw Error('示例音轨长度不符');
+    if(info.voice.length!==data.samples.length){
+      const aligned=new Float32Array(data.samples.length);
+      aligned.set(info.voice.subarray(0,aligned.length));info.voice=aligned;
+    }
+    Object.assign(example,{name,duration:data.duration,thumb:data.thumb});
+    return {...data,...info,builtin:true,mode:'mdx'};
+  }
+  function unpack(body){
+    const size=new DataView(body).getUint32(0,true);
+    const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
+    const voice=info.has_voice?new Float32Array(body,4+size):null;
+    return {frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+  }
   let modelReady=!!native?.mdx,installing=false;
   const modes={mdx:'AI 人声分离',dsp:'快速分离',dry:'原音分析',web:'原音分析'};
   const isLyric=f=>/\.(lrc|srt|txt)$/i.test(f.name);
@@ -2983,8 +3188,8 @@ initPitchEngine();
       try{
         if(item){
           const {name,duration,original,mode,sampleRate,frames,hop,voice,elapsed}=item;
-          tx.objectStore('catalog').put({key,name,duration,mode,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed},key);
+          tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision:3},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -3005,9 +3210,28 @@ initPitchEngine();
     }
     return file.name+'-'+file.size+'-'+file.lastModified;
   }
+  async function artwork(blob) {
+    if(!blob)return {};
+    let bitmap;
+    try {
+      bitmap=await createImageBitmap(blob);
+      const side=Math.min(bitmap.width,bitmap.height);
+      function square(size) {
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=Math.min(side,size);
+        const ctx=canvas.getContext('2d');
+        ctx.imageSmoothingQuality='high';
+        ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,canvas.width,canvas.height);
+        return canvas.toDataURL('image/webp',.91);
+      }
+      return {cover:square(480),thumb:square(80)};
+    } catch {return {}} finally {bitmap?.close()}
+  }
   async function decode(file) {
     const decoder=new OfflineAudioContext(1,1,44100);
-    const buffer=await decoder.decodeAudioData(await file.arrayBuffer());
+    const bytes=await file.arrayBuffer();
+    const {embedded,cover}=readId3(bytes);
+    const [buffer,images]=await Promise.all([decoder.decodeAudioData(bytes),artwork(cover)]);
     const channels=buffer.numberOfChannels;
     const samples=new Float32Array(buffer.length);
     for(let ch=0; ch<channels; ch++) {
@@ -3015,7 +3239,7 @@ initPitchEngine();
       for(let i=0; i<samples.length; i++) samples[i]+=channel[i]/channels;
     }
     const ext=file.name.match(/\.([\da-z]{1,6})$/i);
-    return {name:baseName(file)||file.name,original:file,format:ext?ext[1].toUpperCase():'音频',
+    return {name:baseName(file)||file.name,original:file,embedded,...images,format:ext?ext[1].toUpperCase():'音频',
             channels,samples,buffer,sampleRate:buffer.sampleRate,duration:buffer.duration};
   }
 
@@ -3023,6 +3247,7 @@ initPitchEngine();
     const token=crypto.getRandomValues(new Uint32Array(1))[0]||1;
     const channels=method!=='dry' && data.buffer?.numberOfChannels===2?2:1;
     const parts=channels===2?[data.buffer.getChannelData(0),data.buffer.getChannelData(1)]:[data.samples];
+    if(method==='stem')parts.push(data.voice);
     const bytes=new Blob(parts,{type:'application/octet-stream'});
     if(bytes.size>512*1024*1024) throw new Error('解码后音频超过 512 MB，请分段导入');
     const request=(cmd,params={})=>fetch('/engine/'+cmd,{headers:{'X-Phonalyze':'1'},...params});
@@ -3044,11 +3269,9 @@ initPitchEngine();
       signal.throwIfAborted();
       if(!response.ok) throw new Error(await response.text());
       const body=await response.arrayBuffer();
-      const size=new DataView(body).getUint32(0,true);
-      const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
-      const voice=info.has_voice?new Float32Array(body,4+size):null;
-      if(voice && voice.length!==data.samples.length) throw new Error('分轨长度与原音不一致');
-      return {frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+      const result=unpack(body);
+      if(result.voice && result.voice.length!==data.samples.length) throw new Error('分轨长度与原音不一致');
+      return result;
     } finally {
       finished=true; clearInterval(timer); signal.removeEventListener('abort',cancel);
     }
@@ -3106,7 +3329,7 @@ initPitchEngine();
       const name=song.demo?'主旋律':'人声';
       group.querySelector('[data-stem=vocal]').textContent=name;
       document.querySelector('[data-save=vocal] span').textContent=name;
-      for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing]')) btn.hidden=!song.voice;
+      for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing],[data-save=stems]')) btn.hidden=!song.voice;
     }};
   }
   globalThis.createStudio=function({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume}){
@@ -3202,6 +3425,11 @@ initPitchEngine();
       const captured=++rev;
       read('recordings',item.key).then(async data=>{
         if(!data)throw new Error();
+        if(native && data.pitchRevision!==3 && s.prefs.remember && !busy && captured===rev && !s.live){
+          queue.push({file:data.original,mode:data.mode,voice:data.voice,remember:true,controller:new AbortController(),select:true,resume:item.key});
+          refreshQueue();processQueue();
+          return;
+        }
         const decoded=await decode(data.original);
         if(captured!==rev || s.live)return;
         const track={...decoded,...data,key:item.key,saved:true};
@@ -3218,11 +3446,11 @@ initPitchEngine();
         const mb=items.reduce((acc,v)=>acc+v.size,0)/1048576;
         $('capacity').textContent=items.length+' 首本地歌曲 · 约 '+mb.toFixed(1)+' MB';
       }catch{$('capacity').textContent='本地曲库不可用，仍可临时分析'}
-      items.push({name:'暮色回声',demo:true,duration:54.4});
+      items.push(example);
       list.replaceChildren();
       for(const item of items){
         if(!item.name.toLowerCase().includes(query))continue;
-        const selected=item.demo?s.track?.demo:item.key===s.track?.key;
+        const selected=item.demo?s.track?.demo||s.track?.builtin:item.key===s.track?.key;
         const sub=(item.demo?'示例音频':modes[item.mode])+' · '+Music.time(item.duration,false);
         const remove=async e=>{
           const b=e.currentTarget;
@@ -3239,7 +3467,14 @@ initPitchEngine();
             refresh();
           }catch{toast('移除失败')}
         };
-        list.append(row(item.name,sub,()=>open(item),item.demo?null:remove,selected));
+        const entry=row(item.name,sub,()=>open(item),item.demo?null:remove,selected);
+        const thumb=item.thumb || (selected && s.track?.thumb);
+        if(thumb){
+          const img=new Image(40,40);
+          img.alt='';img.src=thumb;img.style.cssText='border-radius:9px;flex:none';
+          entry.querySelector('.lib-open svg').replaceWith(img);
+        }
+        list.append(entry);
       }
       if(!list.children.length)list.textContent='没有匹配的歌曲';
     }
@@ -3271,7 +3506,8 @@ initPitchEngine();
           const decoded=await decode(file);
           signal.throwIfAborted();
           const split=['dsp','mdx'].includes(q.mode);
-          const info=await run(decoded,q.mode,signal,p=>report(split&&p<.8?modes[q.mode]:'音高分析',p));
+          const cached=q.voice && q.voice.length===decoded.samples.length && q.voice.byteLength*(decoded.channels===2?3:2)<=512*1024*1024;
+          const info=await run(cached?{...decoded,voice:q.voice}:decoded,cached?'stem':q.mode,signal,p=>report(!cached&&split&&p<.8?modes[q.mode]:'音高分析',p));
           signal.throwIfAborted();
           const song={...decoded,...info,key,mode:q.mode,saved:false};
           // Write immutable analysis data before rendering adds transient fields.
@@ -3287,7 +3523,9 @@ initPitchEngine();
           commit();
           if(q.select||!song.saved){
             ++rev;
-            useTrack(song);
+            let pos=0;
+            try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
+            useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
@@ -3317,7 +3555,7 @@ initPitchEngine();
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,enqueue,storePosition,isBusy:()=>busy};
+    return {monitor,run,enqueue,storePosition,loadExample,isBusy:()=>busy};
   };
 })();
 
@@ -3526,8 +3764,8 @@ initPitchEngine();
       data = summarize(track);
       if (!data) {
         panel.innerHTML = '<div class="is-empty">' + barsIcon + '<h2>没有可统计的音高</h2><p></p></div>';
-        panel.querySelector('p').textContent = prefs.cutoff
-          ? '已过滤 ' + prefs.cutoff + ' Hz 以下的音高，可在设置中调低过滤门限。'
+        panel.querySelector('p').textContent = prefs.cutoff || prefs.minConfidence
+          ? '过滤后没有可统计的音高，请在分析设置中调低最低置信度或低音过滤门限。'
           : '试试清晰的独唱或单音乐器录音。';
         return;
       }
@@ -3575,7 +3813,7 @@ initPitchEngine();
       deviations();
     }
     function load(song, settings) {
-      const id = [settings.tuning, settings.notation, settings.cutoff, song.frames.length, song.duration].join(':');
+      const id = [settings.tuning, settings.notation, settings.cutoff, settings.minConfidence, song.frames.length, song.duration].join(':');
       if (track?.frames !== song.frames || signature !== id) {
         // Keep only what Music.at needs. A cached view must not pin the
         // original audio, separated stems or spectrogram of a previous song.
@@ -3605,14 +3843,14 @@ initPitchEngine();
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const {time, note, midi, at, clamp, prepare} = Music;
+  const {time, note, filteredMidi, at, clamp, prepare} = Music;
   const audio = $('media');
   const art = $('art').innerHTML;
   const cover=art.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ');
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',range:'auto',smoothing:1,labels:true,energy:false,cutoff:0,remember:true};
+  const defaults = {tuning:440,notation:'sharp',range:'auto',smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -3685,19 +3923,28 @@ initPitchEngine();
 
   function describe() {
     const track=s.track;
-    $('settings').classList.toggle('filtered',!!s.prefs.cutoff);
-    $('settings').title=s.prefs.cutoff?'分析设置 · 已过滤 '+s.prefs.cutoff+' Hz 以下音高':'分析设置';
+    $('settings').classList.toggle('filtered',!!(s.prefs.cutoff || s.prefs.minConfidence));
+    $('settings').title=['分析设置',s.prefs.cutoff && '最低 '+s.prefs.cutoff+' Hz',
+      s.prefs.minConfidence && '最低置信度 '+s.prefs.minConfidence+'%'].filter(Boolean).join(' · ');
     $('movie').hidden=!track.video;
     audio.title=track.name;
     $('art').hidden=!!track.video;
     $('song').textContent=track.name;
     $('song').title=track.name;
-    $('tag').hidden=!track.demo && !s.live;
+    $('tag').hidden=!track.demo && !track.builtin && !s.live;
     $('tag').textContent=s.live?'录音中':'示例音频';
     const hue=track.demo||s.live?0:Array.from(track.name).reduce((h,c)=>(h*31+c.codePointAt(0))%360,0);
     $('art').classList.toggle('other',s.live);
     $('art').innerHTML=s.live?icon('mic'):art;
-    document.querySelector('.summary').style.setProperty('--shift',hue+'deg');
+    const summary=document.querySelector('.summary');
+    summary.style.setProperty('--shift',(track.cover?0:hue)+'deg');
+    if(track.cover){
+      const img=new Image();
+      img.alt='';img.src=track.cover;
+      img.style.cssText='width:100%;display:block';
+      $('art').replaceChildren(img);
+      summary.style.setProperty('--scape','url("'+track.cover+'")');
+    }else summary.style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
     const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?'AI 人声':'快速人声'):track.channels>1?'立体声':'单声道'];
     $('meta').title=track.elapsed!=null?'Rust 本地分析耗时 '+(track.elapsed/1000).toFixed(2)+' 秒':'';
     $('meta').replaceChildren();
@@ -3710,7 +3957,7 @@ initPitchEngine();
     document.querySelector('[data-save=mid]').disabled=!track.notes.length;
     document.querySelector('[data-save=wav]').hidden=!!track.original && !track.video;
     $('noPitch').hidden = s.live || isFinite(track.low);
-    $('noPitch').textContent = s.prefs.cutoff ? '未检测到稳定音高，可在设置中调低过滤门限' :
+    $('noPitch').textContent = s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，可在设置中调低过滤门限' :
       '未检测到稳定音高，试试清晰的独唱或单音乐器';
     $('tip').hidden=true;
     updateRange();
@@ -3722,7 +3969,7 @@ initPitchEngine();
   }
   $('videoSize').onclick=()=>videoSize(!$('movie').classList.contains('large'));
   audio.onloadedmetadata=()=>{
-    if(!s.live && s.track?.original && audio.videoWidth>0) {
+    if(!s.live && s.track?.original && s.track.format!=='MP3' && audio.videoWidth>0) {
       s.track.video=true;
       describe();
     }
@@ -3732,7 +3979,10 @@ initPitchEngine();
     $('compass').innerHTML=!isFinite(low)?'—':low===high?note(low,s.prefs):
       note(low,s.prefs)+'<i>–</i>'+note(high,s.prefs);
   }
+  const confidenceText=f=>Math.floor(f.confidence*100)+'%';
   function updatePitch(f) {
+    $('confidence').textContent=f?.hz ? confidenceText(f) : '—';
+    $('confidence').classList.toggle('rejected',!!f?.hz && !f.value);
     const n=f?.value||0, cents=Math.round((n-Math.round(n))*100);
     $('note').textContent=note(n,s.prefs);
     $('hz').textContent=n?f.hz.toFixed(1):'—';
@@ -3783,7 +4033,18 @@ initPitchEngine();
     describe();
     render();
   }
-  function demo() {
+  async function demo() {
+    if(window.phonalyzeDesktop?.localDemo){
+      const previous=s.track;
+      try{
+        const song=await studio.loadExample();
+        if(s.track===previous && !s.live)useTrack(song,68);
+        return;
+      }catch{
+        if(s.track!==previous || s.live)return;
+        toast('内置歌曲加载失败，已切换到练习曲');
+      }
+    }
     useTrack({...createDemo(),name:'暮色回声',demo:true,format:'WAV',channels:1},12.2);
   }
   function seek(to) {
@@ -4049,6 +4310,7 @@ initPitchEngine();
     const cents=Math.round((n-Math.round(n))*100);
     const detail='<b>'+note(n,s.prefs)+'</b> · '+(hz||0).toFixed(1)+' Hz';
     tip.innerHTML=p.keys?detail:time(p.t)+(n?' · '+detail+' · '+(cents>0?'+':'')+cents+' ct':' · 无音高');
+    if(!p.keys && f?.hz) tip.innerHTML+=' · 置信度 '+confidenceText(f)+(n?'':'（已过滤）');
     if(!p.keys && s.prefs.energy && f) {
       const db=s.track.levels[Math.round(f.time/s.track.hop)];
       tip.innerHTML+=' · '+(db<=-120?'−∞':db.toFixed(1))+' dBFS';
@@ -4125,14 +4387,25 @@ initPitchEngine();
     drop.hidden=true;
     if(!document.querySelector('dialog[open]'))studio.enqueue(e.dataTransfer.files);
   });
-  function download(blob,ext) {
+  async function download(blob,ext,name=s.track.name) {
+    if(window.phonalyzeDesktop){
+      toast('正在保存…');
+      try {
+        const response=await fetch('/engine/export',{method:'POST',headers:{'X-Phonalyze':'1'},
+          body:new Blob([name+'.'+ext,new Uint8Array(1),blob])});
+        const path=await response.text();
+        if(!response.ok)throw Error(path);
+        toast('已保存至 '+path,5500);
+      }catch(error){toast('保存失败 · '+error.message,5500)}
+      return;
+    }
     const a=document.createElement('a');
-    a.download=s.track.name+'.'+ext;
+    a.download=name+'.'+ext;
     const url=URL.createObjectURL(blob);
     a.href=url; a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  $('exports').onclick=e=>{
+  $('exports').onclick=async e=>{
     const ext=e.target.closest('button')?.dataset.save;
     if(!ext) return;
     hideMenus();
@@ -4140,15 +4413,42 @@ initPitchEngine();
     if (ext==='csv') download(Music.csv(s.track,s.prefs),ext);
     if (ext==='mid') download(Music.midiFile(s.track),ext);
     if (ext==='wav') download(Music.wave(s.track.samples,s.track.sampleRate),ext);
-    if (ext==='vocal'||ext==='backing') download(studio.monitor.wav(ext),ext+'.wav');
+    if (['vocal','backing','stems'].includes(ext)) {
+      const track=s.track,button=e.target.closest('button');
+      if(!track.voice || button.disabled)return;
+      button.disabled=true;
+      try {
+        if(ext==='stems'){
+          toast('正在打包两个 WAV 音轨…');
+          const zip=await Music.stemZip(studio.monitor.wav('vocal'),studio.monitor.wav('backing'),track.demo);
+          await download(zip,'分轨.zip',track.name);
+        }else await download(studio.monitor.wav(ext),ext==='backing'?'伴奏.wav':track.demo?'主旋律.wav':'人声.wav');
+      } catch {toast('无法生成分轨文件，请检查可用内存或分别导出')}
+      finally {button.disabled=false}
+    }
   };
   $('settings').onclick=()=>{
     showDialog('分析设置',$('preferences').innerHTML);
+    const slider=$('minConfidence');
+    function preview() {
+      const min=+slider.value, cutoff=+$('cutoff').value;
+      slider.style.setProperty('--percent',min+'%');
+      $('threshold').textContent=min?min+'%':'关闭';
+      let total=0, kept=0;
+      for(const f of s.track.frames) if(f.hz>0) {
+        total++;
+        if(f.hz>=cutoff && f.confidence>=min/100) kept++;
+      }
+      $('retained').textContent=total?'两项过滤后保留 '+(100*kept/total).toFixed(1)+'% 的有音高帧':'暂无可供预览的音高';
+    }
+    slider.oninput=$('cutoff').onchange=preview;
     function fill(p) {
       $('tuning').value=p.tuning+' Hz';
       $('notation').value=p.notation;
       $('smoothing').value=p.smoothing;
       $('cutoff').value=p.cutoff;
+      slider.value=p.minConfidence;
+      preview();
       $('range').value=p.range;
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
@@ -4159,7 +4459,7 @@ initPitchEngine();
     $('apply').onclick=()=>{
       s.prefs={tuning:parseInt($('tuning').value),notation:$('notation').value,
                smoothing:+$('smoothing').value,range:$('range').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
+               energy:$('energy').checked,cutoff:+$('cutoff').value,minConfidence:+slider.value,remember:$('remember').checked};
       try {localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))} catch { /* optional */ }
       prepare(s.track,s.prefs);
       s.camera=null;
@@ -4178,14 +4478,14 @@ initPitchEngine();
     if(!s.live) return;
     const track=s.track;
     track.duration=s.t=f.time;
-    f.y=f.value=f.hz<s.prefs.cutoff ? 0 : midi(f.hz,s.prefs.tuning);
+    f.y=f.value=filteredMidi(f,s.prefs);
     track.frames.push(f);
     if (f.value) {
       const n=Math.round(f.value);
       track.low=Math.min(track.low,n);
       track.high=Math.max(track.high,n);
       const last=track.notes[track.notes.length-1];
-      if(last && last.n===n && s.t-last.end<.05) last.end=s.t;
+      if(last && last.n===n && s.t-last.end<.05 && (!s.prefs.minConfidence || track.frames.at(-2)?.value)) last.end=s.t;
       else track.notes.push({n,start:s.t-.02,end:s.t});
     }
     updateRange();
@@ -4270,7 +4570,7 @@ initPitchEngine();
   });
   setVolume(75);
   zoom(45);
-  demo();
+  demo().then(()=>window.ipc?.postMessage('workspace-ready'));
 })();
 
 </script>
