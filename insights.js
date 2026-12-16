@@ -3,13 +3,15 @@
 
   // Like Music.at, a frame represents the time up to the midpoint between
   // it and the next frame. Exclude unvoiced and filtered frames everywhere.
-  function summarize({frames, duration}) {
+  function summarize({frames, duration, low=1, high=127}) {
     const buckets = new Map(), cents = new Float64Array(101);
     let voiced = 0, run = null;
     for (let i = 0; i < frames.length; i++) {
       const {time, value} = frames[i];
       const n = Math.round(value);
-      if (!Number.isFinite(n) || n < 1 || n > 127) { run = null; continue; }
+      // Use the same stable limits as the header. Keep in-range glides and
+      // vibrato, but do not count isolated outliers or bridge across them.
+      if (!Number.isFinite(n) || n < 1 || n > 127 || n < low || n > high) { run = null; continue; }
       const start = i ? Math.max(0, (time + frames[i-1].time) / 2) : 0;
       const end = i + 1 < frames.length ? Math.min(duration, (time + frames[i+1].time) / 2) : duration;
       const dt = end - start;
@@ -104,10 +106,20 @@
     }
     function resize() {
       if (!columns || panel.hidden) return;
-      const width = columns.clientWidth / columns.childElementCount;
-      columns.classList.toggle('is-wide', width >= 34);
+      const last=columns.childElementCount-1;
+      const width = columns.clientWidth / (last+1);
       columns.classList.toggle('is-compact', width < 25);
       columns.classList.toggle('is-narrow', width < 14);
+      // Keep both limits legible even when there is only room for a few ticks.
+      const gap=Math.ceil(31/Math.max(1,width));
+      let previous=0;
+      for(let i=0;i<=last;i++){
+        const cell=columns.children[i];
+        const visible=i===0 || i===last || (i-previous>=gap && last-i>=gap &&
+          (width>=34 || !cell.classList.contains('is-black')));
+        cell.querySelector('.is-label').hidden=!visible;
+        if(visible) previous=i;
+      }
     }
     new ResizeObserver(resize).observe(panel);
 
@@ -123,10 +135,7 @@
         grid.append(line);
       }
       columns = make('div', 'is-columns');
-      const low = data.notes[0].n, high = data.notes.at(-1).n;
-      const pad = Math.max(0, 12 - (high - low + 1));
-      const first = Math.max(1, low - Math.floor(pad / 2));
-      const last = Math.min(127, high + Math.ceil(pad / 2));
+      const first = data.notes[0].n, last = data.notes.at(-1).n;
       const bins = new Map(data.notes.map(bin => [bin.n, bin]));
       for (let n = first; n <= last; n++) {
         const bin = bins.get(n);
@@ -134,7 +143,6 @@
         const label = make('span', 'is-label', name(n));
         const pc = n % 12;
         if ([1,3,6,8,10].includes(pc)) cell.classList.add('is-black');
-        if (pc === 0 || pc === 7) cell.classList.add('is-anchor');
         if (pc === 0) cell.classList.add('is-octave');
         if (bin) {
           const share = bin.seconds / data.voiced;
@@ -202,14 +210,14 @@
       if (!data) {
         panel.innerHTML = '<div class="is-empty">' + barsIcon + '<h2>没有可统计的音高</h2><p></p></div>';
         panel.querySelector('p').textContent = prefs.cutoff || prefs.minConfidence
-          ? '过滤后没有可统计的音高，请在分析设置中调低最低置信度或低音过滤门限。'
+          ? '过滤后没有可统计的音高，请在音高轨迹中降低最低置信度，或在设置中降低低音过滤门限。'
           : '试试清晰的独唱或单音乐器录音。';
         return;
       }
       panel.innerHTML = `
         <div class="is-main">
           <div class="is-head">
-            <h2>${barsIcon}音高分布</h2>
+            <h2>${barsIcon}音高分布 <small class="is-full"></small></h2>
             <span class="is-legend">主要音域</span><span class="is-legend is-current">当前音高</span>
           </div>
           <div class="is-metrics">
@@ -239,6 +247,8 @@
           </div>
         </aside>`;
       const {mainLow, mainHigh, longest} = data;
+      const first=data.notes[0].n, last=data.notes.at(-1).n;
+      query('full').textContent=name(first)+(first===last?'':' – '+name(last));
       query('range').textContent = name(mainLow) + (mainHigh === mainLow ? '' : ' – ' + name(mainHigh));
       query('length').append(time(data.voiced), make('small', '', pct(data.coverage)));
       const held = query('held');
@@ -250,11 +260,11 @@
       deviations();
     }
     function load(song, settings) {
-      const id = [settings.tuning, settings.notation, settings.cutoff, settings.minConfidence, song.frames.length, song.duration].join(':');
+      const id = [settings.tuning, settings.notation, settings.cutoff, settings.minConfidence, song.low, song.high, song.frames.length, song.duration].join(':');
       if (track?.frames !== song.frames || signature !== id) {
         // Keep only what Music.at needs. A cached view must not pin the
         // original audio, separated stems or spectrogram of a previous song.
-        track = {frames:song.frames, duration:song.duration};
+        track = {frames:song.frames, duration:song.duration, low:song.low, high:song.high};
         prefs = settings;
         signature = id;
         needsDraw = true;

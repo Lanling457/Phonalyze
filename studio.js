@@ -1,6 +1,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   const native=window.phonalyzeDesktop;
+  const pitchRevision=4;
   const example={name:'暮色回声',demo:true,duration:54.4};
   async function loadExample(){
     const fetchPart=async part=>{
@@ -77,7 +78,7 @@
         if(item){
           const {name,duration,original,mode,sampleRate,frames,hop,voice,elapsed}=item;
           tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision:3},key);
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -313,7 +314,7 @@
       const captured=++rev;
       read('recordings',item.key).then(async data=>{
         if(!data)throw new Error();
-        if(native && data.pitchRevision!==3 && s.prefs.remember && !busy && captured===rev && !s.live){
+        if((native || data.mode==='web') && data.pitchRevision!==pitchRevision && s.prefs.remember && !busy && captured===rev && !s.live){
           queue.push({file:data.original,mode:data.mode,voice:data.voice,remember:true,controller:new AbortController(),select:true,resume:item.key});
           refreshQueue();processQueue();
           return;

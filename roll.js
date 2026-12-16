@@ -48,33 +48,15 @@
     const end = start + span, px = width/span;
     const x = sec => left + (sec-start)*px;
     const first = Math.max(0,lower(track.frames,start)-1), last = Math.min(track.frames.length,lower(track.frames,end)+1);
-    let lo, hi;
-    if (['low','mid','high'].includes(prefs.range)) {
-      lo = {low:36,mid:48,high:60}[prefs.range];
-      hi = lo + 24;
-    } else {
-      let l = track.low, u = track.high;
-      if (prefs.range === 'auto' && !s.overview) {
-        l = Infinity; u = -Infinity;
-        for (let i=first; i<last; i++) {
-          const n = track.frames[i].y;
-          if (!n) continue;
-          l = Math.min(l, Math.round(n));
-          u = Math.max(u, Math.round(n));
-        }
-      }
-      if (l>u) { l=53; u=65; }
-      // Keep the same vertical framing across small changes in a phrase.
-      const rows = Math.max(17,u-l+5);
-      const old = s.camera;
-      if (prefs.range === 'auto' && !s.overview && old && old.track === track && old.lo < l && old.hi > u
-          && old.hi - old.lo < rows+4 && Math.abs(t-old.t)<.4) {
-        lo=old.lo; hi=old.hi;
-      } else {
-        lo = Math.floor((l+u-rows+1)/2);
-        hi = lo + rows-1;
-      }
-    }
+    let l=track.fullLow ?? track.low, u=track.fullHigh ?? track.high;
+    if (l>u) { l=53; u=65; }
+    const rows=Math.max(17,u-l+5);
+    const lo=Math.floor((l+u-rows+1)/2);
+    // Reserve headroom for two lines above the highest note, even when
+    // labels are off, so toggling confidence never shifts the keyboard.
+    const height=bottom-ruler;
+    const headroom=Math.min(36,height*.3);
+    const hi=Math.max(lo+rows-1,u+Math.ceil((u-lo+1)*headroom/(height-headroom)));
     const row = (bottom-ruler)/(hi-lo+1);
     const y = n => ruler + (hi-n+.5)*row;
     return {w,h,left,keyboard,ruler,small,bottom,level,spectrum,px,span,start,end,first,last,lo,hi,x,y,row,t,track};
@@ -181,27 +163,44 @@
     const {row,x,y,left,w,ruler,bottom,start,end,first,last,small} = g;
     const {notes,frames} = s.track;
     clip(c,left,ruler,w-left,bottom-ruler);
-    if (s.blocks) {
+    if (s.blocks || (s.curve && s.prefs.showConfidence)) {
       const bh = Math.max(4,row*.92);
-      let prevEnd = -Infinity;
+      const placed=[];
       for (const block of notes) {
         if (block.end<start) continue;
         if (block.start>end) break;
         const l=x(block.start)+.7, bw=Math.max(1.5,x(block.end)-l-.7), cy=y(block.n);
         const on = !s.overview && block.start <= s.t && block.end >= s.t;
-        const gradient = c.createLinearGradient(0,cy-bh/2,0,cy+bh/2);
-        gradient.addColorStop(0,on?'#c4a2fff2':'#b694ffad');
-        gradient.addColorStop(.4,on?'#a275fcf0':'#9764fba6');
-        gradient.addColorStop(1,on?'#8754f3df':'#6946cc78');
-        rect(c,l,cy-bh/2,bw,bh,Math.min(4,row/4),gradient);
-        c.strokeStyle=on?'#ebdbff':'#c9abffad'; c.lineWidth=1; c.stroke();
+        if (s.blocks) {
+          const gradient = c.createLinearGradient(0,cy-bh/2,0,cy+bh/2);
+          gradient.addColorStop(0,on?'#c4a2fff2':'#b694ffad');
+          gradient.addColorStop(.4,on?'#a275fcf0':'#9764fba6');
+          gradient.addColorStop(1,on?'#8754f3df':'#6946cc78');
+          rect(c,l,cy-bh/2,bw,bh,Math.min(4,row/4),gradient);
+          c.strokeStyle=on?'#ebdbff':'#c9abffad'; c.lineWidth=1; c.stroke();
+        }
         const visibleL=Math.max(left,l),visibleR=Math.min(w,l+bw);
         const center = (visibleL+visibleR)/2;
-        if (s.prefs.labels && visibleR-visibleL>=(small?20:26) && center-prevEnd>24) {
-          const dense=small || row<=10;
-          text(c,note(block.n,s.prefs),center,cy-bh/2-(dense?8:11),on?'#e2d6ff':'#c3acf9',dense?10:12,600);
-          prevEnd=center;
+        const show=s.prefs.showConfidence;
+        const name=s.blocks && s.prefs.labels ? note(block.n,s.prefs) : '';
+        const percent=show ? Music.percent(block.confidence)+'%' : '';
+        if ((!name && !percent) || visibleR-visibleL < (show ? 6 : small?20:26)) continue;
+        const dense=small || row<=10;
+        const line=dense?12:14, height=(name && percent ? 2 : 1)*line+3;
+        const half=Math.max(name.length,percent.length)*(dense?3.3:3.9)+4;
+        const cx=clamp(center,left+half,w-half);
+        const base=cy-bh/2-4;
+        let top=base-height;
+        while(placed.length && placed[0].right<cx-half-12) placed.shift();
+        for(const p of placed) {
+          if(p.right>cx-half && p.top<top+height+2 && p.top+height+2>top)
+            top=p.top-height-2;
         }
+        if(top<ruler || base-height-top>height+3) continue;
+        if(show) rect(c,cx-half,top,half*2,height,4,on?'#41375c':'#161721e8');
+        if(percent) text(c,percent,cx,top+(line+3)/2,mint,line-2,600);
+        if(name) text(c,name,cx,top+height-(line+3)/2,on?'#e2d6ff':'#c3acf9',line-2,600);
+        placed.push({right:cx+half+3,top});
       }
     }
     if (s.curve) {

@@ -131,12 +131,18 @@ function initPitchEngine() {
         const root = peaks[i].hz / divisor;
         if (root < MIN_HZ || root > MAX_HZ) continue;
         let used = 0, score = 0, explained = 0, weight = 0, weightedHz = 0;
+        let odd = 0, second = 0, third = 0, fourth = 0, fifth = 0;
         for (const p of peaks) {
           const h = Math.round(p.hz / root);
           if (!h || h >= HARMONIC_WEIGHTS.length || (used & (1 << h))) continue;
           const error = Math.abs(p.hz - h * root) / Math.min(0.31 * root, 8 + 0.016 * p.hz);
           if (error > 1) continue;
           const match = 1 - error * error * 0.85;
+          if (h % 2) odd += match * p.energy;
+          if (h === 2) second = match * p.energy;
+          if (h === 3) third = match * p.energy;
+          if (h === 4) fourth = match * p.energy;
+          if (h === 5) fifth = match * p.energy;
           used |= 1 << h;
           score += match * p.weight * HARMONIC_WEIGHTS[h];
           explained += match * p.energy;
@@ -145,15 +151,23 @@ function initPitchEngine() {
           weight += w;
         }
         if (explained < 0.15) continue;
+        const pair = second > 0.15 * explained && third > 0.012 * explained &&
+          fourth > 0 && odd < 0.5 * explained;
+        // H3 coincides with H2 of the fifth above. Check the surrounding
+        // partials just as in the desktop tracker before preferring that fifth.
+        const thirdSeries = third > 0.4 * explained && second > 0.0015 * third &&
+          Math.min(fourth, fifth) > 0.003 * third && fourth + fifth > 0.02 * third;
         if (!(used & 2)) {
           // Without a root, require both odd and even harmonics.
           if (!(used & 0b1010101000) || !(used & 0b10101010100)) continue;
-          score *= 0.89;
+          if (!pair && !thirdSeries) score *= 0.89;
         }
         const hz = weightedHz / weight;
         // In a mix a quiet bass note may be a subharmonic of a much louder
         // melody. Avoid this bias on clean, single-source harmonic stacks.
-        if (explained < 0.97) {
+        if (pair || thirdSeries) {
+          score *= 1.32;
+        } else if (explained < 0.97) {
           if (hz < 170) score *= 0.4 + 0.6 * hz / 170;
           if (peaks[0].hz > root * 1.5 && peaks[0].energy > explained * 0.65) score *= 0.88;
         }

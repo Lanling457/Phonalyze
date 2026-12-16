@@ -17,21 +17,42 @@ test('both stems are separate UTF-8 WAV entries, with original channel counts',a
   assert.equal(archive.readUInt32LE(archive.length-6),pos);
 });
 const pref = {tuning:440,notation:'sharp',smoothing:1};
-test('confidence gate includes the threshold, combines with cutoff and restores original frames',async()=>{
-  const t=fixture(Array(11).fill(440));
-  t.frames[0].hz=90;
-  t.frames[1].confidence=.8;
-  t.frames[5].confidence=.799;
-  Music.prepare(t,{...pref,cutoff:100,minConfidence:80});
+test('a low confidence frame cannot split a passing note or survive a rejected block',async()=>{
+  const t=fixture([90,...Array(10).fill(440),...Array(8).fill(220)]);
+  t.frames[5].confidence=0;
+  for(const f of t.frames.slice(11)) f.confidence=.6;
+  t.frames[14].confidence=1;
+  Music.prepare(t,{...pref,cutoff:100,minConfidence:90});
+  assert.equal(t.retained,10/19);
+  assert.deepEqual(t.notes.map(n=>n.n),[69]);
   assert.equal(t.frames[0].value,0);
-  assert.equal(t.frames[1].value,69);
-  assert.equal(t.frames[5].y,0);
+  assert.ok(t.frames.slice(1,11).every(f=>f.y===69));
+  assert.ok(t.frames.slice(11).every(f=>!f.value && !f.y));
+  assert.match((await Music.csv(t,pref).text()).split('\r\n')[15],/,,,,,0\.0000$/);
+  Music.filterBlocks(t,91);
+  assert.equal(t.notes.length,0);
+  assert.ok(t.frames.every(f=>!f.value));
+  Music.filterBlocks(t,65);
   assert.equal(t.notes.length,2);
-  assert.match((await Music.csv(t,pref).text()).split('\r\n')[6],/,,,,,0\.0000$/);
+  assert.equal(t.frames[14].value,57);
+  Music.filterBlocks(t,0);
+  assert.equal(t.frames[0].value,0);
+  assert.equal(t.frames[5].confidence,0);
+});
+test('merging and short glides remain reversible when dragging the gate',()=>{
+  const t=fixture([...Array(7).fill(440),0,...Array(7).fill(440),330]);
+  t.frames[1].confidence=.1;
   Music.prepare(t,pref);
-  assert.equal(t.frames[5].value,69);
-  assert.equal(t.frames[5].confidence,.799);
+  const before=t.frames.map(f=>f.y);
   assert.equal(t.notes.length,1);
+  Music.filterBlocks(t,90);
+  assert.equal(t.notes.length,1);
+  assert.equal(t.frames[1].y,69);
+  assert.equal(t.frames.at(-1).y,0);
+  Music.filterBlocks(t,95);
+  assert.equal(t.notes.length,0);
+  Music.filterBlocks(t,0);
+  assert.deepEqual(t.frames.map(f=>f.y),before);
 });
 function fixture(frequencies, hop=.016) {
   const track = {hop,duration:frequencies.length*hop,

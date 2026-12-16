@@ -24,6 +24,28 @@ test('file analysis resolves low, mid and upper pitches across sample rates', ()
   }
 });
 
+test('a weak third partial distinguishes a missing fundamental from its octave', () => {
+  const samples=wave(44100,0.5,t=>{
+    const a=tau*312.15*t;
+    return .41*Math.sin(2*a)+.075*Math.sin(3*a)+.085*Math.sin(4*a);
+  });
+  assert.ok(PitchEngine.analyze(samples,44100).frames.every(f=>cents(f.hz,312.15)<10));
+});
+
+test('a dominant third harmonic is distinct from a genuine fifth above', () => {
+  const rate=44100, root=369.99;
+  const samples=wave(rate,1,t=>{
+    const a=tau*root*t, b=0.751*a, sin=Math.sin;
+    if(t>=0.5) return .15*sin(1.5*a)+.4*sin(3*a)+.09*sin(4.5*a)+
+      .045*(sin(2*a)+sin(4*a)+sin(5*a));
+    return .08*sin(2*a)+.4*sin(3*a)+.16*sin(4*a)+.11*sin(5*a)+
+      .06*sin(2*b)+.14*sin(3*b)+.05*sin(5*b)+.075*sin(6*b);
+  });
+  const {frames}=PitchEngine.analyze(samples,rate);
+  assert.ok(frames.slice(0,28).every(f=>cents(f.hz,root)<8));
+  assert.ok(frames.slice(35).every(f=>cents(f.hz,1.5*root)<8));
+});
+
 test('a glide with vibrato remains continuous and unquantized', () => {
   const samples = wave(48000, 2, t =>
     0.6 * Math.sin(tau * (220 * t + 55 * t * t) + 1.2 * Math.sin(tau * 5 * t)));

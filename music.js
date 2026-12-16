@@ -30,12 +30,12 @@
     return (!q || (p && t - p.time < q.time - t)) ? p : q;
   }
   function filteredMidi(f, prefs) {
-    if (f.hz < prefs.cutoff || (f.confidence ?? 0) < prefs.minConfidence / 100) return 0;
+    if (f.hz < prefs.cutoff) return 0;
     return midi(f.hz, prefs.tuning);
   }
   function prepare(track, prefs) {
     const { frames, hop } = track, radius = prefs.smoothing;
-    for (const f of frames) f.value = filteredMidi(f, prefs);
+    for (const f of frames) f.value=filteredMidi(f,prefs);
     const runs = [];
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i];
@@ -54,8 +54,10 @@
       const prev = runs[runs.length - 1];
       if (prev && f.time - prev.end < hop && Math.abs(f.y - prev.n) < 0.58) {
         prev.end = f.time + hop / 2;
+        prev.last=i;
+        prev.confidence += (f.confidence - prev.confidence) / ++prev.count;
       } else {
-        runs.push({start:f.time - hop / 2, end:f.time + hop / 2, n:Math.round(f.y)});
+        runs.push({first:i,last:i,start:f.time - hop / 2, end:f.time + hop / 2, n:Math.round(f.y),confidence:f.confidence,count:1});
       }
     }
     const notes = [];
@@ -65,13 +67,27 @@
       run.start = Math.max(0, run.start);
       run.end = Math.min(run.end, track.duration);
       const prev = notes[notes.length - 1];
-      if (prev && prev.n === run.n && run.start - prev.end < (prefs.minConfidence ? 1e-9 : .08)) prev.end = run.end;
+      if (prev && prev.n === run.n && run.start - prev.end < .08) {
+        prev.end = run.end;
+        prev.last=run.last;
+        prev.count += run.count;
+        prev.confidence += (run.confidence - prev.confidence) * run.count / prev.count;
+      }
       else notes.push(run);
     }
-    track.notes = notes;
-    const ns = notes.length ? notes.map(v => v.n) : frames.filter(f => f.value).map(f => Math.round(f.value));
-    track.low = ns.reduce((n, x) => Math.min(n, x), Infinity);
-    track.high = ns.reduce((n, x) => Math.max(n, x), -Infinity);
+    // Freeze segmentation before applying confidence. Never split a note
+    // at a weak frame or regroup neighbours when the threshold changes.
+    track.blocks=notes;
+    for(const f of frames) {
+      f.rawValue=f.value;
+      f.rawY=f.y;
+      f.block=null;
+    }
+    for(const block of notes) {
+      for(let i=block.first;i<=block.last;i++) frames[i].block=block;
+    }
+    filterBlocks(track,prefs.minConfidence);
+
     if (prefs.energy && !track.levels) {
       const {samples,sampleRate}=track;
       const radius = Math.ceil(sampleRate*.02);
@@ -83,6 +99,46 @@
         return 10*Math.log10(sum/Math.max(1,b-a)+1e-12);
       });
     }
+  }
+
+  function percent(score) {
+    return Math.floor((score??0)*100+1e-9);
+  }
+  function filterBlocks(track,min=0) {
+    const notes=[];
+    for(const block of track.blocks) {
+      block.visible=percent(block.confidence)>=min;
+      if(block.visible) notes.push(block);
+    }
+    track.notes=notes;
+    const observed=new Uint8Array(128);
+    let voiced=0, kept=0;
+    for(const f of track.frames) {
+      const keep=!min || f.block?.visible;
+      f.value=keep ? f.rawValue : 0;
+      f.y=keep ? f.rawY : 0;
+      if(f.hz>0) voiced++;
+      if(f.value) {
+        kept++;
+        observed[Math.round(f.value)]=1;
+      }
+    }
+    track.retained=voiced ? kept/voiced : null;
+    // Stable blocks bound the distribution. Smoothing can create a semitone
+    // never sung, so only report endpoints backed by actual filtered frames.
+    let low=Infinity, high=-Infinity;
+    for(const {n} of notes) {
+      low=Math.min(low,n);
+      high=Math.max(high,n);
+    }
+    low=observed.indexOf(1,Math.max(1,low));
+    high=observed.lastIndexOf(1,Math.max(0,high));
+    if(low<1 || low>high) {
+      low=kept ? observed.indexOf(1) : Infinity;
+      high=kept ? observed.lastIndexOf(1) : -Infinity;
+    }
+    track.low=low;
+    track.high=high;
   }
 
   function wave(samples, sampleRate, right=null, subtract=null) {
@@ -164,5 +220,5 @@
     const end=new Uint8Array([80,75,5,6,0,0,0,0,2,0,2,0,...u32(directory[0].length+directory[1].length),...u32(offset),0,0]);
     return new Blob([...parts,...directory,end],{type:'application/zip'});
   }
-  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,wave,csv,midiFile,stemZip};
+  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,percent,filterBlocks,wave,csv,midiFile,stemZip};
 })();

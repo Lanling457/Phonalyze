@@ -513,7 +513,11 @@ body.listening #library,body.listening .brand-line { display:none }
 }
 body { background:radial-gradient(ellipse at 17% 0,#241b373d,transparent 58%),var(--bg) }
 .site-bar { background:#14151e; border-color:#2a2a38 }
-.brand { letter-spacing:-.85px }
+.brand { letter-spacing:-.85px; position:relative }
+#version { font:600 11px/1.4 var(--num); letter-spacing:0; color:#cbbaff; background:#ac88ff19; border:1px solid #ac88ff33; border-radius:5px; padding:1px 5px }
+@media(max-width:1240px) {
+  #version { position:absolute; right:0; top:100%; background:none; border:0; padding:0; font-size:10px; line-height:1 }
+}
 .brand svg { filter:drop-shadow(0 2px 8px #986afa38) }
 nav { height:100%; display:flex; gap:clamp(6px,1vw,20px); align-items:stretch }
 nav button,nav #library { position:relative; color:#b6b6c8; font-weight:500; padding:0 9px; border-radius:0 }
@@ -676,12 +680,27 @@ body.focus .summary:before { display:none }
   .summary { margin-block:9px }
 }
 
-#confidence { display:inline-block; min-width:4ch; text-align:right; color:#69e4cc; font-variant-numeric:tabular-nums }
+.metric.current { text-align:center }
+#confidence { display:block; color:#69e4cc; font-variant-numeric:tabular-nums }
 #confidence.rejected { color:#efb879 }
-.pref.confidence-pref { border:0; min-height:45px }
-#minConfidence { width:42%; margin-left:auto }
-#threshold { width:62px; text-align:right; color:var(--lav); font-variant-numeric:tabular-nums }
-#retained { font-size:12px; color:var(--muted); padding-bottom:10px; border-bottom:1px solid var(--border) }
+.pitch-filter { display:flex; align-items:center; gap:10px; font-size:13px; color:#d6d6e6; white-space:nowrap; margin-inline:auto }
+.pitch-filter + .tools { margin-left:0 }
+#minConfidence { width:clamp(80px,10vw,168px); --fill:#6fe8cf; cursor:pointer; touch-action:pan-y }
+#threshold { width:4ch; text-align:right; color:#76edd3; font:600 13px var(--num); font-variant-numeric:tabular-nums }
+#showConfidence { gap:5px; height:29px; padding:0 9px; border-radius:8px; border:1px solid #414256; color:#c0c2d6; font-size:13px }
+#showConfidence span { font-weight:700 }
+#showConfidence:hover { border-color:#9681c7 }
+#showConfidence[aria-pressed=true] { background:#42375f; color:#e3d7ff; border-color:#7961b3 }
+@media(max-width:1150px) {
+  .toolbar h2,.toolbar>.divider { display:none }
+  .pitch-filter { gap:6px }
+}
+@media(max-width:930px) {
+  .editor .toolbar { flex-wrap:wrap; height:auto; padding-block:5px; row-gap:3px }
+  .pitch-filter { order:3; width:100%; gap:10px; padding:2px 0 }
+  #minConfidence { flex:1 }
+  .pitch-filter + .tools { margin-left:auto }
+}
 
 </style>
   <style>
@@ -709,6 +728,8 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .is-head,.is-legend,.is-detail,.is-held>span { display:flex; align-items:center }
 .is-head { gap:20px }
 .is-head>:first-child { margin-right:auto }
+.is-full { color:#c6c7dc; font:600 14px var(--num); white-space:nowrap }
+@media(max-width:520px) { .is-main .is-legend { display:none } }
 .is-legend { gap:7px; white-space:nowrap; font-size:12px; color:#bcbccb }
 .is-legend:before { content:""; width:9px; height:9px; background:var(--lav); border-radius:2px }
 .is-legend.is-current:before { background:var(--cyan) }
@@ -782,9 +803,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .is-black .is-label,.is-absent .is-label { color:#9090a4 }
 .is-octave .is-label,.is-highlight .is-label { color:var(--fg); font-weight:600 }
 .is-column[aria-current] .is-label { color:var(--cyan); font-weight:700 }
-.is-columns:not(.is-wide) .is-black .is-label,
-.is-columns.is-compact .is-column:not(.is-anchor) .is-label,
-.is-columns.is-narrow .is-column:not(.is-octave) .is-label { display:none }
+.is-column:last-child:not(:only-child) .is-label { right:0; min-width:100%; text-align:center }
 .is-columns.is-compact .is-bar { width:72%; border-radius:2px 2px 0 0 }
 .is-columns.is-narrow .is-label { font-size:11px }
 .is-detail { min-height:20px; gap:16px; margin:clamp(6px,1.5vh,22px) 0 0 46px; font-size:12px }
@@ -906,7 +925,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze
+        Phonalyze<small id="version">v1.1.0</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
@@ -942,8 +961,8 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
       <div class="metrics">
-        <div class="metric current"><span>当前音高</span><strong id="note">—</strong></div>
-        <div class="metric"><span>基频 <b id="confidence" title="当前帧的音高置信度">—</b></span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
+        <div class="metric current" title="当前音高 · 上方为音符平均置信度"><span id="confidence" aria-label="音符平均置信度">当前音高</span><strong id="note" aria-label="当前音高">—</strong></div>
+        <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
         <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
         <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
         <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
@@ -969,6 +988,12 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
         <div class="legend">
           <button id="curve" aria-pressed="true" title="显示或隐藏连续音高曲线"><span class="key-line"></span>音高曲线</button>
           <button id="blocks" aria-pressed="true" title="显示或隐藏半音音符块"><span class="key-block"></span>音符块</button>
+        </div>
+        <div class="pitch-filter">
+          <label for="minConfidence">最低置信度</label>
+          <input id="minConfidence" type="range" min="0" max="100" step="1" value="0">
+          <output id="threshold" for="minConfidence">0%</output>
+          <button id="showConfidence" aria-pressed="false" title="在轨迹上标注每个音符的平均置信度"><span>%</span>标注</button>
         </div>
         <div class="tools">
           <button role="switch" aria-checked="true" id="spectrum"><span></span>频谱图</button>
@@ -1052,13 +1077,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
     <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
     <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
     <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
-    <label class="pref confidence-pref">最低置信度
-      <input id="minConfidence" type="range" min="0" max="100" step="1" aria-label="最低置信度">
-      <output id="threshold" for="minConfidence"></output>
-    </label>
-    <div id="retained"></div>
     <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
-    <label class="pref">音域显示 <select id="range"><option value="auto">跟随旋律</option><option value="full">全曲音域</option><option value="low">低音区 C2 – C4</option><option value="mid">中音区 C3 – C5</option><option value="high">高音区 C4 – C6</option></select></label>
     <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
     <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
@@ -1073,7 +1092,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
     <h3>读图与试听</h3>
     <p>青色曲线表示连续音高，紫色音符块表示最接近的半音。正音分表示偏高，负音分表示偏低。频谱的亮色表示该频率能量较强。若伴奏低音过多，可在设置里开启低音过滤。它会同时影响曲线、统计和音高导出，原音保持不变。</p>
     <p>点击时间轴定位，拖动曲线区浏览，滚轮缩放时间，点击左侧琴键试听。按住 Shift 在图上拖动，或依次点击 A–B 标记循环的起点和终点。</p>
-    <p>「全曲」可查看整首歌的旋律起伏。在「音域统计」中点击一个音高，跳转到该音持续最久的片段。</p>
+    <p>纵轴固定为全曲音域。拖动「最低置信度」按平均置信度实时过滤整块音符，0% 恢复全部轨迹，点击「% 标注」显示音符平均置信度。「全曲」可查看整首歌的旋律起伏。在「音域统计」中点击一个音高，跳转到该音持续最久的片段。</p>
     <div class="shortcuts"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd> <kbd>→</kbd> 跳转 5 秒</span><span><kbd>F</kbd> 专注模式</span><span><kbd>R</kbd> 单曲循环</span><span><kbd>M</kbd> 静音</span><span><kbd>?</kbd> 使用帮助</span></div>
     <div class="dialog-buttons"><button class="btn" id="loadDemo"><i data-i="music"></i>载入示例音频</button><button class="btn primary" id="ok">知道了</button></div>
   </template>
@@ -1500,12 +1519,18 @@ function initPitchEngine() {
         const root = peaks[i].hz / divisor;
         if (root < MIN_HZ || root > MAX_HZ) continue;
         let used = 0, score = 0, explained = 0, weight = 0, weightedHz = 0;
+        let odd = 0, second = 0, third = 0, fourth = 0, fifth = 0;
         for (const p of peaks) {
           const h = Math.round(p.hz / root);
           if (!h || h >= HARMONIC_WEIGHTS.length || (used & (1 << h))) continue;
           const error = Math.abs(p.hz - h * root) / Math.min(0.31 * root, 8 + 0.016 * p.hz);
           if (error > 1) continue;
           const match = 1 - error * error * 0.85;
+          if (h % 2) odd += match * p.energy;
+          if (h === 2) second = match * p.energy;
+          if (h === 3) third = match * p.energy;
+          if (h === 4) fourth = match * p.energy;
+          if (h === 5) fifth = match * p.energy;
           used |= 1 << h;
           score += match * p.weight * HARMONIC_WEIGHTS[h];
           explained += match * p.energy;
@@ -1514,15 +1539,23 @@ function initPitchEngine() {
           weight += w;
         }
         if (explained < 0.15) continue;
+        const pair = second > 0.15 * explained && third > 0.012 * explained &&
+          fourth > 0 && odd < 0.5 * explained;
+        // H3 coincides with H2 of the fifth above. Check the surrounding
+        // partials just as in the desktop tracker before preferring that fifth.
+        const thirdSeries = third > 0.4 * explained && second > 0.0015 * third &&
+          Math.min(fourth, fifth) > 0.003 * third && fourth + fifth > 0.02 * third;
         if (!(used & 2)) {
           // Without a root, require both odd and even harmonics.
           if (!(used & 0b1010101000) || !(used & 0b10101010100)) continue;
-          score *= 0.89;
+          if (!pair && !thirdSeries) score *= 0.89;
         }
         const hz = weightedHz / weight;
         // In a mix a quiet bass note may be a subharmonic of a much louder
         // melody. Avoid this bias on clean, single-source harmonic stacks.
-        if (explained < 0.97) {
+        if (pair || thirdSeries) {
+          score *= 1.32;
+        } else if (explained < 0.97) {
           if (hz < 170) score *= 0.4 + 0.6 * hz / 170;
           if (peaks[0].hz > root * 1.5 && peaks[0].energy > explained * 0.65) score *= 0.88;
         }
@@ -1979,12 +2012,12 @@ initPitchEngine();
     return (!q || (p && t - p.time < q.time - t)) ? p : q;
   }
   function filteredMidi(f, prefs) {
-    if (f.hz < prefs.cutoff || (f.confidence ?? 0) < prefs.minConfidence / 100) return 0;
+    if (f.hz < prefs.cutoff) return 0;
     return midi(f.hz, prefs.tuning);
   }
   function prepare(track, prefs) {
     const { frames, hop } = track, radius = prefs.smoothing;
-    for (const f of frames) f.value = filteredMidi(f, prefs);
+    for (const f of frames) f.value=filteredMidi(f,prefs);
     const runs = [];
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i];
@@ -2003,8 +2036,10 @@ initPitchEngine();
       const prev = runs[runs.length - 1];
       if (prev && f.time - prev.end < hop && Math.abs(f.y - prev.n) < 0.58) {
         prev.end = f.time + hop / 2;
+        prev.last=i;
+        prev.confidence += (f.confidence - prev.confidence) / ++prev.count;
       } else {
-        runs.push({start:f.time - hop / 2, end:f.time + hop / 2, n:Math.round(f.y)});
+        runs.push({first:i,last:i,start:f.time - hop / 2, end:f.time + hop / 2, n:Math.round(f.y),confidence:f.confidence,count:1});
       }
     }
     const notes = [];
@@ -2014,13 +2049,27 @@ initPitchEngine();
       run.start = Math.max(0, run.start);
       run.end = Math.min(run.end, track.duration);
       const prev = notes[notes.length - 1];
-      if (prev && prev.n === run.n && run.start - prev.end < (prefs.minConfidence ? 1e-9 : .08)) prev.end = run.end;
+      if (prev && prev.n === run.n && run.start - prev.end < .08) {
+        prev.end = run.end;
+        prev.last=run.last;
+        prev.count += run.count;
+        prev.confidence += (run.confidence - prev.confidence) * run.count / prev.count;
+      }
       else notes.push(run);
     }
-    track.notes = notes;
-    const ns = notes.length ? notes.map(v => v.n) : frames.filter(f => f.value).map(f => Math.round(f.value));
-    track.low = ns.reduce((n, x) => Math.min(n, x), Infinity);
-    track.high = ns.reduce((n, x) => Math.max(n, x), -Infinity);
+    // Freeze segmentation before applying confidence. Never split a note
+    // at a weak frame or regroup neighbours when the threshold changes.
+    track.blocks=notes;
+    for(const f of frames) {
+      f.rawValue=f.value;
+      f.rawY=f.y;
+      f.block=null;
+    }
+    for(const block of notes) {
+      for(let i=block.first;i<=block.last;i++) frames[i].block=block;
+    }
+    filterBlocks(track,prefs.minConfidence);
+
     if (prefs.energy && !track.levels) {
       const {samples,sampleRate}=track;
       const radius = Math.ceil(sampleRate*.02);
@@ -2032,6 +2081,46 @@ initPitchEngine();
         return 10*Math.log10(sum/Math.max(1,b-a)+1e-12);
       });
     }
+  }
+
+  function percent(score) {
+    return Math.floor((score??0)*100+1e-9);
+  }
+  function filterBlocks(track,min=0) {
+    const notes=[];
+    for(const block of track.blocks) {
+      block.visible=percent(block.confidence)>=min;
+      if(block.visible) notes.push(block);
+    }
+    track.notes=notes;
+    const observed=new Uint8Array(128);
+    let voiced=0, kept=0;
+    for(const f of track.frames) {
+      const keep=!min || f.block?.visible;
+      f.value=keep ? f.rawValue : 0;
+      f.y=keep ? f.rawY : 0;
+      if(f.hz>0) voiced++;
+      if(f.value) {
+        kept++;
+        observed[Math.round(f.value)]=1;
+      }
+    }
+    track.retained=voiced ? kept/voiced : null;
+    // Stable blocks bound the distribution. Smoothing can create a semitone
+    // never sung, so only report endpoints backed by actual filtered frames.
+    let low=Infinity, high=-Infinity;
+    for(const {n} of notes) {
+      low=Math.min(low,n);
+      high=Math.max(high,n);
+    }
+    low=observed.indexOf(1,Math.max(1,low));
+    high=observed.lastIndexOf(1,Math.max(0,high));
+    if(low<1 || low>high) {
+      low=kept ? observed.indexOf(1) : Infinity;
+      high=kept ? observed.lastIndexOf(1) : -Infinity;
+    }
+    track.low=low;
+    track.high=high;
   }
 
   function wave(samples, sampleRate, right=null, subtract=null) {
@@ -2113,7 +2202,7 @@ initPitchEngine();
     const end=new Uint8Array([80,75,5,6,0,0,0,0,2,0,2,0,...u32(directory[0].length+directory[1].length),...u32(offset),0,0]);
     return new Blob([...parts,...directory,end],{type:'application/zip'});
   }
-  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,wave,csv,midiFile,stemZip};
+  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,percent,filterBlocks,wave,csv,midiFile,stemZip};
 })();
 
 </script>
@@ -2168,33 +2257,15 @@ initPitchEngine();
     const end = start + span, px = width/span;
     const x = sec => left + (sec-start)*px;
     const first = Math.max(0,lower(track.frames,start)-1), last = Math.min(track.frames.length,lower(track.frames,end)+1);
-    let lo, hi;
-    if (['low','mid','high'].includes(prefs.range)) {
-      lo = {low:36,mid:48,high:60}[prefs.range];
-      hi = lo + 24;
-    } else {
-      let l = track.low, u = track.high;
-      if (prefs.range === 'auto' && !s.overview) {
-        l = Infinity; u = -Infinity;
-        for (let i=first; i<last; i++) {
-          const n = track.frames[i].y;
-          if (!n) continue;
-          l = Math.min(l, Math.round(n));
-          u = Math.max(u, Math.round(n));
-        }
-      }
-      if (l>u) { l=53; u=65; }
-      // Keep the same vertical framing across small changes in a phrase.
-      const rows = Math.max(17,u-l+5);
-      const old = s.camera;
-      if (prefs.range === 'auto' && !s.overview && old && old.track === track && old.lo < l && old.hi > u
-          && old.hi - old.lo < rows+4 && Math.abs(t-old.t)<.4) {
-        lo=old.lo; hi=old.hi;
-      } else {
-        lo = Math.floor((l+u-rows+1)/2);
-        hi = lo + rows-1;
-      }
-    }
+    let l=track.fullLow ?? track.low, u=track.fullHigh ?? track.high;
+    if (l>u) { l=53; u=65; }
+    const rows=Math.max(17,u-l+5);
+    const lo=Math.floor((l+u-rows+1)/2);
+    // Reserve headroom for two lines above the highest note, even when
+    // labels are off, so toggling confidence never shifts the keyboard.
+    const height=bottom-ruler;
+    const headroom=Math.min(36,height*.3);
+    const hi=Math.max(lo+rows-1,u+Math.ceil((u-lo+1)*headroom/(height-headroom)));
     const row = (bottom-ruler)/(hi-lo+1);
     const y = n => ruler + (hi-n+.5)*row;
     return {w,h,left,keyboard,ruler,small,bottom,level,spectrum,px,span,start,end,first,last,lo,hi,x,y,row,t,track};
@@ -2301,27 +2372,44 @@ initPitchEngine();
     const {row,x,y,left,w,ruler,bottom,start,end,first,last,small} = g;
     const {notes,frames} = s.track;
     clip(c,left,ruler,w-left,bottom-ruler);
-    if (s.blocks) {
+    if (s.blocks || (s.curve && s.prefs.showConfidence)) {
       const bh = Math.max(4,row*.92);
-      let prevEnd = -Infinity;
+      const placed=[];
       for (const block of notes) {
         if (block.end<start) continue;
         if (block.start>end) break;
         const l=x(block.start)+.7, bw=Math.max(1.5,x(block.end)-l-.7), cy=y(block.n);
         const on = !s.overview && block.start <= s.t && block.end >= s.t;
-        const gradient = c.createLinearGradient(0,cy-bh/2,0,cy+bh/2);
-        gradient.addColorStop(0,on?'#c4a2fff2':'#b694ffad');
-        gradient.addColorStop(.4,on?'#a275fcf0':'#9764fba6');
-        gradient.addColorStop(1,on?'#8754f3df':'#6946cc78');
-        rect(c,l,cy-bh/2,bw,bh,Math.min(4,row/4),gradient);
-        c.strokeStyle=on?'#ebdbff':'#c9abffad'; c.lineWidth=1; c.stroke();
+        if (s.blocks) {
+          const gradient = c.createLinearGradient(0,cy-bh/2,0,cy+bh/2);
+          gradient.addColorStop(0,on?'#c4a2fff2':'#b694ffad');
+          gradient.addColorStop(.4,on?'#a275fcf0':'#9764fba6');
+          gradient.addColorStop(1,on?'#8754f3df':'#6946cc78');
+          rect(c,l,cy-bh/2,bw,bh,Math.min(4,row/4),gradient);
+          c.strokeStyle=on?'#ebdbff':'#c9abffad'; c.lineWidth=1; c.stroke();
+        }
         const visibleL=Math.max(left,l),visibleR=Math.min(w,l+bw);
         const center = (visibleL+visibleR)/2;
-        if (s.prefs.labels && visibleR-visibleL>=(small?20:26) && center-prevEnd>24) {
-          const dense=small || row<=10;
-          text(c,note(block.n,s.prefs),center,cy-bh/2-(dense?8:11),on?'#e2d6ff':'#c3acf9',dense?10:12,600);
-          prevEnd=center;
+        const show=s.prefs.showConfidence;
+        const name=s.blocks && s.prefs.labels ? note(block.n,s.prefs) : '';
+        const percent=show ? Music.percent(block.confidence)+'%' : '';
+        if ((!name && !percent) || visibleR-visibleL < (show ? 6 : small?20:26)) continue;
+        const dense=small || row<=10;
+        const line=dense?12:14, height=(name && percent ? 2 : 1)*line+3;
+        const half=Math.max(name.length,percent.length)*(dense?3.3:3.9)+4;
+        const cx=clamp(center,left+half,w-half);
+        const base=cy-bh/2-4;
+        let top=base-height;
+        while(placed.length && placed[0].right<cx-half-12) placed.shift();
+        for(const p of placed) {
+          if(p.right>cx-half && p.top<top+height+2 && p.top+height+2>top)
+            top=p.top-height-2;
         }
+        if(top<ruler || base-height-top>height+3) continue;
+        if(show) rect(c,cx-half,top,half*2,height,4,on?'#41375c':'#161721e8');
+        if(percent) text(c,percent,cx,top+(line+3)/2,mint,line-2,600);
+        if(name) text(c,name,cx,top+height-(line+3)/2,on?'#e2d6ff':'#c3acf9',line-2,600);
+        placed.push({right:cx+half+3,top});
       }
     }
     if (s.curve) {
@@ -3113,6 +3201,7 @@ initPitchEngine();
 (() => {
   const $=id=>document.getElementById(id);
   const native=window.phonalyzeDesktop;
+  const pitchRevision=4;
   const example={name:'暮色回声',demo:true,duration:54.4};
   async function loadExample(){
     const fetchPart=async part=>{
@@ -3189,7 +3278,7 @@ initPitchEngine();
         if(item){
           const {name,duration,original,mode,sampleRate,frames,hop,voice,elapsed}=item;
           tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision:3},key);
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -3425,7 +3514,7 @@ initPitchEngine();
       const captured=++rev;
       read('recordings',item.key).then(async data=>{
         if(!data)throw new Error();
-        if(native && data.pitchRevision!==3 && s.prefs.remember && !busy && captured===rev && !s.live){
+        if((native || data.mode==='web') && data.pitchRevision!==pitchRevision && s.prefs.remember && !busy && captured===rev && !s.live){
           queue.push({file:data.original,mode:data.mode,voice:data.voice,remember:true,controller:new AbortController(),select:true,resume:item.key});
           refreshQueue();processQueue();
           return;
@@ -3566,13 +3655,15 @@ initPitchEngine();
 
   // Like Music.at, a frame represents the time up to the midpoint between
   // it and the next frame. Exclude unvoiced and filtered frames everywhere.
-  function summarize({frames, duration}) {
+  function summarize({frames, duration, low=1, high=127}) {
     const buckets = new Map(), cents = new Float64Array(101);
     let voiced = 0, run = null;
     for (let i = 0; i < frames.length; i++) {
       const {time, value} = frames[i];
       const n = Math.round(value);
-      if (!Number.isFinite(n) || n < 1 || n > 127) { run = null; continue; }
+      // Use the same stable limits as the header. Keep in-range glides and
+      // vibrato, but do not count isolated outliers or bridge across them.
+      if (!Number.isFinite(n) || n < 1 || n > 127 || n < low || n > high) { run = null; continue; }
       const start = i ? Math.max(0, (time + frames[i-1].time) / 2) : 0;
       const end = i + 1 < frames.length ? Math.min(duration, (time + frames[i+1].time) / 2) : duration;
       const dt = end - start;
@@ -3667,10 +3758,20 @@ initPitchEngine();
     }
     function resize() {
       if (!columns || panel.hidden) return;
-      const width = columns.clientWidth / columns.childElementCount;
-      columns.classList.toggle('is-wide', width >= 34);
+      const last=columns.childElementCount-1;
+      const width = columns.clientWidth / (last+1);
       columns.classList.toggle('is-compact', width < 25);
       columns.classList.toggle('is-narrow', width < 14);
+      // Keep both limits legible even when there is only room for a few ticks.
+      const gap=Math.ceil(31/Math.max(1,width));
+      let previous=0;
+      for(let i=0;i<=last;i++){
+        const cell=columns.children[i];
+        const visible=i===0 || i===last || (i-previous>=gap && last-i>=gap &&
+          (width>=34 || !cell.classList.contains('is-black')));
+        cell.querySelector('.is-label').hidden=!visible;
+        if(visible) previous=i;
+      }
     }
     new ResizeObserver(resize).observe(panel);
 
@@ -3686,10 +3787,7 @@ initPitchEngine();
         grid.append(line);
       }
       columns = make('div', 'is-columns');
-      const low = data.notes[0].n, high = data.notes.at(-1).n;
-      const pad = Math.max(0, 12 - (high - low + 1));
-      const first = Math.max(1, low - Math.floor(pad / 2));
-      const last = Math.min(127, high + Math.ceil(pad / 2));
+      const first = data.notes[0].n, last = data.notes.at(-1).n;
       const bins = new Map(data.notes.map(bin => [bin.n, bin]));
       for (let n = first; n <= last; n++) {
         const bin = bins.get(n);
@@ -3697,7 +3795,6 @@ initPitchEngine();
         const label = make('span', 'is-label', name(n));
         const pc = n % 12;
         if ([1,3,6,8,10].includes(pc)) cell.classList.add('is-black');
-        if (pc === 0 || pc === 7) cell.classList.add('is-anchor');
         if (pc === 0) cell.classList.add('is-octave');
         if (bin) {
           const share = bin.seconds / data.voiced;
@@ -3765,14 +3862,14 @@ initPitchEngine();
       if (!data) {
         panel.innerHTML = '<div class="is-empty">' + barsIcon + '<h2>没有可统计的音高</h2><p></p></div>';
         panel.querySelector('p').textContent = prefs.cutoff || prefs.minConfidence
-          ? '过滤后没有可统计的音高，请在分析设置中调低最低置信度或低音过滤门限。'
+          ? '过滤后没有可统计的音高，请在音高轨迹中降低最低置信度，或在设置中降低低音过滤门限。'
           : '试试清晰的独唱或单音乐器录音。';
         return;
       }
       panel.innerHTML = `
         <div class="is-main">
           <div class="is-head">
-            <h2>${barsIcon}音高分布</h2>
+            <h2>${barsIcon}音高分布 <small class="is-full"></small></h2>
             <span class="is-legend">主要音域</span><span class="is-legend is-current">当前音高</span>
           </div>
           <div class="is-metrics">
@@ -3802,6 +3899,8 @@ initPitchEngine();
           </div>
         </aside>`;
       const {mainLow, mainHigh, longest} = data;
+      const first=data.notes[0].n, last=data.notes.at(-1).n;
+      query('full').textContent=name(first)+(first===last?'':' – '+name(last));
       query('range').textContent = name(mainLow) + (mainHigh === mainLow ? '' : ' – ' + name(mainHigh));
       query('length').append(time(data.voiced), make('small', '', pct(data.coverage)));
       const held = query('held');
@@ -3813,11 +3912,11 @@ initPitchEngine();
       deviations();
     }
     function load(song, settings) {
-      const id = [settings.tuning, settings.notation, settings.cutoff, settings.minConfidence, song.frames.length, song.duration].join(':');
+      const id = [settings.tuning, settings.notation, settings.cutoff, settings.minConfidence, song.low, song.high, song.frames.length, song.duration].join(':');
       if (track?.frames !== song.frames || signature !== id) {
         // Keep only what Music.at needs. A cached view must not pin the
         // original audio, separated stems or spectrogram of a previous song.
-        track = {frames:song.frames, duration:song.duration};
+        track = {frames:song.frames, duration:song.duration, low:song.low, high:song.high};
         prefs = settings;
         signature = id;
         needsDraw = true;
@@ -3844,13 +3943,14 @@ initPitchEngine();
   'use strict';
   const $ = id => document.getElementById(id);
   const {time, note, filteredMidi, at, clamp, prepare} = Music;
+  if(window.phonalyzeDesktop) $('version').textContent='v'+window.phonalyzeDesktop.version;
   const audio = $('media');
   const art = $('art').innerHTML;
   const cover=art.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ');
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',range:'auto',smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -3886,7 +3986,7 @@ initPitchEngine();
     const input = $(id);
     input.value = value;
     input.style.setProperty('--percent',input.value+'%');
-    input.setAttribute('aria-valuetext', id === 'volume' ? input.value+'%' : '缩放 '+input.value+'%');
+    input.setAttribute('aria-valuetext', id !== 'zoom' ? input.value+'%' : '缩放 '+input.value+'%');
   }
   function showDialog(title,content) {
     dialog.querySelector('h2').textContent = title;
@@ -3923,9 +4023,6 @@ initPitchEngine();
 
   function describe() {
     const track=s.track;
-    $('settings').classList.toggle('filtered',!!(s.prefs.cutoff || s.prefs.minConfidence));
-    $('settings').title=['分析设置',s.prefs.cutoff && '最低 '+s.prefs.cutoff+' Hz',
-      s.prefs.minConfidence && '最低置信度 '+s.prefs.minConfidence+'%'].filter(Boolean).join(' · ');
     $('movie').hidden=!track.video;
     audio.title=track.name;
     $('art').hidden=!!track.video;
@@ -3954,10 +4051,18 @@ initPitchEngine();
     });
     $('end').textContent=time(track.duration);
     $('seek').setAttribute('aria-valuemax', track.duration);
-    document.querySelector('[data-save=mid]').disabled=!track.notes.length;
     document.querySelector('[data-save=wav]').hidden=!!track.original && !track.video;
+    pitchSummary();
+  }
+  function pitchSummary() {
+    const {track,prefs}=s;
+    $('minConfidence').title=track.retained==null ? '拖动实时过滤音高' :
+      '按音符块平均置信度和低音过滤，保留 '+(100*track.retained).toFixed(1)+'% 的有音高帧';
+    $('settings').classList.toggle('filtered',!!prefs.cutoff);
+    $('settings').title=prefs.cutoff?'分析设置 · 最低 '+prefs.cutoff+' Hz':'分析设置';
+    document.querySelector('[data-save=mid]').disabled=!track.notes.length;
     $('noPitch').hidden = s.live || isFinite(track.low);
-    $('noPitch').textContent = s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，可在设置中调低过滤门限' :
+    $('noPitch').textContent = s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，请降低最低置信度或低音过滤门限' :
       '未检测到稳定音高，试试清晰的独唱或单音乐器';
     $('tip').hidden=true;
     updateRange();
@@ -3979,9 +4084,9 @@ initPitchEngine();
     $('compass').innerHTML=!isFinite(low)?'—':low===high?note(low,s.prefs):
       note(low,s.prefs)+'<i>–</i>'+note(high,s.prefs);
   }
-  const confidenceText=f=>Math.floor(f.confidence*100)+'%';
+  const confidenceText=f=>Music.percent(f.block?.confidence ?? f.confidence)+'%';
   function updatePitch(f) {
-    $('confidence').textContent=f?.hz ? confidenceText(f) : '—';
+    $('confidence').textContent=f?.hz ? confidenceText(f) : '当前音高';
     $('confidence').classList.toggle('rejected',!!f?.hz && !f.value);
     const n=f?.value||0, cents=Math.round((n-Math.round(n))*100);
     $('note').textContent=note(n,s.prefs);
@@ -4015,7 +4120,7 @@ initPitchEngine();
     audio.pause();
     studio.monitor.load(track);
     videoSize(false);
-    prepare(track,s.prefs);
+    prepareSong(track);
     track.spec=createSpectrogram(track.voice&&!track.demo?track.voice:track.samples,track.sampleRate);
     s.track=track;
     s.t=pos; s.camera=null;
@@ -4310,7 +4415,7 @@ initPitchEngine();
     const cents=Math.round((n-Math.round(n))*100);
     const detail='<b>'+note(n,s.prefs)+'</b> · '+(hz||0).toFixed(1)+' Hz';
     tip.innerHTML=p.keys?detail:time(p.t)+(n?' · '+detail+' · '+(cents>0?'+':'')+cents+' ct':' · 无音高');
-    if(!p.keys && f?.hz) tip.innerHTML+=' · 置信度 '+confidenceText(f)+(n?'':'（已过滤）');
+    if(!p.keys && f?.hz) tip.innerHTML+=' · 帧 '+Music.percent(f.confidence)+'%'+(!f.block?'':' · 音符 '+confidenceText(f))+(n?'':'（已过滤）');
     if(!p.keys && s.prefs.energy && f) {
       const db=s.track.levels[Math.round(f.time/s.track.hop)];
       tip.innerHTML+=' · '+(db<=-120?'−∞':db.toFixed(1))+' dBFS';
@@ -4427,29 +4532,44 @@ initPitchEngine();
       finally {button.disabled=false}
     }
   };
+  function savePrefs() {
+    try {localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))} catch { /* optional */ }
+  }
+  function prepareSong(track) {
+    // Keep the full-song vertical scale stable while filtering.
+    prepare(track,{...s.prefs,minConfidence:0});
+    track.fullLow=track.low;
+    track.fullHigh=track.high;
+    if(s.prefs.minConfidence) Music.filterBlocks(track,s.prefs.minConfidence);
+  }
+  function filterControls() {
+    slider('minConfidence',s.prefs.minConfidence);
+    $('threshold').textContent=s.prefs.minConfidence+'%';
+    $('showConfidence').setAttribute('aria-pressed',s.prefs.showConfidence);
+  }
+  filterControls();
+  $('showConfidence').onclick=()=>{
+    s.prefs={...s.prefs,showConfidence:!s.prefs.showConfidence};
+    filterControls();
+    savePrefs();
+    render();
+  };
+  $('minConfidence').oninput=()=>{
+    s.prefs={...s.prefs,minConfidence:+$('minConfidence').value};
+    filterControls();
+    if(!s.track)return;
+    Music.filterBlocks(s.track,s.prefs.minConfidence);
+    pitchSummary();
+    render();
+  };
+  $('minConfidence').onchange=savePrefs;
   $('settings').onclick=()=>{
     showDialog('分析设置',$('preferences').innerHTML);
-    const slider=$('minConfidence');
-    function preview() {
-      const min=+slider.value, cutoff=+$('cutoff').value;
-      slider.style.setProperty('--percent',min+'%');
-      $('threshold').textContent=min?min+'%':'关闭';
-      let total=0, kept=0;
-      for(const f of s.track.frames) if(f.hz>0) {
-        total++;
-        if(f.hz>=cutoff && f.confidence>=min/100) kept++;
-      }
-      $('retained').textContent=total?'两项过滤后保留 '+(100*kept/total).toFixed(1)+'% 的有音高帧':'暂无可供预览的音高';
-    }
-    slider.oninput=$('cutoff').onchange=preview;
     function fill(p) {
       $('tuning').value=p.tuning+' Hz';
       $('notation').value=p.notation;
       $('smoothing').value=p.smoothing;
       $('cutoff').value=p.cutoff;
-      slider.value=p.minConfidence;
-      preview();
-      $('range').value=p.range;
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
@@ -4457,11 +4577,11 @@ initPitchEngine();
     fill(s.prefs);
     $('reset').onclick=()=>fill(defaults);
     $('apply').onclick=()=>{
-      s.prefs={tuning:parseInt($('tuning').value),notation:$('notation').value,
-               smoothing:+$('smoothing').value,range:$('range').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:+$('cutoff').value,minConfidence:+slider.value,remember:$('remember').checked};
-      try {localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))} catch { /* optional */ }
-      prepare(s.track,s.prefs);
+      s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
+               smoothing:+$('smoothing').value,labels:$('labels').checked,
+               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
+      savePrefs();
+      prepareSong(s.track);
       s.camera=null;
       if(editor.hidden) insights.load(s.track,s.prefs);
       describe();render();dialog.close();
@@ -4478,15 +4598,34 @@ initPitchEngine();
     if(!s.live) return;
     const track=s.track;
     track.duration=s.t=f.time;
-    f.y=f.value=filteredMidi(f,s.prefs);
+    const i=track.frames.length;
     track.frames.push(f);
-    if (f.value) {
-      const n=Math.round(f.value);
-      track.low=Math.min(track.low,n);
-      track.high=Math.max(track.high,n);
-      const last=track.notes[track.notes.length-1];
-      if(last && last.n===n && s.t-last.end<.05 && (!s.prefs.minConfidence || track.frames.at(-2)?.value)) last.end=s.t;
-      else track.notes.push({n,start:s.t-.02,end:s.t});
+    f.rawY=f.rawValue=filteredMidi(f,s.prefs);
+    f.value=f.y=0;
+    if(f.rawValue) {
+      const n=Math.round(f.rawValue);
+      let block=track.blocks.at(-1);
+      if(block && block.n===n && block.last===i-1 && s.t-block.end<.05) {
+        block.end=s.t;
+        block.last=i;
+        block.confidence+=(f.confidence-block.confidence)/++block.count;
+      } else {
+        block={n,start:s.t-.02,end:s.t,count:1,confidence:f.confidence,first:i,last:i};
+        track.blocks.push(block);
+      }
+      f.block=block;
+      const visible=Music.percent(block.confidence)>=s.prefs.minConfidence;
+      if(block.count===1) {
+        block.visible=visible;
+        if(visible) {
+          track.notes.push(block);
+          track.low=Math.min(track.low,n);
+          track.high=Math.max(track.high,n);
+        }
+      } else if(visible!==block.visible) {
+        Music.filterBlocks(track,s.prefs.minConfidence);
+      }
+      if(visible) f.value=f.y=f.rawValue;
     }
     updateRange();
     $('elapsed').textContent=time(s.t,false);
@@ -4498,7 +4637,8 @@ initPitchEngine();
     if(!s.live) return;
     const samples=save?recording.finish():recording.cancel();
     recording=null;
-    Object.assign(s,previous);
+    Object.assign(s,previous,{prefs:s.prefs});
+    Music.filterBlocks(s.track,s.prefs.minConfidence);
     previous=null;
     document.body.classList.remove('listening');
     $('monitor').hidden=true;
@@ -4529,7 +4669,7 @@ initPitchEngine();
         previous={...s};
         overview(false);
         s.live=true; s.a=s.b=null; s.camera=null; s.t=0;
-        s.track={name:'实时测音',notes:[],frames:[],low:Infinity,high:-Infinity,duration:0};
+        s.track={name:'实时测音',blocks:[],notes:[],frames:[],low:Infinity,high:-Infinity,duration:0};
         document.body.classList.add('listening');
         $('monitor').hidden=false;
         $('spectrum').disabled=true;

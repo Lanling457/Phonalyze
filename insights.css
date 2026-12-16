@@ -22,6 +22,8 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .is-head,.is-legend,.is-detail,.is-held>span { display:flex; align-items:center }
 .is-head { gap:20px }
 .is-head>:first-child { margin-right:auto }
+.is-full { color:#c6c7dc; font:600 14px var(--num); white-space:nowrap }
+@media(max-width:520px) { .is-main .is-legend { display:none } }
 .is-legend { gap:7px; white-space:nowrap; font-size:12px; color:#bcbccb }
 .is-legend:before { content:""; width:9px; height:9px; background:var(--lav); border-radius:2px }
 .is-legend.is-current:before { background:var(--cyan) }
@@ -95,9 +97,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .is-black .is-label,.is-absent .is-label { color:#9090a4 }
 .is-octave .is-label,.is-highlight .is-label { color:var(--fg); font-weight:600 }
 .is-column[aria-current] .is-label { color:var(--cyan); font-weight:700 }
-.is-columns:not(.is-wide) .is-black .is-label,
-.is-columns.is-compact .is-column:not(.is-anchor) .is-label,
-.is-columns.is-narrow .is-column:not(.is-octave) .is-label { display:none }
+.is-column:last-child:not(:only-child) .is-label { right:0; min-width:100%; text-align:center }
 .is-columns.is-compact .is-bar { width:72%; border-radius:2px 2px 0 0 }
 .is-columns.is-narrow .is-label { font-size:11px }
 .is-detail { min-height:20px; gap:16px; margin:clamp(6px,1.5vh,22px) 0 0 46px; font-size:12px }

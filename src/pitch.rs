@@ -259,6 +259,8 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
     let mut odd = 0.;
     let mut second = 0.;
     let mut third = 0.;
+    let mut fourth = 0.;
+    let mut fifth = 0.;
     let (mut score, mut explained, mut weight, mut weighted_hz) = (0., 0., 0., 0.);
     for p in peaks {
         let h = (p.hz / root + 0.5) as usize;
@@ -273,11 +275,12 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
         if h % 2 == 1 {
             odd += fit * p.energy;
         }
-        if h == 2 {
-            second = fit * p.energy;
-        }
-        if h == 3 {
-            third = fit * p.energy;
+        match h {
+            2 => second = fit * p.energy,
+            3 => third = fit * p.energy,
+            4 => fourth = fit * p.energy,
+            5 => fifth = fit * p.energy,
+            _ => {}
         }
         mask |= 1 << h;
         score += fit * p.weight * HARMONICS[h];
@@ -296,19 +299,26 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
         && third > 0.012 * explained
         && mask & 16 != 0
         && odd < 0.5 * explained;
+    // With overlapping voices, H3 can also look like H2 of a note a fifth
+    // higher. That higher series cannot explain H2, H4 or H5 of this root.
+    // Require independent support on both sides, not just a strong H3.
+    let third_series = third > 0.4 * explained
+        && second > 0.0015 * third
+        && fourth.min(fifth) > 0.003 * third
+        && fourth + fifth > 0.02 * third;
     if mask & 2 == 0 {
         // A missing fundamental needs evidence from both odd and even harmonics.
         if mask & 0xAAAA == 0 || mask & 0x5555 == 0 {
             return None;
         }
-        if !pair {
+        if !pair && !third_series {
             score *= 0.89;
         }
     }
     let hz = weighted_hz / weight;
     // A bass instrument can coincide with a subharmonic of the melody.
     // Only bias toward the vocal range in a mix.
-    if pair {
+    if pair || third_series {
         score *= 1.32;
     } else if vocal {
         // Weak odd partials distinguish the real fundamental from a dominant
@@ -577,6 +587,50 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn third_harmonic_with_lower_harmony_does_not_raise_the_lead_by_a_fifth() {
+        for root in [196., 293.66, 369.99, 466.16] {
+            let stem = render(44100, 0.7, |t| {
+                let a = TAU * root * t;
+                let b = 0.751 * a;
+                // H3 of the lead nearly coincides with H4 of a second voice.
+                0.08 * (2. * a).sin()
+                    + 0.4 * (3. * a).sin()
+                    + 0.16 * (4. * a).sin()
+                    + 0.11 * (5. * a).sin()
+                    + 0.06 * (2. * b).sin()
+                    + 0.14 * (3. * b).sin()
+                    + 0.05 * (5. * b).sin()
+                    + 0.075 * (6. * b).sin()
+            });
+            for frames in [
+                vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap(),
+                analyze(&stem, 44100, &mut |_| true).unwrap(),
+            ] {
+                assert!(
+                    frames.iter().all(|f| cents(f.hz, root) < 8.),
+                    "{root} {:?}",
+                    frames[12]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn real_fifth_above_a_quieter_harmony_keeps_its_pitch() {
+        let stem = render(48000, 1., |t| {
+            let a = TAU * 369.99 * t;
+            let lead = if t < 0.4 { a } else { 1.5 * a };
+            0.15 * lead.sin()
+                + 0.4 * (2. * lead).sin()
+                + 0.09 * (3. * lead).sin()
+                + 0.045 * ((2. * a).sin() + (4. * a).sin() + (5. * a).sin())
+        });
+        let frames = vocals(&stem, &stem, &stem, 48000, &mut |_| true).unwrap();
+        assert!(frames[..23].iter().all(|f| cents(f.hz, 369.99) < 10.));
+        assert!(frames[27..].iter().all(|f| cents(f.hz, 554.985) < 10.));
     }
 
     #[test]

@@ -2,13 +2,14 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const {time, note, filteredMidi, at, clamp, prepare} = Music;
+  if(window.phonalyzeDesktop) $('version').textContent='v'+window.phonalyzeDesktop.version;
   const audio = $('media');
   const art = $('art').innerHTML;
   const cover=art.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ');
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',range:'auto',smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -44,7 +45,7 @@
     const input = $(id);
     input.value = value;
     input.style.setProperty('--percent',input.value+'%');
-    input.setAttribute('aria-valuetext', id === 'volume' ? input.value+'%' : '缩放 '+input.value+'%');
+    input.setAttribute('aria-valuetext', id !== 'zoom' ? input.value+'%' : '缩放 '+input.value+'%');
   }
   function showDialog(title,content) {
     dialog.querySelector('h2').textContent = title;
@@ -81,9 +82,6 @@
 
   function describe() {
     const track=s.track;
-    $('settings').classList.toggle('filtered',!!(s.prefs.cutoff || s.prefs.minConfidence));
-    $('settings').title=['分析设置',s.prefs.cutoff && '最低 '+s.prefs.cutoff+' Hz',
-      s.prefs.minConfidence && '最低置信度 '+s.prefs.minConfidence+'%'].filter(Boolean).join(' · ');
     $('movie').hidden=!track.video;
     audio.title=track.name;
     $('art').hidden=!!track.video;
@@ -112,10 +110,18 @@
     });
     $('end').textContent=time(track.duration);
     $('seek').setAttribute('aria-valuemax', track.duration);
-    document.querySelector('[data-save=mid]').disabled=!track.notes.length;
     document.querySelector('[data-save=wav]').hidden=!!track.original && !track.video;
+    pitchSummary();
+  }
+  function pitchSummary() {
+    const {track,prefs}=s;
+    $('minConfidence').title=track.retained==null ? '拖动实时过滤音高' :
+      '按音符块平均置信度和低音过滤，保留 '+(100*track.retained).toFixed(1)+'% 的有音高帧';
+    $('settings').classList.toggle('filtered',!!prefs.cutoff);
+    $('settings').title=prefs.cutoff?'分析设置 · 最低 '+prefs.cutoff+' Hz':'分析设置';
+    document.querySelector('[data-save=mid]').disabled=!track.notes.length;
     $('noPitch').hidden = s.live || isFinite(track.low);
-    $('noPitch').textContent = s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，可在设置中调低过滤门限' :
+    $('noPitch').textContent = s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，请降低最低置信度或低音过滤门限' :
       '未检测到稳定音高，试试清晰的独唱或单音乐器';
     $('tip').hidden=true;
     updateRange();
@@ -137,9 +143,9 @@
     $('compass').innerHTML=!isFinite(low)?'—':low===high?note(low,s.prefs):
       note(low,s.prefs)+'<i>–</i>'+note(high,s.prefs);
   }
-  const confidenceText=f=>Math.floor(f.confidence*100)+'%';
+  const confidenceText=f=>Music.percent(f.block?.confidence ?? f.confidence)+'%';
   function updatePitch(f) {
-    $('confidence').textContent=f?.hz ? confidenceText(f) : '—';
+    $('confidence').textContent=f?.hz ? confidenceText(f) : '当前音高';
     $('confidence').classList.toggle('rejected',!!f?.hz && !f.value);
     const n=f?.value||0, cents=Math.round((n-Math.round(n))*100);
     $('note').textContent=note(n,s.prefs);
@@ -173,7 +179,7 @@
     audio.pause();
     studio.monitor.load(track);
     videoSize(false);
-    prepare(track,s.prefs);
+    prepareSong(track);
     track.spec=createSpectrogram(track.voice&&!track.demo?track.voice:track.samples,track.sampleRate);
     s.track=track;
     s.t=pos; s.camera=null;
@@ -468,7 +474,7 @@
     const cents=Math.round((n-Math.round(n))*100);
     const detail='<b>'+note(n,s.prefs)+'</b> · '+(hz||0).toFixed(1)+' Hz';
     tip.innerHTML=p.keys?detail:time(p.t)+(n?' · '+detail+' · '+(cents>0?'+':'')+cents+' ct':' · 无音高');
-    if(!p.keys && f?.hz) tip.innerHTML+=' · 置信度 '+confidenceText(f)+(n?'':'（已过滤）');
+    if(!p.keys && f?.hz) tip.innerHTML+=' · 帧 '+Music.percent(f.confidence)+'%'+(!f.block?'':' · 音符 '+confidenceText(f))+(n?'':'（已过滤）');
     if(!p.keys && s.prefs.energy && f) {
       const db=s.track.levels[Math.round(f.time/s.track.hop)];
       tip.innerHTML+=' · '+(db<=-120?'−∞':db.toFixed(1))+' dBFS';
@@ -585,29 +591,44 @@
       finally {button.disabled=false}
     }
   };
+  function savePrefs() {
+    try {localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))} catch { /* optional */ }
+  }
+  function prepareSong(track) {
+    // Keep the full-song vertical scale stable while filtering.
+    prepare(track,{...s.prefs,minConfidence:0});
+    track.fullLow=track.low;
+    track.fullHigh=track.high;
+    if(s.prefs.minConfidence) Music.filterBlocks(track,s.prefs.minConfidence);
+  }
+  function filterControls() {
+    slider('minConfidence',s.prefs.minConfidence);
+    $('threshold').textContent=s.prefs.minConfidence+'%';
+    $('showConfidence').setAttribute('aria-pressed',s.prefs.showConfidence);
+  }
+  filterControls();
+  $('showConfidence').onclick=()=>{
+    s.prefs={...s.prefs,showConfidence:!s.prefs.showConfidence};
+    filterControls();
+    savePrefs();
+    render();
+  };
+  $('minConfidence').oninput=()=>{
+    s.prefs={...s.prefs,minConfidence:+$('minConfidence').value};
+    filterControls();
+    if(!s.track)return;
+    Music.filterBlocks(s.track,s.prefs.minConfidence);
+    pitchSummary();
+    render();
+  };
+  $('minConfidence').onchange=savePrefs;
   $('settings').onclick=()=>{
     showDialog('分析设置',$('preferences').innerHTML);
-    const slider=$('minConfidence');
-    function preview() {
-      const min=+slider.value, cutoff=+$('cutoff').value;
-      slider.style.setProperty('--percent',min+'%');
-      $('threshold').textContent=min?min+'%':'关闭';
-      let total=0, kept=0;
-      for(const f of s.track.frames) if(f.hz>0) {
-        total++;
-        if(f.hz>=cutoff && f.confidence>=min/100) kept++;
-      }
-      $('retained').textContent=total?'两项过滤后保留 '+(100*kept/total).toFixed(1)+'% 的有音高帧':'暂无可供预览的音高';
-    }
-    slider.oninput=$('cutoff').onchange=preview;
     function fill(p) {
       $('tuning').value=p.tuning+' Hz';
       $('notation').value=p.notation;
       $('smoothing').value=p.smoothing;
       $('cutoff').value=p.cutoff;
-      slider.value=p.minConfidence;
-      preview();
-      $('range').value=p.range;
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
@@ -615,11 +636,11 @@
     fill(s.prefs);
     $('reset').onclick=()=>fill(defaults);
     $('apply').onclick=()=>{
-      s.prefs={tuning:parseInt($('tuning').value),notation:$('notation').value,
-               smoothing:+$('smoothing').value,range:$('range').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:+$('cutoff').value,minConfidence:+slider.value,remember:$('remember').checked};
-      try {localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))} catch { /* optional */ }
-      prepare(s.track,s.prefs);
+      s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
+               smoothing:+$('smoothing').value,labels:$('labels').checked,
+               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
+      savePrefs();
+      prepareSong(s.track);
       s.camera=null;
       if(editor.hidden) insights.load(s.track,s.prefs);
       describe();render();dialog.close();
@@ -636,15 +657,34 @@
     if(!s.live) return;
     const track=s.track;
     track.duration=s.t=f.time;
-    f.y=f.value=filteredMidi(f,s.prefs);
+    const i=track.frames.length;
     track.frames.push(f);
-    if (f.value) {
-      const n=Math.round(f.value);
-      track.low=Math.min(track.low,n);
-      track.high=Math.max(track.high,n);
-      const last=track.notes[track.notes.length-1];
-      if(last && last.n===n && s.t-last.end<.05 && (!s.prefs.minConfidence || track.frames.at(-2)?.value)) last.end=s.t;
-      else track.notes.push({n,start:s.t-.02,end:s.t});
+    f.rawY=f.rawValue=filteredMidi(f,s.prefs);
+    f.value=f.y=0;
+    if(f.rawValue) {
+      const n=Math.round(f.rawValue);
+      let block=track.blocks.at(-1);
+      if(block && block.n===n && block.last===i-1 && s.t-block.end<.05) {
+        block.end=s.t;
+        block.last=i;
+        block.confidence+=(f.confidence-block.confidence)/++block.count;
+      } else {
+        block={n,start:s.t-.02,end:s.t,count:1,confidence:f.confidence,first:i,last:i};
+        track.blocks.push(block);
+      }
+      f.block=block;
+      const visible=Music.percent(block.confidence)>=s.prefs.minConfidence;
+      if(block.count===1) {
+        block.visible=visible;
+        if(visible) {
+          track.notes.push(block);
+          track.low=Math.min(track.low,n);
+          track.high=Math.max(track.high,n);
+        }
+      } else if(visible!==block.visible) {
+        Music.filterBlocks(track,s.prefs.minConfidence);
+      }
+      if(visible) f.value=f.y=f.rawValue;
     }
     updateRange();
     $('elapsed').textContent=time(s.t,false);
@@ -656,7 +696,8 @@
     if(!s.live) return;
     const samples=save?recording.finish():recording.cancel();
     recording=null;
-    Object.assign(s,previous);
+    Object.assign(s,previous,{prefs:s.prefs});
+    Music.filterBlocks(s.track,s.prefs.minConfidence);
     previous=null;
     document.body.classList.remove('listening');
     $('monitor').hidden=true;
@@ -687,7 +728,7 @@
         previous={...s};
         overview(false);
         s.live=true; s.a=s.b=null; s.camera=null; s.t=0;
-        s.track={name:'实时测音',notes:[],frames:[],low:Infinity,high:-Infinity,duration:0};
+        s.track={name:'实时测音',blocks:[],notes:[],frames:[],low:Infinity,high:-Infinity,duration:0};
         document.body.classList.add('listening');
         $('monitor').hidden=false;
         $('spectrum').disabled=true;

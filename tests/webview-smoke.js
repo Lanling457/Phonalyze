@@ -21,6 +21,7 @@
   window.addEventListener('unhandledrejection',e=>report('FAIL '+e.reason));
   window.addEventListener('load',async()=>{
     report('WebView ready '+location.origin+' '+JSON.stringify(window.phonalyzeDesktop));
+    expect($('version').textContent==='v'+window.phonalyzeDesktop.version && $('version').offsetWidth,'version badge');
     if(window.phonalyzeDesktop.localDemo){
       await wait(()=>$('song').textContent==='爱我还是他 - 陶喆');
       await wait(()=>document.querySelector('#art img')?.naturalWidth>0);
@@ -34,16 +35,43 @@
       expect($('note').textContent==='D♯4' && Math.abs(Number($('hz').textContent)-312)<1,'octave regression');
       report('02:36.66 '+$('note').textContent+' '+$('hz').textContent+' Hz');
       expect($('confidence').textContent==='99%','confidence readout');
-      $('settings').click();
+      expect($('minConfidence').offsetWidth>0,'visible confidence control');
+      const ctx=$('plot').getContext('2d'),fill=ctx.fillText,labels=[];
+      ctx.fillText=function(str,...args){
+        labels.push({str,x:args[0],y:args[1]});
+        fill.call(this,str,...args);
+      };
+      $('showConfidence').click();
+      ctx.fillText=fill;
+      const percentages=labels.filter(l=>/^\d+%$/.test(l.str));
+      expect(percentages.length && percentages.every(p=>labels.some(l=>
+        l.x===p.x && l.y>p.y && l.y-p.y<=16 && /^[A-G]/.test(l.str))),'confidence above note');
+      const score=$('confidence').getBoundingClientRect(),pitch=$('note').getBoundingClientRect();
+      expect(score.bottom<=pitch.top && Math.abs(score.left+score.width/2-pitch.left-pitch.width/2)<1,'centered readout');
+      $('statsView').click();
+      const bars=document.querySelectorAll('.is-column .is-label');
+      const bounds=bars[0].textContent+'–'+bars[bars.length-1].textContent;
+      expect(bounds==='B2–B4' && bounds===$('compass').textContent,'distribution limits');
+      report('Range '+bounds+', stacked labels '+percentages.length);
+      $('pitchView').click();
+      expect($('showConfidence').ariaPressed==='true','confidence labels');
       $('minConfidence').value=100;
       $('minConfidence').oninput();
-      expect($('threshold').textContent==='100%','confidence preview');
-      $('apply').click();
-      expect($('hz').textContent==='—','confidence filter');
+      expect($('threshold').textContent==='100%' && $('hz').textContent==='—','live filter');
+      $('minConfidence').onchange();
       $('settings').click();
-      expect($('minConfidence').value==='100','saved threshold');
-      $('reset').click();$('apply').click();
+      expect(!$('range') && !$('dialog').contains($('minConfidence')),'toolbar only');
+      $('apply').click();
+      expect($('minConfidence').value==='100','preserve threshold');
+      $('minConfidence').value=0;
+      $('minConfidence').oninput();
+      $('minConfidence').onchange();
       expect($('note').textContent==='D♯4','restore filtered pitch');
+      for(const t of [199.08,199.22,199.39,248.08,250.98]){
+        $('lySeek').oninput({target:{value:String(t)}});
+        expect($('note').textContent==='F♯4' && Math.abs(Number($('hz').textContent)-370)<8,'fifth regression at '+t);
+        report(t+'s '+$('note').textContent+' '+$('hz').textContent+' Hz');
+      }
       $('library').click();await wait(()=>document.querySelector('#tracks .lib-open b')?.textContent===$('song').textContent);
       document.querySelector('#tracks .lib-open').click();
       await wait(()=>$('now').textContent==='01:08.00');

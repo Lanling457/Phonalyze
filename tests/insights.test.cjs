@@ -24,6 +24,21 @@ test('no statistics are displayed for empty, unvoiced, or fully filtered pitch t
   assert.equal(s.mainHigh, 45);
 });
 
+test('header and distribution use the same stable limits after filtering', () => {
+  const values=[34,...Array(8).fill(47),58,...Array(8).fill(71),72];
+  const track={duration:values.length*.016,hop:.016,frames:values.map((n,i)=>({
+    time:i*.016,hz:440*2**((n-69)/12),confidence:n===71 ? .6 : .98
+  }))};
+  for(const minConfidence of [0,80,0]) {
+    Music.prepare(track,{minConfidence,smoothing:1,tuning:440});
+    const s=summarize(track);
+    assert.deepEqual([track.low,track.high],minConfidence?[47,47]:[47,71]);
+    assert.deepEqual(s.notes.map(b=>b.n),minConfidence?[47]:[47,58,71]);
+    close(s.voiced,minConfidence ? .128 : .272);
+    close(s.cents[50],s.voiced);
+  }
+});
+
 test('weights by nearest-frame boundaries, including the first and final partial intervals', () => {
   const track = {
     duration:1.1,

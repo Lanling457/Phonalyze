@@ -31,7 +31,7 @@
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze
+        Phonalyze<small id="version">v1.1.0</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
@@ -67,8 +67,8 @@
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
       <div class="metrics">
-        <div class="metric current"><span>当前音高</span><strong id="note">—</strong></div>
-        <div class="metric"><span>基频 <b id="confidence" title="当前帧的音高置信度">—</b></span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
+        <div class="metric current" title="当前音高 · 上方为音符平均置信度"><span id="confidence" aria-label="音符平均置信度">当前音高</span><strong id="note" aria-label="当前音高">—</strong></div>
+        <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
         <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
         <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
         <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
@@ -94,6 +94,12 @@
         <div class="legend">
           <button id="curve" aria-pressed="true" title="显示或隐藏连续音高曲线"><span class="key-line"></span>音高曲线</button>
           <button id="blocks" aria-pressed="true" title="显示或隐藏半音音符块"><span class="key-block"></span>音符块</button>
+        </div>
+        <div class="pitch-filter">
+          <label for="minConfidence">最低置信度</label>
+          <input id="minConfidence" type="range" min="0" max="100" step="1" value="0">
+          <output id="threshold" for="minConfidence">0%</output>
+          <button id="showConfidence" aria-pressed="false" title="在轨迹上标注每个音符的平均置信度"><span>%</span>标注</button>
         </div>
         <div class="tools">
           <button role="switch" aria-checked="true" id="spectrum"><span></span>频谱图</button>
@@ -177,13 +183,7 @@
     <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
     <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
     <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
-    <label class="pref confidence-pref">最低置信度
-      <input id="minConfidence" type="range" min="0" max="100" step="1" aria-label="最低置信度">
-      <output id="threshold" for="minConfidence"></output>
-    </label>
-    <div id="retained"></div>
     <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
-    <label class="pref">音域显示 <select id="range"><option value="auto">跟随旋律</option><option value="full">全曲音域</option><option value="low">低音区 C2 – C4</option><option value="mid">中音区 C3 – C5</option><option value="high">高音区 C4 – C6</option></select></label>
     <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
     <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
@@ -198,7 +198,7 @@
     <h3>读图与试听</h3>
     <p>青色曲线表示连续音高，紫色音符块表示最接近的半音。正音分表示偏高，负音分表示偏低。频谱的亮色表示该频率能量较强。若伴奏低音过多，可在设置里开启低音过滤。它会同时影响曲线、统计和音高导出，原音保持不变。</p>
     <p>点击时间轴定位，拖动曲线区浏览，滚轮缩放时间，点击左侧琴键试听。按住 Shift 在图上拖动，或依次点击 A–B 标记循环的起点和终点。</p>
-    <p>「全曲」可查看整首歌的旋律起伏。在「音域统计」中点击一个音高，跳转到该音持续最久的片段。</p>
+    <p>纵轴固定为全曲音域。拖动「最低置信度」按平均置信度实时过滤整块音符，0% 恢复全部轨迹，点击「% 标注」显示音符平均置信度。「全曲」可查看整首歌的旋律起伏。在「音域统计」中点击一个音高，跳转到该音持续最久的片段。</p>
     <div class="shortcuts"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd> <kbd>→</kbd> 跳转 5 秒</span><span><kbd>F</kbd> 专注模式</span><span><kbd>R</kbd> 单曲循环</span><span><kbd>M</kbd> 静音</span><span><kbd>?</kbd> 使用帮助</span></div>
     <div class="dialog-buttons"><button class="btn" id="loadDemo"><i data-i="music"></i>载入示例音频</button><button class="btn primary" id="ok">知道了</button></div>
   </template>
