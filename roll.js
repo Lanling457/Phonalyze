@@ -49,6 +49,10 @@
     const x = sec => left + (sec-start)*px;
     const first = Math.max(0,lower(track.frames,start)-1), last = Math.min(track.frames.length,lower(track.frames,end)+1);
     let l=track.fullLow ?? track.low, u=track.fullHigh ?? track.high;
+    if(s.take) {
+      l=Math.min(l,s.take.low??Infinity);
+      u=Math.max(u,s.take.high??-Infinity);
+    }
     if (l>u) { l=53; u=65; }
     const rows=Math.max(17,u-l+5);
     const lo=Math.floor((l+u-rows+1)/2);
@@ -224,6 +228,43 @@
     }
     c.restore();
   }
+  function practiceLayer(c,s,g) {
+    const {left,ruler,w,bottom,x,y,start,end}=g;
+    clip(c,left,ruler,w-left,bottom-ruler);
+    for(const seg of s.track.keys||[]) {
+      if(!seg.start || seg.start<start || seg.start>end) continue;
+      const xx=x(seg.start);
+      c.fillStyle='#ffcf8977';c.fillRect(xx,ruler,1,bottom-ruler);
+      const mid=clamp(xx+40,left+39,w-39);
+      rect(c,mid-39,ruler+2,78,18,5,'#433427');
+      text(c,seg.name,mid,ruler+11,'#ffce97',11,600);
+    }
+    const take=s.take;
+    if(take) {
+      const first=Math.max(0,lower(take.frames,start-take.offset)-1);
+      const stop=Math.min(take.frames.length,lower(take.frames,end-take.offset)+1);
+      let prev;
+      c.beginPath();
+      for(let i=first;i<stop;i++){
+        const f=take.frames[i];
+        if(f.y){
+          const xx=x(f.time+take.offset), yy=y(f.y);
+          if(!prev?.y || Math.abs(prev.y-f.y)>2.5 || f.time-prev.time>.1)c.moveTo(xx,yy);
+          else c.lineTo(xx,yy);
+        }
+        prev=f;
+      }
+      c.lineCap='round'; c.lineJoin='round';
+      c.strokeStyle='#ffac7040'; c.lineWidth=5;c.stroke();
+      c.strokeStyle='#ffb174'; c.lineWidth=2;c.stroke();
+      const cur=at(take,s.t-take.offset);
+      if(cur?.y){
+        c.beginPath();c.arc(x(s.t),y(cur.y),5,0,Math.PI*2);
+        c.strokeStyle='#ffbd89';c.lineWidth=2.5;c.stroke();
+      }
+    }
+    c.restore();
+  }
   function markers(c,s,g,current) {
     const {left,w,h,ruler,x,y,bottom,small}=g;
     if (s.a!=null) {
@@ -284,6 +325,7 @@
       melody(c,s,g);
     }
     markers(c,s,g,current);
+    if(s.take || s.track.keys?.length>1)practiceLayer(c,s,g);
     return current;
   }
   function waveform(el,s,stats) {
@@ -336,6 +378,9 @@
     clip(c,0,0,pos,h);
     c.drawImage(track.waveCache.layers[1],0,0,w,h);
     c.restore();
+    for(const seg of track.keys||[]) if(seg.start){
+      c.fillStyle='#ffcd89';c.fillRect(x(seg.start),0,1.5,h);
+    }
     for(const boundary of [s.a,s.b]) if(boundary!=null) {
       c.fillStyle='#ffcc85'; c.fillRect(x(boundary)-1,0,2,h);
     }

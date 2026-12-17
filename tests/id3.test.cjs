@@ -31,3 +31,9 @@ test('bad tags are ignored and linked images are never loaded',()=>{
   assert.equal(read(tag(plain).subarray(0,14)).embedded,'');
   assert.equal(read(tag(frame('APIC',join([0],'-->\0',[3,0],'https://example.org')))).cover,null);
 });
+
+test('video labels use the embedded title and artist irrespective of filename order',()=>{
+  const data=read(tag(frame('TIT2',join([3],'歌曲标题\0')),frame('TPE1',join([1,255,254],Buffer.from('歌手','utf16le')))));
+  assert.equal(data.title,'歌曲标题');
+  assert.equal(data.artist,'歌手');
+});

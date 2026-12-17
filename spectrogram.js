@@ -1,6 +1,7 @@
 // A multiresolution short-time Fourier transform. Each band has the same
 // transform size, with longer analysis windows for lower frequencies.
-(() => {
+function initSpectrogram(){
+  const makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
   const N = 256, ROWS = 224, COLS = 128;
   const tau = Math.PI * 2;
   const hann = Float32Array.from({length: N}, (_, i) => (1 - Math.cos(tau * i / N)) * 2 / N);
@@ -93,7 +94,7 @@
         cache.set(key, saved);
         return saved;
       }
-      const canvas = document.createElement('canvas');
+      const canvas = makeCanvas();
       canvas.width = COLS;
       canvas.height = ROWS;
       const ctx = canvas.getContext('2d');
@@ -138,7 +139,7 @@
 
     // Compose whole tiles before cropping the fractional view. This avoids
     // seams and allows continuous scrolling with one drawImage per frame.
-    const strip = document.createElement('canvas');
+    const strip = makeCanvas();
     strip.height = ROWS;
     let lastView;
     function draw(ctx, x, y, width, height, startSeconds, endSeconds) {
@@ -167,4 +168,5 @@
     }
     return {draw};
   };
-})();
+}
+initSpectrogram();

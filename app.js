@@ -16,10 +16,16 @@
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
+  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download});
+  const metronome=createMetronome(audio,soundContext,toast);
+  const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
+    wantsPlay=false;audio.pause();metronome.stopFree();
+  }});
+  const videoWorkspace=videoExport.workspace;
   function setView(stats) {
     if (s.live || editor.hidden===stats) return;
     hideMenus();
@@ -32,8 +38,8 @@
     render();
   }
   function showPitch(){ setView(false) }
-  $('pitchView').onclick=showPitch;
-  $('statsView').onclick=()=>setView(true);
+  $('pitchView').onclick=()=>{videoWorkspace.close();showPitch()};
+  $('statsView').onclick=()=>{videoWorkspace.close();setView(true)};
 
   function toast(message, delay=2600) {
     clearTimeout(toastTimeout);
@@ -66,10 +72,10 @@
     $('ok').onclick=()=>dialog.close();
   }
   function hideMenus() {
-    for (const id of ['exports','rates']) $(id).hidden = true;
-    for (const id of ['export','speed']) $(id).setAttribute('aria-expanded','false');
+    for (const id of ['exports','rates','metroPanel']) $(id).hidden = true;
+    for (const id of ['export','speed','metro']) $(id).setAttribute('aria-expanded','false');
   }
-  for (const [id,menu] of [['export','exports'],['speed','rates']]) {
+  for (const [id,menu] of [['export','exports'],['speed','rates'],['metro','metroPanel']]) {
     $(id).onclick=()=>{
       const show=$(menu).hidden;
       hideMenus();
@@ -158,6 +164,7 @@
   }
   function render() {
     if (!s.track) return;
+    practice.tick();
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
       insights.tick(s.t);
@@ -192,9 +199,12 @@
     audio.currentTime=pos;
     audio.playbackRate=audio.defaultPlaybackRate;
     lyrics.load(track);
+    practice.load(track);
+    metronome.load(track);
     overview(false);
     showPitch();
     describe();
+    videoWorkspace.load();
     render();
   }
   async function demo() {
@@ -202,7 +212,7 @@
       const previous=s.track;
       try{
         const song=await studio.loadExample();
-        if(s.track===previous && !s.live)useTrack(song,68);
+        if(s.track===previous && !s.live)useTrack(song,song.duration>69?68:0);
         return;
       }catch{
         if(s.track!==previous || s.live)return;
@@ -213,6 +223,7 @@
   }
   function seek(to) {
     if(s.live) return;
+    practice.finish();
     const t=clamp(to,0,s.track.duration);
     if (s.b!==null && (t<s.a || t>s.b)) resetAB();
     s.t=t;
@@ -277,6 +288,7 @@
   async function play() {
     if (s.live) return;
     if(s.t>=s.track.duration-.005 || s.b!==null && s.t>=s.b) seek(s.b!==null?s.a:0);
+    practice.beforePlay();
     wantsPlay=true;
     const url=currentUrl;
     try { await audio.play() }
@@ -331,7 +343,7 @@
   function setVolume(v) {
     slider('volume',v);
     studio.monitor.level();
-    audio.muted=v===0;
+    metronome.reset();
     $('mute').innerHTML=icon(v===0?'muted':'volume');
     $('mute').title=(v===0?'取消静音':'静音')+' (M)';
   }
@@ -479,9 +491,17 @@
       const db=s.track.levels[Math.round(f.time/s.track.hop)];
       tip.innerHTML+=' · '+(db<=-120?'−∞':db.toFixed(1))+' dBFS';
     }
+    if(!p.keys && s.take) {
+      const voice=at(s.take,p.t-s.take.offset);
+      if(voice?.value){
+        const diff=n?Math.round((voice.value-n)*100):null;
+        tip.innerHTML+='<br><span class="take-tip">演唱 '+note(voice.value,s.prefs)+' · '+voice.hz.toFixed(1)+' Hz'+
+          (diff==null?'':' · 相差 '+(diff>0?'+':'')+diff+' ct')+'</span>';
+      }
+    }
     tip.hidden=false;
     tip.style.left=clamp(p.x+12,5,s.camera.w-tip.offsetWidth-6)+'px';
-    tip.style.top=(p.y>55?p.y-43:p.y+19)+'px';
+    tip.style.top=(p.y>tip.offsetHeight+12?p.y-tip.offsetHeight-9:p.y+19)+'px';
   };
   plot.onpointerleave=()=>$('tip').hidden=true;
   plot.addEventListener('wheel',e=>{
@@ -573,6 +593,7 @@
     const ext=e.target.closest('button')?.dataset.save;
     if(!ext) return;
     hideMenus();
+    if (ext==='mp4')return videoExport.quick();
     if (ext==='png') plot.toBlob(blob=>{if(blob) download(blob,'png')});
     if (ext==='csv') download(Music.csv(s.track,s.prefs),ext);
     if (ext==='mid') download(Music.midiFile(s.track),ext);
@@ -618,6 +639,7 @@
     filterControls();
     if(!s.track)return;
     Music.filterBlocks(s.track,s.prefs.minConfidence);
+    practice.refresh();
     pitchSummary();
     render();
   };
@@ -641,9 +663,10 @@
                energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
       savePrefs();
       prepareSong(s.track);
+      practice.refresh();
       s.camera=null;
       if(editor.hidden) insights.load(s.track,s.prefs);
-      describe();render();dialog.close();
+      describe();render();videoWorkspace.refresh();dialog.close();
     };
   };
   $('help').onclick=()=>{
@@ -714,6 +737,7 @@
     showDialog('实时测音','<p>允许使用麦克风后，唱歌或演奏即可查看音高。录音只保存在当前页面，最长 5 分钟。点击「结束并分析」可以回放和导出，点击「取消」会丢弃这段录音。</p><div class="dialog-buttons"><button class="btn" id="noMic">取消</button><button class="btn primary" id="yesMic"><i data-i="mic"></i>开始测音</button></div>');
     $('noMic').onclick=()=>dialog.close();
     $('yesMic').onclick=async()=>{
+      metronome.stopFree();
       audio.pause();
       const button=$('yesMic');
       button.disabled=true;
@@ -747,9 +771,10 @@
 
   document.addEventListener('keydown',e=>{
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();
     if (k==='escape') {
-      if (!$('rates').hidden || !$('exports').hidden) hideMenus();
+      if (!$('metroPanel').hidden || !$('rates').hidden || !$('exports').hidden) hideMenus();
       else if (document.body.classList.contains('focus')) $('expand').click();
       else if (s.a!==null) {resetAB();render()}
       return;

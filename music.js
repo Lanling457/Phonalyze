@@ -1,6 +1,6 @@
 // Pitch values are never rounded in the curve. A separate run-length pass
 // groups nearby frames into the semitone blocks used for MIDI and the roll.
-(() => {
+function initMusic(){
   const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   const midi = (hz, tuning = 440) => hz > 0 ? 69 + 12 * Math.log2(hz / tuning) : 0;
   const sharp = 'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ');
@@ -141,7 +141,7 @@
     track.high=high;
   }
 
-  function wave(samples, sampleRate, right=null, subtract=null) {
+  function wave(samples, sampleRate, right=null, subtract=null, gain=1) {
     const channels=right?2:1;
     const data = new ArrayBuffer(44 + samples.length * channels * 2);
     const view = new DataView(data);
@@ -153,8 +153,8 @@
     u32(28, sampleRate * 2 * channels); u16(32, 2 * channels); u16(34, 16); str(36, 'data'); u32(40, samples.length * 2 * channels);
     for (let i=0,offset=44;i<samples.length;i++) {
       const sub=subtract?.[i]||0;
-      view.setInt16(offset,clamp(samples[i]-sub,-1,1)*32767,true);offset+=2;
-      if(right){view.setInt16(offset,clamp(right[i]-sub,-1,1)*32767,true);offset+=2}
+      view.setInt16(offset,clamp((samples[i]-sub)*gain,-1,1)*32767,true);offset+=2;
+      if(right){view.setInt16(offset,clamp((right[i]-sub)*gain,-1,1)*32767,true);offset+=2}
     }
     return new Blob([data], {type:'audio/wav'});
   }
@@ -221,4 +221,5 @@
     return new Blob([...parts,...directory,end],{type:'application/zip'});
   }
   globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,percent,filterBlocks,wave,csv,midiFile,stemZip};
-})();
+}
+initMusic();

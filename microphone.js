@@ -47,7 +47,7 @@
     return ctx.createScriptProcessor(size, 1, 1);
   }
 
-  globalThis.openMic = async function openMic(ctx, onFrame, onInterrupt) {
+  globalThis.openMic = async function openMic(ctx, onFrame, onInterrupt, echoCancellation=false) {
     if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('Microphone unavailable', 'NotSupportedError');
     const rate = ctx.sampleRate;
     const size = Math.max(256, 2 ** Math.ceil(Math.log2(rate * 0.015)));
@@ -56,7 +56,7 @@
     const chunks = [];
     let count = 0, stopped = false, source, node;
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: { channelCount: 1, echoCancellation, noiseSuppression: false, autoGainControl: false }
     });
     const tracks = stream.getTracks();
 

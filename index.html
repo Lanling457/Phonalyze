@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="lyrics.css">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="insights.css">
+  <link rel="stylesheet" href="practice.css">
+  <link rel="stylesheet" href="video.css">
   <script defer src="icons.js"></script>
   <script defer src="demo.js"></script>
   <script defer src="pitch.js"></script>
@@ -21,6 +23,14 @@
   <script defer src="id3.js"></script>
   <script defer src="studio.js"></script>
   <script defer src="insights.js"></script>
+  <script defer src="tonality.js"></script>
+  <script defer src="duet.js"></script>
+  <script defer src="tempo.js"></script>
+  <script defer src="mp4.js"></script>
+  <script defer src="video-scene.js"></script>
+  <script defer src="video-worker.js"></script>
+  <script defer src="video-studio.js"></script>
+  <script defer src="video.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -31,12 +41,13 @@
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze<small id="version">v1.1.0</small>
+        Phonalyze<small id="version">v1.4.1</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
         <button id="pitchView" aria-pressed="true" title="音高分析"><i data-i="wave"></i>音高分析</button>
         <button id="statsView" aria-pressed="false" title="音域统计"><i data-i="stats"></i>音域统计</button>
+        <button id="videoView" aria-pressed="false" title="视频制作 · 一键生成音乐分析视频"><i data-i="film"></i>视频制作</button>
         <button id="library" title="本地曲库与任务"><i data-i="library"></i>曲库</button>
       </nav>
       <div class="actions">
@@ -76,6 +87,10 @@
       <div class="popover-host export-host">
         <button class="btn" id="export" aria-haspopup="true" aria-expanded="false"><i data-i="download"></i>导出<i data-i="chevron"></i></button>
         <div class="popover" id="exports" hidden>
+          <div class="video-choice">
+            <button data-save="mp4" id="videoQuick" title="一键生成全曲横屏视频，1080p · 30 帧"><i data-i="film"></i>分析视频 <small>MP4</small></button>
+            <button id="videoOptions" title="进入视频制作" aria-label="进入视频制作"><i data-i="settings"></i></button>
+          </div>
           <button data-save="png"><i data-i="image"></i>当前视图 <small>PNG</small></button>
           <button data-save="csv"><i data-i="table"></i>音高数据 <small>CSV</small></button>
           <button data-save="mid"><i data-i="music"></i>旋律音符 <small>MIDI</small></button>
@@ -88,6 +103,46 @@
     </section>
 
     <section class="editor" aria-label="音高分析工作区">
+      <div id="practice">
+        <button id="keys" title="查看调性及转调时间，点击分段跳转"><i data-i="music"></i>调性 <b id="keyName">分析中…</b><span id="keyCount"></span><i data-i="chevron"></i></button>
+        <div id="duetStart">
+          <span>双轨对比</span>
+          <button id="addTake"><i data-i="stack"></i>导入演唱</button>
+          <button id="sing"><i data-i="mic"></i>实时跟唱</button>
+        </div>
+        <div id="takePanel" hidden>
+          <span class="ref-dot">参考</span>
+          <button id="takeName" title="跳转到演唱起点"></button>
+          <b id="takePitch"></b><b id="takeDelta"></b>
+          <span id="duetStats"></span>
+          <button id="endSing">结束跟唱</button>
+          <div id="takeTools">
+            <div id="listenModes" role="group" aria-label="对比试听">
+              <button id="soloRef" data-listen="ref" aria-pressed="false" title="只播放参考歌曲的原曲">只听原曲</button>
+              <button id="soloTake" data-listen="take" aria-pressed="false" title="只播放自己的演唱">只听自己</button>
+              <button id="audition" data-listen="both" aria-pressed="false" title="同时播放所选参考音轨和自己的演唱">合听</button>
+            </div>
+            <select id="takeSource" aria-label="演唱试听音源" title="选择导入演唱的试听音源，不改变音高分析" hidden>
+              <option value="voice">分离人声</option>
+              <option value="original">导入原音</option>
+            </select>
+            <label id="mixLevel" title="合听时参考音轨的相对音量，自己的演唱保持全音量">合听参考
+              <input type="range" id="refVolume" aria-label="合听时的参考音量" min="0" max="100" value="25">
+              <output for="refVolume" id="refPercent">25%</output>
+            </label>
+            <div class="take-offset">
+              <button id="earlier" title="演唱提前 50 ms">−</button>
+              <input id="duetOffset" aria-label="演唱偏移量（秒）" title="以秒为单位，正数向后移动" type="number" step="0.01">秒
+              <button id="later" title="演唱延后 50 ms">+</button>
+              <button id="realign" title="恢复初始对齐">复位</button>
+            </div>
+            <div class="take-actions">
+              <button id="saveTake" title="保存本次录音 WAV"><i data-i="download"></i></button>
+              <button id="closeTake" title="清除演唱并退出对比"><i data-i="close"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="toolbar">
         <h2><i data-i="pulse"></i>音高轨迹</h2>
         <span class="divider"></span>
@@ -144,6 +199,18 @@
           <button class="icon-btn" id="ab" aria-pressed="false" title="设置 A–B 循环起点"><i data-i="ab"></i></button>
         </div>
         <div class="sound">
+          <div class="popover-host">
+            <button id="metro" aria-expanded="false" title="节拍器"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 3h5l5 18H4zM7 16h9m-5 0L20 4m-4 2 3 2"/></svg><b id="tempoLabel">BPM</b></button>
+            <div class="popover" id="metroPanel" hidden>
+              <label>跟随播放打拍<input type="checkbox" id="metroOn"></label>
+              <label>速度 BPM<input id="bpm" type="number" min="30" max="300" step="0.1" value="120"></label>
+              <div><button id="tempoAuto">自动识别中…</button><button id="tapTempo">点按测速</button></div>
+              <label>每小节拍数<select id="beats"><option value="1">无重音</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+              <label>节拍音量<input id="clickVolume" type="range" value="45"></label>
+              <button id="beatHere">将当前位置设为第一拍</button>
+              <button id="metroFree">独立练习</button>
+            </div>
+          </div>
           <button class="icon-btn" id="lyrics" title="显示歌词 (L)">词</button>
           <div class="popover-host">
             <button id="speed" aria-haspopup="true" aria-expanded="false" title="播放速度"><span>1.0×</span><i data-i="chevron"></i></button>
@@ -162,9 +229,99 @@
       <button id="discard" class="btn">取消</button>
       <button id="stop" class="btn primary"><i data-i="stop"></i>结束并分析</button>
     </section>
+    <section id="videoSetup" aria-label="视频制作工作区" hidden>
+      <div class="film-monitor">
+        <div class="film-top">
+          <button class="icon-btn" id="videoClose" title="返回工作台 (Esc)" aria-label="返回工作台"><i data-i="arrowLeft"></i></button>
+          <h2>音乐分析视频</h2><span class="divider"></span><span id="filmSong"></span>
+          <span id="filmFormat"></span>
+        </div>
+        <div id="filmStage" class="film-stage">
+          <canvas id="filmPreview" aria-label="视频画面预览"></canvas>
+        </div>
+        <div class="film-transport">
+          <button id="filmPlay" title="播放预览 (空格)" aria-label="播放预览"><i data-i="play"></i></button>
+          <button class="icon-btn" id="filmBack" title="后退 5 秒" aria-label="后退 5 秒"><i data-i="back"></i></button>
+          <button class="icon-btn" id="filmForward" title="前进 5 秒" aria-label="前进 5 秒"><i data-i="forward"></i></button>
+          <div class="film-clock"><span id="filmTime"></span><span>/</span><span id="filmEnd"></span></div>
+          <button class="icon-btn" id="filmMute" title="预览静音" aria-label="预览静音"><i data-i="volume"></i></button>
+          <input id="filmVolume" aria-label="预览音量" type="range" min="0" max="100" value="75">
+          <button class="icon-btn" id="filmExpand" aria-label="放大预览" title="放大预览 (F)"><i data-i="expand"></i></button>
+        </div>
+        <div class="film-timeline">
+          <div class="film-wave">
+            <canvas id="filmWave" aria-hidden="true"></canvas>
+            <input id="filmSeek" aria-label="预览时间" type="range" min="0" step=".001">
+          </div>
+          <div class="film-trim">
+            <select id="filmRange" aria-label="导出范围"><option value="all">整首歌曲</option><option value="clip">自选片段</option><option value="ab">使用 A–B</option></select>
+            <div class="film-point">
+              <button id="filmSetIn" title="将当前位置设为起点 (I)"><i data-i="markIn"></i>起点</button>
+              <input id="filmIn" aria-label="起点时间" title="输入分:秒.百分秒，或输入秒数" maxlength="14" spellcheck="false">
+            </div>
+            <div class="film-point">
+              <button id="filmSetOut" title="将当前位置设为终点 (O)"><i data-i="markOut"></i>终点</button>
+              <input id="filmOut" aria-label="终点时间" title="输入分:秒.百分秒，或输入秒数" maxlength="14" spellcheck="false">
+            </div>
+            <button id="filmToStart" title="跳到片段起点"><i data-i="toStart"></i><span>回到起点</span></button>
+          </div>
+        </div>
+      </div>
+      <aside class="film-options" aria-label="视频设置">
+        <div class="film-top">
+          <h2>视频设置</h2>
+          <button id="filmReset" title="恢复默认视频设置"><i data-i="reset"></i>重置</button>
+        </div>
+        <div class="film-form">
+          <div class="film-section">
+            <h3>作品信息</h3>
+            <label class="film-field">曲名<input id="filmName" maxlength="100" placeholder="默认使用源文件名"></label>
+            <label class="film-field">歌手<input id="filmArtist" maxlength="80" placeholder="可选"></label>
+          </div>
+          <div class="film-section">
+            <h3>画幅与音轨</h3>
+            <div class="film-layout" role="group" aria-label="画幅">
+              <button data-layout="wide" aria-pressed="true"><i data-i="wide"></i>横屏 <small>16:9</small></button>
+              <button data-layout="tall" aria-pressed="false"><i data-i="tall"></i>竖屏 <small>9:16</small></button>
+            </div>
+            <div class="film-pair">
+              <label>分辨率<select id="filmSize"><option value="1080">1080p</option><option value="720">720p</option></select></label>
+              <label>帧率<select id="filmFps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+            </div>
+            <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option></select></label>
+          </div>
+          <div class="film-section">
+            <h3>画面内容</h3>
+            <div class="film-flags">
+              <label>同步歌词<input type="checkbox" id="filmLyrics"></label>
+              <label>频谱<input type="checkbox" id="filmSpec"></label>
+              <label>歌曲封面<input type="checkbox" id="filmCover"></label>
+              <label>音符置信度<input type="checkbox" id="filmConfidence"></label>
+            </div>
+          </div>
+        </div>
+        <div class="film-output">
+          <div id="filmJobSlot"></div>
+          <div id="filmActions">
+            <p id="filmSummary"></p>
+            <button id="filmStart" class="btn primary"><i data-i="film"></i>一键生成视频<small>MP4</small></button>
+          </div>
+        </div>
+      </aside>
+    </section>
   </main>
 
   <input type="file" id="file" multiple accept="audio/*,video/mp4,video/webm,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.webm,.lrc,.srt,.txt" hidden>
+  <section id="renderJob" aria-label="视频导出" hidden>
+    <div class="film-line">
+      <i data-i="film"></i><strong id="filmState" role="status"></strong>
+      <button id="filmShow" hidden>打开文件夹</button><button id="filmCopy" hidden>复制路径</button><button id="filmCancel">取消</button>
+    </div>
+    <progress id="filmProgress" max="1"></progress>
+    <div id="filmDetail"></div>
+  </section>
+  <audio id="stemAudio" preload="auto" hidden></audio>
+  <audio id="takeAudio" preload="auto" hidden></audio>
   <dialog id="shelf">
     <div class="dialog-title"><h2><i data-i="library"></i>本地曲库</h2><button class="icon-btn" id="shelfClose" title="关闭"><i data-i="close"></i></button></div>
     <div class="search-row"><i data-i="search"></i><input type="search" id="search" placeholder="搜索歌曲" aria-label="搜索歌曲"></div>
@@ -174,6 +331,7 @@
   <div class="dropzone" hidden><i data-i="upload"></i>松开文件即可分析音高</div>
   <div id="toast" role="status" hidden></div>
   <dialog id="dialog">
+    <input type="file" accept="audio/*,video/mp4,video/webm" id="takeFile" hidden>
     <div class="dialog-title"><h2></h2><button class="icon-btn" title="关闭" id="close"><i data-i="close"></i></button></div>
     <div class="dialog-body"></div>
   </dialog>
@@ -189,9 +347,11 @@
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
   </template>
   <template id="instructions">
+    <p>点击调性可查看预估转调位置。导入演唱可与当前歌曲对比，正偏移表示延后。点击演唱名跳转到起点，开启「合听」可同步试听。实时跟唱建议使用耳机，停止后可保存干声。</p>
     <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认将导入文件和结果保存在本地曲库，可在设置中关闭，录音需自行导出保存。删除曲库记录不会删除原文件。</p>
     <p>桌面版可在顶部选择分离模式。切换试听音轨不改变音高图的分析来源。和声、伴奏和混响仍可能干扰判断。</p>
-    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。Windows 版保存在用户目录下的 Downloads\Phonalyze。</p>
+    <p>在「视频制作」中预览成片，切换横竖屏、音轨和字幕，点击「一键生成视频」保存 MP4。按空格播放预览，I 和 O 设置片段起点和终点，F 放大，Esc 返回。也可从「导出」直接生成默认的全曲横屏视频。</p>
+    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。便携版优先保存在程序旁的 Exports 文件夹，安装版优先保存在 Downloads\Phonalyze。目录不可写时会自动换用备用目录，请查看保存提示中的完整路径。</p>
     <p>导入 MP3 时自动读取内嵌封面和歌词。无时间戳的歌词可点击「词」查看、标记时间。</p>
     <h3>同步歌词</h3>
     <p>按 L 或点击「词」显示或隐藏歌词，点击歌词栏可编辑时间、逐句跳转。可单独导入 LRC、SRT、TXT，也可与同名歌曲一起拖入。未存入曲库的录音和歌曲请在切换前导出歌词。</p>

@@ -1,5 +1,13 @@
 (() => {
   const paths = {
+    arrowLeft:'M20 12H4m7-7-7 7 7 7',
+    reset:'M4 5v6h6M4 11a8.5 8.5 0 1 1 2 7',
+    toStart:'M5 5v14M19 5 9 12l10 7Z',
+    markIn:'M11 4H6v16h5m-1-8h11m-4-4 4 4-4 4',
+    markOut:'M13 4h5v16h-5m1-8H3m4-4-4 4 4 4',
+    wide:'<rect x="2" y="5.5" width="20" height="13" rx="2"/>',
+    tall:'<rect x="5.5" y="2" width="13" height="20" rx="2"/>',
+    film:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM10 9l5 3-5 3Z',
     stats:'M4 20v-6m5.3 6V8m5.4 12V4M20 20v-9',
     fit:'M4 4v16M20 4v16M8 12h8m-6-3-3 3 3 3m4-6 3 3-3 3',
     library:'M3.5 5v14M8 5v14m4.5-14v14m3-14 5 14',

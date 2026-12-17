@@ -40,8 +40,8 @@ function initPitchEngine() {
   }
 
   // Reuse FFT buffers, twiddles and bit-reversed indices across every frame.
-  function spectrum(rate) {
-    const length = Math.round(rate * 0.060);
+  function spectrum(rate,seconds=0.060) {
+    const length = Math.round(rate * seconds);
     const size = 2 ** Math.ceil(Math.log2(1.5 * length));
     const real = new Float64Array(size);
     const imag = new Float64Array(size);
@@ -265,7 +265,24 @@ function initPitchEngine() {
     };
   }
 
-  globalThis.PitchEngine = { analyze, createDetector };
+  // Browser / older library entries without native chroma.
+  function chroma(samples,rate) {
+    const res=makeResampler(rate), signal=res.downsample(samples), fft=spectrum(res.rate,.25);
+    const rows=Array.from({length:Math.ceil(samples.length/rate)},()=>Array(12).fill(0));
+    for(let i=0;i+.5<=samples.length*4/rate;i++){
+      const peaks=fft.peaks(signal,Math.round((i+.5)*res.rate/4));
+      const bins=new Float64Array(12);
+      for(const {hz,energy} of peaks) {
+        if(hz>1550 || energy<peaks[0].energy*.004) continue;
+        const n=69+12*Math.log2(hz/440), pc=Math.round(n)%12;
+        bins[pc]=Math.max(bins[pc],energy**.4*(1-Math.abs(n-Math.round(n)))/(1+hz/1100));
+      }
+      const total=bins.reduce((a,b)=>a+b,0)||1;
+      for(let j=0;j<12;j++)rows[i>>2][j]+=bins[j]/total;
+    }
+    return rows;
+  }
+  globalThis.PitchEngine = { analyze, createDetector, chroma };
 }
 
 globalThis.initPitchEngine = initPitchEngine;

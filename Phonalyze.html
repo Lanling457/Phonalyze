@@ -916,6 +916,249 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 }
 
 </style>
+  <style>
+#practice,#duetStart,#takePanel,#takeTools,.key-row { display:flex; align-items:center; gap:10px }
+#practice { background:linear-gradient(105deg,#242337,#1b1c28 65%); padding:7px 16px; color:#babbd0; font-size:13px; border-bottom:1px solid var(--border); flex-wrap:wrap; justify-content:space-between }
+#practice button { height:30px; padding:0 10px; border:1px solid #ffffff1a; background:#ffffff06; font-size:13px; color:#e3e3f3 }
+#practice button:hover,.key-row:hover { background:#ffffff12; color:white }
+#practice svg,.key-row svg { width:16px;height:16px }
+#practice #keys { color:#c9badf; padding:0 4px; background:transparent; border:0 }
+#keys b { color:#e2d3ff; font-weight:600 }
+#keyCount:empty { display:none }
+#keyCount { color:#ffcd89; font-size:12px }
+#practice #sing { color:#ffd3b1; background:#ffab6b14; border-color:#ffab6b40 }
+#practice:has(#takePanel:not([hidden])) { gap:5px 10px; justify-content:flex-start }
+#practice #keys { margin-right:auto }
+#takePanel { display:contents }
+.ref-dot,#takePitch { color:var(--cyan) }
+.take-tip { color:#ffbc85 }
+#practice #takeName { max-width:clamp(82px,17vw,320px); display:block; text-align:left; text-overflow:ellipsis; overflow:hidden; color:#ffbc85; border:none; background:none; padding:0 2px }
+.ref-dot:before,#takeName:before { content:"";display:inline-block; margin-right:6px; width:14px; height:3px; border-radius:3px; vertical-align:middle; background:currentColor }
+#takePitch { width:36px; text-align:right; color:#ffbc85 }
+#takeDelta { width:68px; font:600 13px var(--num); color:var(--cyan); text-align:center }
+#takeDelta.off { color:#ffa7a6 }
+#duetStats { font-size:12px; margin:0 5px }
+#takeTools { flex-basis:100%; flex-wrap:wrap; gap:6px 12px; padding-bottom:2px }
+#takeTools button { padding:0 7px }
+#listenModes,#mixLevel,.take-offset,.take-actions { display:flex; align-items:center; gap:5px }
+#listenModes { gap:2px; background:#13141f; padding:3px; border:1px solid #3c3c50; border-radius:9px }
+#listenModes button { border:0; height:27px; padding:0 12px; color:#bdbed0; background:none; border-radius:6px; font-weight:500 }
+#listenModes button:hover { background:#ffffff0c; color:white }
+#listenModes #soloRef { min-width:89px }
+#listenModes #soloRef[aria-pressed=true] { background:#214143; color:#7df3e2 }
+#listenModes #soloTake[aria-pressed=true] { background:#50372c; color:#ffcc9f }
+#listenModes #audition[aria-pressed=true] { background:#413456; color:#e3d6ff }
+#takeSource { font-size:13px; color:#ffcc9f; background:#27212a; border:1px solid #59413b; border-radius:7px; padding:4px 6px; height:30px }
+#mixLevel { font-size:12px; gap:8px; margin-right:auto; white-space:nowrap }
+#refVolume { width:clamp(72px,8vw,135px); --fill:var(--cyan); --percent:25% }
+#refPercent { width:34px; color:var(--cyan); font:600 12px var(--num) }
+.take-actions { padding-left:10px; border-left:1px solid #ffffff20 }
+#duetOffset { font:13px var(--num); background:#10121c; border:1px solid #404051; border-radius:6px; width:84px; padding:5px; text-align:right }
+#practice #endSing { display:none; color:#ffaab2; background:#f45e7215; border-color:#ee81964d }
+.singing #practice #endSing { display:inline-flex }
+.singing #takeTools,.listening #practice { display:none }
+.singing #takeName:before { background:#ff6472; width:8px; height:8px; border-radius:50% }
+#keyList { margin-top:18px; max-height:48vh; overflow:auto }
+.key-row { width:100%; justify-content:start; padding:11px 12px; font-variant-numeric:tabular-nums }
+.key-row small { margin-left:auto }
+.key-row span,.key-row small { color:#b9bbcf }
+.key-row[aria-current=true] { background:#b59bff19; color:#d8c5ff }
+@media(max-width:980px) {
+  #practice:has(#takePanel:not([hidden])),#takeTools { gap:5px }
+  #listenModes button { padding-inline:8px }
+  #mixLevel { gap:5px }
+  .take-actions { padding-left:0; border:none }
+}
+@media(max-width:760px) {
+  #practice { padding:6px 9px; gap:5px }
+  #duetStart>span { display:none }
+  #duetStart {gap:5px}
+  #practice button { padding-inline:6px; gap:4px }
+  .take-actions { margin-left:auto }
+}
+
+#metro { gap:5px; color:#bdbdd0; height:32px; padding:0 7px; font:12px var(--num) }
+#metro.enabled { background:#5cead716; color:var(--cyan) }
+#metroPanel { top:auto; bottom:calc(100% + 10px); width:256px; padding:14px; background:#222332; border-color:#404156; font-size:13px }
+#metroPanel label,#metroPanel div { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px }
+#metroPanel input:not([type=range]),#metroPanel select { background:#161622; border:1px solid #424057; padding:5px; border-radius:6px; text-align:center }
+#bpm { width:92px; font-weight:bold; color:var(--cyan) }
+#metroPanel button { justify-content:center; padding:7px; background:#ffffff09; margin:3px 0 }
+#metroPanel button:hover { background:#ffffff15 }
+#metroPanel #metroFree { color:var(--cyan); background:#5cead711 }
+@media(max-width:1180px){#tempoLabel {display:none} #metro {padding:0 3px}}
+@media(max-width:940px){.sound #volume {display:none} #metroPanel {right:-90px}}
+@media(max-width:760px){.sound .divider {display:none} #metroPanel {right:-112px}}
+
+</style>
+  <style>
+#exports { min-width:218px; max-height:66vh; overflow:auto }
+.video-choice { display:flex; gap:2px; align-items:center; margin-bottom:5px; border-bottom:1px solid #ffffff16; padding-bottom:5px }
+#videoQuick,#videoOptions { background:#b099ff18; color:#e6dfff; height:40px }
+#videoOptions { width:38px; flex:none; justify-content:center }
+#videoQuick small { color:#c7b5ff; font-weight:600 }
+#videoQuick:hover,#videoOptions:hover { background:#b099ff33 }
+
+/* Video is a sibling workspace. Keep imports and the library available. */
+body.filming { height:100dvh; min-height:0; overflow:hidden }
+body.filming main.shell { min-height:0; flex:1 1 0; gap:clamp(10px,1.8vh,24px); padding-block:clamp(10px,2.2vh,24px) }
+body.filming main.shell > :not(#jobs,#videoSetup),body.filming #live { display:none!important }
+body.filming #jobs { margin:0 }
+#videoSetup {
+  --space:clamp(15px,1.65vw,25px); --pad:clamp(12px,1.85vh,24px);
+  --field:#13141d; --film-edge:#333443;
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(324px,25vw,394px);
+  gap:clamp(14px,1.45vw,24px); grid-template-rows:minmax(0,1fr);
+  flex:1; min-height:0; line-height:1.45;
+}
+.film-monitor,.film-options { display:flex; flex-direction:column; min-width:0; min-height:0; background:#191a24; border-radius:16px; border:1px solid var(--film-edge); overflow:hidden }
+.film-top,.film-transport,.film-clock,.film-trim,.film-point,.film-field,.film-flags label,.film-line { display:flex; align-items:center }
+.film-top { gap:12px; height:clamp(48px,6.9vh,70px); padding:0 var(--space); border-bottom:1px solid var(--film-edge); flex:none }
+.film-top h2 { font-size:16px; font-weight:620; white-space:nowrap }
+#videoClose { margin-inline:-8px -4px; flex:none }
+#filmSong { color:#aaabbf; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; font-size:13px }
+#filmFormat { margin-left:auto; font:500 12px var(--num); color:#c4c4d6; white-space:nowrap }
+#filmReset,#filmToStart { margin-left:auto; gap:5px; color:#b8b6ca; font-size:13px; padding-block:5px }
+#filmReset:hover,#filmToStart:hover { color:var(--lav) }
+#filmReset svg,#filmToStart svg,.film-point svg { width:16px; height:16px }
+.film-stage { position:relative; display:flex; flex:1 1 0; min-height:0; overflow:hidden; padding:clamp(9px,1.6vh,22px); background:radial-gradient(#34364060 .8px,transparent .9px) center/15px 15px,#0b0c12 }
+/* Override the app's absolute canvas positioning so the stage can't cover
+   settings or intercept pointer events at any aspect ratio. */
+#filmPreview { position:static; display:block; object-fit:contain; width:100%; height:100%; min-width:0; min-height:0; pointer-events:none; filter:drop-shadow(0 4px 14px #0005) }
+.film-transport { gap:clamp(5px,.65vw,12px); padding:clamp(8px,1.2vh,16px) var(--space); border-block:1px solid var(--film-edge); flex:none }
+#filmPlay { width:36px; height:36px; border-radius:50%; background:#c6afff; color:#211634; margin-right:3px }
+#filmPlay:hover { background:#dacaff }
+#filmPlay svg { width:18px; height:18px }
+.film-transport>.icon-btn { flex:none }
+.film-clock { font:500 14px var(--num); gap:9px; color:#a4a6bd; margin:0 auto 0 7px; font-variant-numeric:tabular-nums }
+#filmTime { color:var(--cyan) }
+#filmVolume { width:clamp(54px,6vw,94px); --fill:#b99fff }
+#filmExpand { margin-left:5px }
+.film-timeline { padding:var(--pad) var(--space); flex:none }
+.film-wave { position:relative; height:clamp(58px,9vh,105px); background:#11131e; border-radius:8px; border:1px solid #333545; overflow:hidden }
+#filmWave { pointer-events:none }
+#filmSeek { margin:0; width:100%; height:100%; position:absolute; inset:0; opacity:0; cursor:crosshair; touch-action:none }
+#filmSeek::-webkit-slider-thumb { width:1px; height:100% }
+.film-wave:focus-within { outline:1px solid #b59bff }
+.film-trim { gap:clamp(8px,1vw,18px); padding-top:var(--pad); font-size:13px }
+#videoSetup select,#videoSetup input:not([type]) { border:1px solid #393a4c; border-radius:8px; background:var(--field); font-size:14px; padding:0 10px; height:36px; width:100%; min-width:0; color:#f1f1fa }
+#videoSetup input:not([type]) { cursor:text; user-select:text }
+#videoSetup select:focus,#videoSetup input:not([type]):focus { outline:1px solid var(--lav); outline-offset:0 }
+#videoSetup #filmRange { width:113px; font-size:13px }
+.film-point { background:var(--field); border:1px solid #393a4c; border-radius:8px; overflow:hidden }
+.film-point button { height:34px; color:#cec5f0; font-size:13px; padding:0 9px; gap:5px; border-radius:0; background:#bda3ff0d }
+.film-point button:hover { background:#bda3ff26 }
+#videoSetup .film-point input:not([type]) { width:87px; font:13px var(--num); font-variant-numeric:tabular-nums; border:none; background:none; height:34px; text-align:center; padding:0 3px; outline-offset:-1px }
+.film-form { overflow:auto; scrollbar-width:thin; scrollbar-color:#47475e transparent; min-height:0; flex:1; display:flex; flex-direction:column; padding-inline:var(--space) }
+.film-section { display:grid; gap:clamp(9px,1.35vh,16px); padding:clamp(14px,2.2vh,25px) 0; flex:none }
+.film-section+.film-section { border-top:1px solid var(--film-edge) }
+.film-section h3 { font-size:14px; font-weight:600; letter-spacing:.02em; margin:0 0 2px }
+.film-field,.film-pair label,.film-flags label { font-size:13px; color:#c0c0d1 }
+.film-field { white-space:nowrap; gap:18px }
+.film-layout,.film-pair,.film-flags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.film-layout button { height:44px; color:#c2c1d3; background:var(--field); border:1px solid #37394b; font-size:14px; gap:7px }
+.film-layout button:hover { border-color:#716387 }
+.film-layout button[aria-pressed=true] { color:#dacbff; border-color:#ab8eff; background:#a787ff1f }
+.film-layout small { color:inherit; opacity:.84; font:12px var(--num) }
+.film-pair label { min-width:0; display:flex; gap:6px; flex-direction:column }
+.film-flags { gap:10px 22px }
+.film-flags label { min-height:25px; justify-content:space-between; gap:6px; cursor:pointer }
+.film-flags label:has(:disabled) { opacity:.45; cursor:default }
+.film-flags input { appearance:none; position:relative; width:32px; height:18px; border-radius:12px; background:#464755; transition:background .15s; flex:none }
+.film-flags input:checked { background:#ad8afa }
+.film-flags input:before { content:""; display:block; width:12px; height:12px; margin:3px; border-radius:50%; background:#fff; transition:transform .15s }
+.film-flags input:checked:before { transform:translateX(14px) }
+.film-output { flex:none; padding:var(--pad) var(--space); border-top:1px solid var(--film-edge); background:#1d1e29 }
+#filmSummary { text-align:center; font-size:13px; color:#bebed4; margin:0 0 11px; white-space:nowrap }
+#filmStart { width:100%; height:clamp(40px,5.6vh,52px); font-size:15px; font-weight:650; gap:9px }
+#filmStart small { font:700 11px var(--num); border:1px solid #2313334a; border-radius:4px; padding:1px 4px }
+#filmJobSlot:has(#renderJob:not([hidden]))+#filmActions { display:none }
+#filmJobSlot #renderJob { position:static; width:100%; padding:0; border:0; background:none; box-shadow:none }
+#filmJobSlot .film-line { flex-wrap:wrap; gap:6px }
+#filmJobSlot .film-line strong { min-width:106px; font-size:14px }
+#filmJobSlot .film-line button { padding:4px 5px }
+#filmJobSlot .film-line svg { display:none }
+#filmJobSlot #filmDetail { max-height:65px; overflow:auto; font-size:12px }
+#videoView.exporting::before { content:""; position:absolute; background:var(--cyan); width:6px; height:6px; border-radius:50%; right:1px; top:25% }
+body.film-expanded :is(.site-bar,#jobs,.film-options,.film-top,.film-timeline) { display:none!important }
+body.film-expanded #videoSetup { display:flex }
+body.film-expanded .film-monitor { flex:1; border:none; border-radius:0 }
+body.film-expanded main.shell { padding:0; width:100%; max-width:none }
+body.film-expanded .film-stage { background:black; padding:0 }
+.film-line { gap:10px }
+#renderJob { position:fixed; bottom:clamp(108px,20vh,180px); right:var(--inset); width:min(430px,92vw); z-index:12; padding:14px 18px; background:linear-gradient(140deg,#29293b,#1c1c2b); border:1px solid #4b4962; border-radius:14px; box-shadow:0 16px 48px #0006 }
+.film-line strong { flex:1; color:#f6f5ff; font-size:15px }
+.film-line button { padding:4px 10px; color:#c7c8de; font-size:13px; background:#ffffff0b }
+.film-line button:hover { background:#ffffff17; color:white }
+#filmProgress { display:block; width:100%; height:8px; margin:10px 0 0; accent-color:var(--cyan) }
+#filmDetail { user-select:text; overflow-wrap:anywhere; margin-top:7px; font:13px/1.6 var(--num); color:#b9bcd5 }
+#renderJob[data-state=done] strong { color:var(--cyan) }
+#renderJob[data-state=error] strong { color:#ffaba3 }
+
+@media(max-width:1160px) {
+  .film-trim { gap:8px }
+  #filmToStart span { display:none }
+  #filmToStart { padding:8px }
+}
+@media(max-width:1090px) and (min-width:761px) {
+  .actions .mic span,.actions .divider { display:none }
+  .actions .mic { padding-inline:8px }
+  nav { gap:1px }
+  nav button,nav #library { padding-inline:6px; gap:5px }
+  #filmFormat { font-size:11px }
+}
+@media(max-width:985px) and (min-width:761px) {
+  nav button svg,nav #library svg { display:none }
+  #videoSetup { grid-template-columns:minmax(0,1fr) 305px; --space:13px; gap:12px }
+  #filmToStart,#filmVolume,#filmFormat { display:none }
+  #videoSetup .film-point input:not([type]) { width:74px; font-size:12px }
+  #videoSetup #filmRange { width:96px; padding-inline:6px }
+  .film-point button { padding-inline:7px }
+  .film-point button svg { display:none }
+  .film-flags { column-gap:16px }
+}
+@media(max-height:780px) {
+  .film-section { padding-block:12px; gap:9px }
+  .film-layout button { height:38px }
+  #videoSetup { --pad:12px }
+  .film-pair label { gap:4px }
+}
+@media(max-height:695px) {
+  .film-top { height:44px }
+  .film-section { padding-block:10px; gap:7px }
+  #videoSetup { --pad:10px }
+  .film-section h3 { font-size:13px; margin:0 }
+  #videoSetup .film-options :is(select,input:not([type])) { height:32px }
+  .film-flags { row-gap:6px }
+  .film-options .film-form { scrollbar-gutter:auto }
+  .film-layout button { height:34px }
+}
+@media(max-width:760px) {
+  body.filming:not(.film-expanded) { overflow:auto; height:auto }
+  body.filming:not(.film-expanded) main.shell { flex:auto }
+  body.filming:not(.film-expanded) #videoSetup { display:flex; flex-direction:column; gap:14px }
+  .film-stage { min-height:clamp(185px,51vw,360px) }
+  .film-stage.portrait { min-height:390px }
+  #filmPreview { position:absolute; inset:0; max-height:100%; max-width:100% }
+  .film-trim { flex-wrap:wrap }
+  #filmVolume,#filmFormat { display:none }
+  .film-options { flex:none }
+  .film-clock { font-size:12px; gap:4px; margin-left:2px }
+  .film-transport { gap:3px }
+  #filmToStart { display:none }
+}
+@media(max-width:500px) {
+  nav button,nav #library { font-size:12px; padding:0 4px; gap:3px }
+  nav button svg,nav #library svg { width:15px; height:15px }
+  #filmBack,#filmForward { display:none }
+  #videoSetup .film-point input:not([type]) { width:76px }
+  .film-point button { padding-inline:7px }
+  .film-point button svg { display:none }
+  #videoSetup #filmRange { width:100% }
+  .film-trim { justify-content:space-between }
+}
+
+</style>
 </head>
 <body>
   <header class="site-bar">
@@ -925,12 +1168,13 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze<small id="version">v1.1.0</small>
+        Phonalyze<small id="version">v1.4.1</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
         <button id="pitchView" aria-pressed="true" title="音高分析"><i data-i="wave"></i>音高分析</button>
         <button id="statsView" aria-pressed="false" title="音域统计"><i data-i="stats"></i>音域统计</button>
+        <button id="videoView" aria-pressed="false" title="视频制作 · 一键生成音乐分析视频"><i data-i="film"></i>视频制作</button>
         <button id="library" title="本地曲库与任务"><i data-i="library"></i>曲库</button>
       </nav>
       <div class="actions">
@@ -970,6 +1214,10 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
       <div class="popover-host export-host">
         <button class="btn" id="export" aria-haspopup="true" aria-expanded="false"><i data-i="download"></i>导出<i data-i="chevron"></i></button>
         <div class="popover" id="exports" hidden>
+          <div class="video-choice">
+            <button data-save="mp4" id="videoQuick" title="一键生成全曲横屏视频，1080p · 30 帧"><i data-i="film"></i>分析视频 <small>MP4</small></button>
+            <button id="videoOptions" title="进入视频制作" aria-label="进入视频制作"><i data-i="settings"></i></button>
+          </div>
           <button data-save="png"><i data-i="image"></i>当前视图 <small>PNG</small></button>
           <button data-save="csv"><i data-i="table"></i>音高数据 <small>CSV</small></button>
           <button data-save="mid"><i data-i="music"></i>旋律音符 <small>MIDI</small></button>
@@ -982,6 +1230,46 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
     </section>
 
     <section class="editor" aria-label="音高分析工作区">
+      <div id="practice">
+        <button id="keys" title="查看调性及转调时间，点击分段跳转"><i data-i="music"></i>调性 <b id="keyName">分析中…</b><span id="keyCount"></span><i data-i="chevron"></i></button>
+        <div id="duetStart">
+          <span>双轨对比</span>
+          <button id="addTake"><i data-i="stack"></i>导入演唱</button>
+          <button id="sing"><i data-i="mic"></i>实时跟唱</button>
+        </div>
+        <div id="takePanel" hidden>
+          <span class="ref-dot">参考</span>
+          <button id="takeName" title="跳转到演唱起点"></button>
+          <b id="takePitch"></b><b id="takeDelta"></b>
+          <span id="duetStats"></span>
+          <button id="endSing">结束跟唱</button>
+          <div id="takeTools">
+            <div id="listenModes" role="group" aria-label="对比试听">
+              <button id="soloRef" data-listen="ref" aria-pressed="false" title="只播放参考歌曲的原曲">只听原曲</button>
+              <button id="soloTake" data-listen="take" aria-pressed="false" title="只播放自己的演唱">只听自己</button>
+              <button id="audition" data-listen="both" aria-pressed="false" title="同时播放所选参考音轨和自己的演唱">合听</button>
+            </div>
+            <select id="takeSource" aria-label="演唱试听音源" title="选择导入演唱的试听音源，不改变音高分析" hidden>
+              <option value="voice">分离人声</option>
+              <option value="original">导入原音</option>
+            </select>
+            <label id="mixLevel" title="合听时参考音轨的相对音量，自己的演唱保持全音量">合听参考
+              <input type="range" id="refVolume" aria-label="合听时的参考音量" min="0" max="100" value="25">
+              <output for="refVolume" id="refPercent">25%</output>
+            </label>
+            <div class="take-offset">
+              <button id="earlier" title="演唱提前 50 ms">−</button>
+              <input id="duetOffset" aria-label="演唱偏移量（秒）" title="以秒为单位，正数向后移动" type="number" step="0.01">秒
+              <button id="later" title="演唱延后 50 ms">+</button>
+              <button id="realign" title="恢复初始对齐">复位</button>
+            </div>
+            <div class="take-actions">
+              <button id="saveTake" title="保存本次录音 WAV"><i data-i="download"></i></button>
+              <button id="closeTake" title="清除演唱并退出对比"><i data-i="close"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="toolbar">
         <h2><i data-i="pulse"></i>音高轨迹</h2>
         <span class="divider"></span>
@@ -1038,6 +1326,18 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
           <button class="icon-btn" id="ab" aria-pressed="false" title="设置 A–B 循环起点"><i data-i="ab"></i></button>
         </div>
         <div class="sound">
+          <div class="popover-host">
+            <button id="metro" aria-expanded="false" title="节拍器"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 3h5l5 18H4zM7 16h9m-5 0L20 4m-4 2 3 2"/></svg><b id="tempoLabel">BPM</b></button>
+            <div class="popover" id="metroPanel" hidden>
+              <label>跟随播放打拍<input type="checkbox" id="metroOn"></label>
+              <label>速度 BPM<input id="bpm" type="number" min="30" max="300" step="0.1" value="120"></label>
+              <div><button id="tempoAuto">自动识别中…</button><button id="tapTempo">点按测速</button></div>
+              <label>每小节拍数<select id="beats"><option value="1">无重音</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+              <label>节拍音量<input id="clickVolume" type="range" value="45"></label>
+              <button id="beatHere">将当前位置设为第一拍</button>
+              <button id="metroFree">独立练习</button>
+            </div>
+          </div>
           <button class="icon-btn" id="lyrics" title="显示歌词 (L)">词</button>
           <div class="popover-host">
             <button id="speed" aria-haspopup="true" aria-expanded="false" title="播放速度"><span>1.0×</span><i data-i="chevron"></i></button>
@@ -1056,9 +1356,99 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
       <button id="discard" class="btn">取消</button>
       <button id="stop" class="btn primary"><i data-i="stop"></i>结束并分析</button>
     </section>
+    <section id="videoSetup" aria-label="视频制作工作区" hidden>
+      <div class="film-monitor">
+        <div class="film-top">
+          <button class="icon-btn" id="videoClose" title="返回工作台 (Esc)" aria-label="返回工作台"><i data-i="arrowLeft"></i></button>
+          <h2>音乐分析视频</h2><span class="divider"></span><span id="filmSong"></span>
+          <span id="filmFormat"></span>
+        </div>
+        <div id="filmStage" class="film-stage">
+          <canvas id="filmPreview" aria-label="视频画面预览"></canvas>
+        </div>
+        <div class="film-transport">
+          <button id="filmPlay" title="播放预览 (空格)" aria-label="播放预览"><i data-i="play"></i></button>
+          <button class="icon-btn" id="filmBack" title="后退 5 秒" aria-label="后退 5 秒"><i data-i="back"></i></button>
+          <button class="icon-btn" id="filmForward" title="前进 5 秒" aria-label="前进 5 秒"><i data-i="forward"></i></button>
+          <div class="film-clock"><span id="filmTime"></span><span>/</span><span id="filmEnd"></span></div>
+          <button class="icon-btn" id="filmMute" title="预览静音" aria-label="预览静音"><i data-i="volume"></i></button>
+          <input id="filmVolume" aria-label="预览音量" type="range" min="0" max="100" value="75">
+          <button class="icon-btn" id="filmExpand" aria-label="放大预览" title="放大预览 (F)"><i data-i="expand"></i></button>
+        </div>
+        <div class="film-timeline">
+          <div class="film-wave">
+            <canvas id="filmWave" aria-hidden="true"></canvas>
+            <input id="filmSeek" aria-label="预览时间" type="range" min="0" step=".001">
+          </div>
+          <div class="film-trim">
+            <select id="filmRange" aria-label="导出范围"><option value="all">整首歌曲</option><option value="clip">自选片段</option><option value="ab">使用 A–B</option></select>
+            <div class="film-point">
+              <button id="filmSetIn" title="将当前位置设为起点 (I)"><i data-i="markIn"></i>起点</button>
+              <input id="filmIn" aria-label="起点时间" title="输入分:秒.百分秒，或输入秒数" maxlength="14" spellcheck="false">
+            </div>
+            <div class="film-point">
+              <button id="filmSetOut" title="将当前位置设为终点 (O)"><i data-i="markOut"></i>终点</button>
+              <input id="filmOut" aria-label="终点时间" title="输入分:秒.百分秒，或输入秒数" maxlength="14" spellcheck="false">
+            </div>
+            <button id="filmToStart" title="跳到片段起点"><i data-i="toStart"></i><span>回到起点</span></button>
+          </div>
+        </div>
+      </div>
+      <aside class="film-options" aria-label="视频设置">
+        <div class="film-top">
+          <h2>视频设置</h2>
+          <button id="filmReset" title="恢复默认视频设置"><i data-i="reset"></i>重置</button>
+        </div>
+        <div class="film-form">
+          <div class="film-section">
+            <h3>作品信息</h3>
+            <label class="film-field">曲名<input id="filmName" maxlength="100" placeholder="默认使用源文件名"></label>
+            <label class="film-field">歌手<input id="filmArtist" maxlength="80" placeholder="可选"></label>
+          </div>
+          <div class="film-section">
+            <h3>画幅与音轨</h3>
+            <div class="film-layout" role="group" aria-label="画幅">
+              <button data-layout="wide" aria-pressed="true"><i data-i="wide"></i>横屏 <small>16:9</small></button>
+              <button data-layout="tall" aria-pressed="false"><i data-i="tall"></i>竖屏 <small>9:16</small></button>
+            </div>
+            <div class="film-pair">
+              <label>分辨率<select id="filmSize"><option value="1080">1080p</option><option value="720">720p</option></select></label>
+              <label>帧率<select id="filmFps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+            </div>
+            <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option></select></label>
+          </div>
+          <div class="film-section">
+            <h3>画面内容</h3>
+            <div class="film-flags">
+              <label>同步歌词<input type="checkbox" id="filmLyrics"></label>
+              <label>频谱<input type="checkbox" id="filmSpec"></label>
+              <label>歌曲封面<input type="checkbox" id="filmCover"></label>
+              <label>音符置信度<input type="checkbox" id="filmConfidence"></label>
+            </div>
+          </div>
+        </div>
+        <div class="film-output">
+          <div id="filmJobSlot"></div>
+          <div id="filmActions">
+            <p id="filmSummary"></p>
+            <button id="filmStart" class="btn primary"><i data-i="film"></i>一键生成视频<small>MP4</small></button>
+          </div>
+        </div>
+      </aside>
+    </section>
   </main>
 
   <input type="file" id="file" multiple accept="audio/*,video/mp4,video/webm,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.webm,.lrc,.srt,.txt" hidden>
+  <section id="renderJob" aria-label="视频导出" hidden>
+    <div class="film-line">
+      <i data-i="film"></i><strong id="filmState" role="status"></strong>
+      <button id="filmShow" hidden>打开文件夹</button><button id="filmCopy" hidden>复制路径</button><button id="filmCancel">取消</button>
+    </div>
+    <progress id="filmProgress" max="1"></progress>
+    <div id="filmDetail"></div>
+  </section>
+  <audio id="stemAudio" preload="auto" hidden></audio>
+  <audio id="takeAudio" preload="auto" hidden></audio>
   <dialog id="shelf">
     <div class="dialog-title"><h2><i data-i="library"></i>本地曲库</h2><button class="icon-btn" id="shelfClose" title="关闭"><i data-i="close"></i></button></div>
     <div class="search-row"><i data-i="search"></i><input type="search" id="search" placeholder="搜索歌曲" aria-label="搜索歌曲"></div>
@@ -1068,6 +1458,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
   <div class="dropzone" hidden><i data-i="upload"></i>松开文件即可分析音高</div>
   <div id="toast" role="status" hidden></div>
   <dialog id="dialog">
+    <input type="file" accept="audio/*,video/mp4,video/webm" id="takeFile" hidden>
     <div class="dialog-title"><h2></h2><button class="icon-btn" title="关闭" id="close"><i data-i="close"></i></button></div>
     <div class="dialog-body"></div>
   </dialog>
@@ -1083,9 +1474,11 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
   </template>
   <template id="instructions">
+    <p>点击调性可查看预估转调位置。导入演唱可与当前歌曲对比，正偏移表示延后。点击演唱名跳转到起点，开启「合听」可同步试听。实时跟唱建议使用耳机，停止后可保存干声。</p>
     <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认将导入文件和结果保存在本地曲库，可在设置中关闭，录音需自行导出保存。删除曲库记录不会删除原文件。</p>
     <p>桌面版可在顶部选择分离模式。切换试听音轨不改变音高图的分析来源。和声、伴奏和混响仍可能干扰判断。</p>
-    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。Windows 版保存在用户目录下的 Downloads\Phonalyze。</p>
+    <p>在「视频制作」中预览成片，切换横竖屏、音轨和字幕，点击「一键生成视频」保存 MP4。按空格播放预览，I 和 O 设置片段起点和终点，F 放大，Esc 返回。也可从「导出」直接生成默认的全曲横屏视频。</p>
+    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。便携版优先保存在程序旁的 Exports 文件夹，安装版优先保存在 Downloads\Phonalyze。目录不可写时会自动换用备用目录，请查看保存提示中的完整路径。</p>
     <p>导入 MP3 时自动读取内嵌封面和歌词。无时间戳的歌词可点击「词」查看、标记时间。</p>
     <h3>同步歌词</h3>
     <p>按 L 或点击「词」显示或隐藏歌词，点击歌词栏可编辑时间、逐句跳转。可单独导入 LRC、SRT、TXT，也可与同名歌曲一起拖入。未存入曲库的录音和歌曲请在切换前导出歌词。</p>
@@ -1099,6 +1492,14 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 <script>
 (() => {
   const paths = {
+    arrowLeft:'M20 12H4m7-7-7 7 7 7',
+    reset:'M4 5v6h6M4 11a8.5 8.5 0 1 1 2 7',
+    toStart:'M5 5v14M19 5 9 12l10 7Z',
+    markIn:'M11 4H6v16h5m-1-8h11m-4-4 4 4-4 4',
+    markOut:'M13 4h5v16h-5m1-8H3m4-4-4 4 4 4',
+    wide:'<rect x="2" y="5.5" width="20" height="13" rx="2"/>',
+    tall:'<rect x="5.5" y="2" width="13" height="20" rx="2"/>',
+    film:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM10 9l5 3-5 3Z',
     stats:'M4 20v-6m5.3 6V8m5.4 12V4M20 20v-9',
     fit:'M4 4v16M20 4v16M8 12h8m-6-3-3 3 3 3m4-6 3 3-3 3',
     library:'M3.5 5v14M8 5v14m4.5-14v14m3-14 5 14',
@@ -1428,8 +1829,8 @@ function initPitchEngine() {
   }
 
   // Reuse FFT buffers, twiddles and bit-reversed indices across every frame.
-  function spectrum(rate) {
-    const length = Math.round(rate * 0.060);
+  function spectrum(rate,seconds=0.060) {
+    const length = Math.round(rate * seconds);
     const size = 2 ** Math.ceil(Math.log2(1.5 * length));
     const real = new Float64Array(size);
     const imag = new Float64Array(size);
@@ -1653,7 +2054,24 @@ function initPitchEngine() {
     };
   }
 
-  globalThis.PitchEngine = { analyze, createDetector };
+  // Browser / older library entries without native chroma.
+  function chroma(samples,rate) {
+    const res=makeResampler(rate), signal=res.downsample(samples), fft=spectrum(res.rate,.25);
+    const rows=Array.from({length:Math.ceil(samples.length/rate)},()=>Array(12).fill(0));
+    for(let i=0;i+.5<=samples.length*4/rate;i++){
+      const peaks=fft.peaks(signal,Math.round((i+.5)*res.rate/4));
+      const bins=new Float64Array(12);
+      for(const {hz,energy} of peaks) {
+        if(hz>1550 || energy<peaks[0].energy*.004) continue;
+        const n=69+12*Math.log2(hz/440), pc=Math.round(n)%12;
+        bins[pc]=Math.max(bins[pc],energy**.4*(1-Math.abs(n-Math.round(n)))/(1+hz/1100));
+      }
+      const total=bins.reduce((a,b)=>a+b,0)||1;
+      for(let j=0;j<12;j++)rows[i>>2][j]+=bins[j]/total;
+    }
+    return rows;
+  }
+  globalThis.PitchEngine = { analyze, createDetector, chroma };
 }
 
 globalThis.initPitchEngine = initPitchEngine;
@@ -1710,7 +2128,7 @@ initPitchEngine();
     return ctx.createScriptProcessor(size, 1, 1);
   }
 
-  globalThis.openMic = async function openMic(ctx, onFrame, onInterrupt) {
+  globalThis.openMic = async function openMic(ctx, onFrame, onInterrupt, echoCancellation=false) {
     if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('Microphone unavailable', 'NotSupportedError');
     const rate = ctx.sampleRate;
     const size = Math.max(256, 2 ** Math.ceil(Math.log2(rate * 0.015)));
@@ -1719,7 +2137,7 @@ initPitchEngine();
     const chunks = [];
     let count = 0, stopped = false, source, node;
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: { channelCount: 1, echoCancellation, noiseSuppression: false, autoGainControl: false }
     });
     const tracks = stream.getTracks();
 
@@ -1809,7 +2227,8 @@ initPitchEngine();
 <script>
 // A multiresolution short-time Fourier transform. Each band has the same
 // transform size, with longer analysis windows for lower frequencies.
-(() => {
+function initSpectrogram(){
+  const makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
   const N = 256, ROWS = 224, COLS = 128;
   const tau = Math.PI * 2;
   const hann = Float32Array.from({length: N}, (_, i) => (1 - Math.cos(tau * i / N)) * 2 / N);
@@ -1902,7 +2321,7 @@ initPitchEngine();
         cache.set(key, saved);
         return saved;
       }
-      const canvas = document.createElement('canvas');
+      const canvas = makeCanvas();
       canvas.width = COLS;
       canvas.height = ROWS;
       const ctx = canvas.getContext('2d');
@@ -1947,7 +2366,7 @@ initPitchEngine();
 
     // Compose whole tiles before cropping the fractional view. This avoids
     // seams and allows continuous scrolling with one drawImage per frame.
-    const strip = document.createElement('canvas');
+    const strip = makeCanvas();
     strip.height = ROWS;
     let lastView;
     function draw(ctx, x, y, width, height, startSeconds, endSeconds) {
@@ -1976,13 +2395,14 @@ initPitchEngine();
     }
     return {draw};
   };
-})();
+}
+initSpectrogram();
 
 </script>
 <script>
 // Pitch values are never rounded in the curve. A separate run-length pass
 // groups nearby frames into the semitone blocks used for MIDI and the roll.
-(() => {
+function initMusic(){
   const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   const midi = (hz, tuning = 440) => hz > 0 ? 69 + 12 * Math.log2(hz / tuning) : 0;
   const sharp = 'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ');
@@ -2123,7 +2543,7 @@ initPitchEngine();
     track.high=high;
   }
 
-  function wave(samples, sampleRate, right=null, subtract=null) {
+  function wave(samples, sampleRate, right=null, subtract=null, gain=1) {
     const channels=right?2:1;
     const data = new ArrayBuffer(44 + samples.length * channels * 2);
     const view = new DataView(data);
@@ -2135,8 +2555,8 @@ initPitchEngine();
     u32(28, sampleRate * 2 * channels); u16(32, 2 * channels); u16(34, 16); str(36, 'data'); u32(40, samples.length * 2 * channels);
     for (let i=0,offset=44;i<samples.length;i++) {
       const sub=subtract?.[i]||0;
-      view.setInt16(offset,clamp(samples[i]-sub,-1,1)*32767,true);offset+=2;
-      if(right){view.setInt16(offset,clamp(right[i]-sub,-1,1)*32767,true);offset+=2}
+      view.setInt16(offset,clamp((samples[i]-sub)*gain,-1,1)*32767,true);offset+=2;
+      if(right){view.setInt16(offset,clamp((right[i]-sub)*gain,-1,1)*32767,true);offset+=2}
     }
     return new Blob([data], {type:'audio/wav'});
   }
@@ -2203,7 +2623,8 @@ initPitchEngine();
     return new Blob([...parts,...directory,end],{type:'application/zip'});
   }
   globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,percent,filterBlocks,wave,csv,midiFile,stemZip};
-})();
+}
+initMusic();
 
 </script>
 <script>
@@ -2258,6 +2679,10 @@ initPitchEngine();
     const x = sec => left + (sec-start)*px;
     const first = Math.max(0,lower(track.frames,start)-1), last = Math.min(track.frames.length,lower(track.frames,end)+1);
     let l=track.fullLow ?? track.low, u=track.fullHigh ?? track.high;
+    if(s.take) {
+      l=Math.min(l,s.take.low??Infinity);
+      u=Math.max(u,s.take.high??-Infinity);
+    }
     if (l>u) { l=53; u=65; }
     const rows=Math.max(17,u-l+5);
     const lo=Math.floor((l+u-rows+1)/2);
@@ -2433,6 +2858,43 @@ initPitchEngine();
     }
     c.restore();
   }
+  function practiceLayer(c,s,g) {
+    const {left,ruler,w,bottom,x,y,start,end}=g;
+    clip(c,left,ruler,w-left,bottom-ruler);
+    for(const seg of s.track.keys||[]) {
+      if(!seg.start || seg.start<start || seg.start>end) continue;
+      const xx=x(seg.start);
+      c.fillStyle='#ffcf8977';c.fillRect(xx,ruler,1,bottom-ruler);
+      const mid=clamp(xx+40,left+39,w-39);
+      rect(c,mid-39,ruler+2,78,18,5,'#433427');
+      text(c,seg.name,mid,ruler+11,'#ffce97',11,600);
+    }
+    const take=s.take;
+    if(take) {
+      const first=Math.max(0,lower(take.frames,start-take.offset)-1);
+      const stop=Math.min(take.frames.length,lower(take.frames,end-take.offset)+1);
+      let prev;
+      c.beginPath();
+      for(let i=first;i<stop;i++){
+        const f=take.frames[i];
+        if(f.y){
+          const xx=x(f.time+take.offset), yy=y(f.y);
+          if(!prev?.y || Math.abs(prev.y-f.y)>2.5 || f.time-prev.time>.1)c.moveTo(xx,yy);
+          else c.lineTo(xx,yy);
+        }
+        prev=f;
+      }
+      c.lineCap='round'; c.lineJoin='round';
+      c.strokeStyle='#ffac7040'; c.lineWidth=5;c.stroke();
+      c.strokeStyle='#ffb174'; c.lineWidth=2;c.stroke();
+      const cur=at(take,s.t-take.offset);
+      if(cur?.y){
+        c.beginPath();c.arc(x(s.t),y(cur.y),5,0,Math.PI*2);
+        c.strokeStyle='#ffbd89';c.lineWidth=2.5;c.stroke();
+      }
+    }
+    c.restore();
+  }
   function markers(c,s,g,current) {
     const {left,w,h,ruler,x,y,bottom,small}=g;
     if (s.a!=null) {
@@ -2493,6 +2955,7 @@ initPitchEngine();
       melody(c,s,g);
     }
     markers(c,s,g,current);
+    if(s.take || s.track.keys?.length>1)practiceLayer(c,s,g);
     return current;
   }
   function waveform(el,s,stats) {
@@ -2545,6 +3008,9 @@ initPitchEngine();
     clip(c,0,0,pos,h);
     c.drawImage(track.waveCache.layers[1],0,0,w,h);
     c.restore();
+    for(const seg of track.keys||[]) if(seg.start){
+      c.fillStyle='#ffcd89';c.fillRect(x(seg.start),0,1.5,h);
+    }
     for(const boundary of [s.a,s.b]) if(boundary!=null) {
       c.fillStyle='#ffcc85'; c.fillRect(x(boundary)-1,0,2,h);
     }
@@ -2727,7 +3193,7 @@ initPitchEngine();
     parse, activeIndex, exportLrc, distribute, markLine, decode, practice
   };
 
-  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download}) {
+  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download, onChange}) {
     const $ = id => document.getElementById(id);
     const strip = $('lyricStrip'), button = $('lyrics'), media = $('media');
     const panel = document.createElement('dialog');
@@ -2784,6 +3250,7 @@ initPitchEngine();
       $('lyStatus').hidden = !text;
     }
     function persist() {
+      onChange?.(track);
       // An open song can be removed from the library while it is playing.
       if (!key || (!track.demo && !track.builtin && !track.saved)) return;
       try {
@@ -3070,7 +3537,8 @@ initPitchEngine();
       const r = panel.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
-    return {load, tick, importFile, attachFile, toggle, hide};
+    return {load, tick, importFile, attachFile, toggle, hide,
+      snapshot:()=>({lines,delay,visible})};
   };
 })();
 
@@ -3172,11 +3640,26 @@ initPitchEngine();
       p+=size;
       const kind={USLT:'plain',ULT:'plain',SYLT:'sync',SLT:'sync',TXXX:'custom',TXX:'custom'}[id];
       const art=id==='APIC'||id==='PIC';
-      if((!kind&&!art) || !size || size>(art?16777216:2097152) || f&(v===4?12:192))continue;
+      const label={TIT2:'title',TT2:'title',TPE1:'artist',TP1:'artist'}[id];
+      if((!kind&&!art&&!label) || !size || size>(art?16777216:2097152) || f&(v===4?12:192))continue;
       if(v===4 && ((flags&128)||(f&2)))b=unstuff(b);
       if(f&(v===4?64:32))b=b.subarray(1);
       if(v===4 && f&1)b=b.subarray(4);
       try {
+        if(label && b[0]<=3 && b.length<16384){
+          const enc=['utf-8','utf-16le','utf-16be','utf-8'][b[0]];
+          const bytes=b.subarray(1);
+          let text;
+          try{
+            text=new TextDecoder(b[0]===1&&b[1]===254?'utf-16be':enc,{fatal:true}).decode(bytes);
+          }catch{
+            if(b[0]!==0)continue;
+            text=new TextDecoder('windows-1252').decode(bytes);
+          }
+          text=text.replace(/\0+/g,' / ').replace(/( \/ )+$/,'').trim();
+          if(text)result[label]=text;
+          continue;
+        }
         if(art){
           const image=picture(b,v===2);
           if(image && image.rank>artRank){result.cover=image.blob;artRank=image.rank;}
@@ -3209,11 +3692,11 @@ initPitchEngine();
       if(!response.ok)throw Error('示例资源加载失败');
       return response;
     };
-    const name='爱我还是他 - 陶喆';
     const [data,body]=await Promise.all([
-      fetchPart('song').then(r=>r.blob()).then(blob=>decode(new File([blob],name+'.mp3',{type:'audio/mpeg'}))),
+      fetchPart('song').then(r=>r.blob()).then(blob=>decode(new File([blob],'示例音频.mp3',{type:'audio/mpeg'}))),
       fetchPart('analysis').then(r=>r.arrayBuffer())
     ]);
+    const name=[data.title,data.artist].filter(Boolean).join(' - ')||data.name;
     const info=unpack(body);
     if(!info.voice || Math.abs(info.voice.length-data.samples.length)>2304)throw Error('示例音轨长度不符');
     if(info.voice.length!==data.samples.length){
@@ -3221,13 +3704,13 @@ initPitchEngine();
       aligned.set(info.voice.subarray(0,aligned.length));info.voice=aligned;
     }
     Object.assign(example,{name,duration:data.duration,thumb:data.thumb});
-    return {...data,...info,builtin:true,mode:'mdx'};
+    return {...data,...info,name,builtin:true,mode:'mdx'};
   }
   function unpack(body){
     const size=new DataView(body).getUint32(0,true);
     const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
     const voice=info.has_voice?new Float32Array(body,4+size):null;
-    return {frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+    return {chroma:info.chroma,frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
   }
   let modelReady=!!native?.mdx,installing=false;
   const modes={mdx:'AI 人声分离',dsp:'快速分离',dry:'原音分析',web:'原音分析'};
@@ -3276,9 +3759,9 @@ initPitchEngine();
       tx.onabort=()=>{detach();fail(signal?.reason||tx.error)};
       try{
         if(item){
-          const {name,duration,original,mode,sampleRate,frames,hop,voice,elapsed}=item;
+          const {name,duration,original,mode,sampleRate,chroma,frames,hop,voice,elapsed}=item;
           tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision},key);
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,chroma,frames,hop,voice,elapsed,pitchRevision},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -3319,7 +3802,7 @@ initPitchEngine();
   async function decode(file) {
     const decoder=new OfflineAudioContext(1,1,44100);
     const bytes=await file.arrayBuffer();
-    const {embedded,cover}=readId3(bytes);
+    const {embedded,cover,title,artist}=readId3(bytes);
     const [buffer,images]=await Promise.all([decoder.decodeAudioData(bytes),artwork(cover)]);
     const channels=buffer.numberOfChannels;
     const samples=new Float32Array(buffer.length);
@@ -3328,7 +3811,7 @@ initPitchEngine();
       for(let i=0; i<samples.length; i++) samples[i]+=channel[i]/channels;
     }
     const ext=file.name.match(/\.([\da-z]{1,6})$/i);
-    return {name:baseName(file)||file.name,original:file,embedded,...images,format:ext?ext[1].toUpperCase():'音频',
+    return {name:baseName(file)||file.name,original:file,embedded,title,artist,...images,format:ext?ext[1].toUpperCase():'音频',
             channels,samples,buffer,sampleRate:buffer.sampleRate,duration:buffer.duration};
   }
 
@@ -3369,19 +3852,35 @@ initPitchEngine();
   // Previewing a stem preserves the original media as the master clock, so
   // video, lyrics and seeking continue to use the same timeline.
   function createMonitor(audio,volume) {
-    const player=new Audio();
+    const player=$('stemAudio'), take=$('takeAudio');
     let url=null,track,stem='mix';
+    let referenceLevel=1,takeLevel=0;
     const group=$('stems');
     function level() {
-      audio.volume=stem==='mix'?volume():0;
-      player.volume=volume();
+      // Apply the same reference gain to the original and either selected stem.
+      // Master volume/mute and stem changes must never undo a solo selection.
+      const master=volume();
+      // Keep the timeline running silently, and stop unused reference decoders.
+      audio.muted=stem!=='mix'||!master||!referenceLevel;
+      player.muted=stem==='mix'||!master||!referenceLevel;
+      take.muted=!master||!takeLevel;
+      audio.volume=stem==='mix'?master*referenceLevel:0;
+      player.volume=stem==='mix'?0:master*referenceLevel;
+      take.volume=master*takeLevel;
+      if(player.muted)player.pause();
+      else if(player.paused && !audio.seeking)play();
+    }
+    function mix(reference,own) {
+      referenceLevel=reference;
+      takeLevel=own;
+      level();
     }
     function sync(force=false) {
-      if(stem==='mix') return;
+      if(player.muted || stem==='mix') return;
       if(force||Math.abs(player.currentTime-audio.currentTime)>.085) player.currentTime=audio.currentTime;
     }
     function play(){
-      if(stem==='mix'||audio.paused)return;
+      if(player.muted||stem==='mix'||audio.paused)return;
       sync(true);
       player.playbackRate=audio.playbackRate;
       player.play().catch(e=>{if(e.name!=='AbortError') switchTo('mix')});
@@ -3401,7 +3900,6 @@ initPitchEngine();
       if(which!=='mix') {
         url=URL.createObjectURL(wav(which));
         player.src=url;
-        play();
       }else {player.removeAttribute('src');player.load()}
       level();
       for(const b of group.children) b.setAttribute('aria-pressed',b.dataset.stem===which);
@@ -3412,7 +3910,7 @@ initPitchEngine();
     audio.addEventListener('ratechange',()=>{player.playbackRate=audio.playbackRate});
     audio.addEventListener('timeupdate',()=>sync());
     group.onclick=e=>{if(e.target.dataset.stem)switchTo(e.target.dataset.stem)};
-    return {level,wav,load(song){
+    return {level,mix,switchTo,wav,load(song){
       switchTo('mix');track=song;
       group.hidden=!song.voice;
       const name=song.demo?'主旋律':'人声';
@@ -3644,7 +4142,7 @@ initPitchEngine();
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,enqueue,storePosition,loadExample,isBusy:()=>busy};
+    return {monitor,run,decode,enqueue,storePosition,loadExample,isBusy:()=>busy,modelReady:()=>modelReady};
   };
 })();
 
@@ -3720,6 +4218,7 @@ initPitchEngine();
     const count = Math.max(3, Math.ceil((peak - 1e-9) / step));
     return {step, count, max:step * count};
   }
+  globalThis.summarizePitch=summarize;
   if (typeof module !== 'undefined') module.exports = {summarize, scale};
 
   const barsIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6" aria-hidden="true"><path d="M3 19v-5m6 5V5m6 14V9m6 10v-8"/></svg>';
@@ -3940,6 +4439,1951 @@ initPitchEngine();
 </script>
 <script>
 (() => {
+  // Relative pitch-class weights: tonic, scale degrees, and chromatic tones.
+  const profiles=[
+    [1,-.65,.24,-.55,.58,.38,-.58,.72,-.64,.22,-.48,.16],
+    [1,-.63,.22,.57,-.58,.35,-.62,.69,.32,-.58,.24,-.08]
+  ];
+  const keys=Array.from({length:24},(_,k)=>{
+    const row=profiles[k>=12?1:0], mean=row.reduce((a,b)=>a+b)/12;
+    const norm=Math.hypot(...row.map(x=>x-mean));
+    return row.map((_,i)=>(row[(i+24-k)%12]-mean)/norm);
+  });
+  const label=k=>'C D♭ D E♭ E F F♯ G A♭ A B♭ B'.split(' ')[k%12]+(k>=12?' 小调':' 大调');
+  const dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0);
+  function identify(rows) {
+    const n=rows.length;
+    if(n<4)return [];
+    // Prefix evidence lets all possible boundaries be compared in O(24*n).
+    const sums=[new Float64Array(12)];
+    for(const row of rows){
+      const total=row.reduce((a,b)=>a+b,0);
+      sums.push(sums.at(-1).map((x,i)=>x+row[i]/Math.max(4,total)));
+    }
+    const min=Math.min(n,14), penalty=1.65;
+    const best=new Float64Array(n+1).fill(-Infinity), back=[], open=new Float64Array(24).fill(-Infinity);
+    const starts=new Int32Array(24);
+    best[0]=0;
+    for(let end=min;end<=n;end++){
+      const start=end-min;
+      for(let k=0;k<24;k++){
+        const cost=best[start]-dot(keys[k],sums[start])-(start?penalty:0);
+        if(cost>open[k]) { open[k]=cost; starts[k]=start; }
+        const score=open[k]+dot(keys[k],sums[end]);
+        if(score>best[end]) {
+          best[end]=score;
+          back[end]={start:starts[k],key:k};
+        }
+      }
+    }
+    const segments=[];
+    for(let end=n;end>0;){
+      const {start,key}=back[end];
+      const evidence=sums[end].map((x,i)=>x-sums[start][i]);
+      const total=evidence.reduce((a,b)=>a+b,0);
+      const score=dot(keys[key],evidence);
+      if(total<3 || evidence.filter(x=>x>total*.045).length<3 || score<.055*total) return [];
+      segments.push({start,key,name:label(key)});
+      end=start;
+    }
+    return segments.reverse();
+  }
+
+  function at(segments,time) {
+    return segments?.findLast(seg=>seg.start<=time);
+  }
+  globalThis.Tonality={identify,at};
+})();
+
+</script>
+<script>
+(() => {
+  const {at,clamp,note,time,midi}=Music;
+  // Positive offsets move the take right on the reference timeline.
+  // Score coarse shifts, then refine around the best one without stretching notes.
+  function align(ref,take) {
+    const step=Math.max(.08,Math.max(ref.duration,take.duration)/3500);
+    function sample(t,hop) {
+      return Float32Array.from({length:Math.ceil(t.duration/hop)},(_,i)=>at(t,i*hop)?.value||0);
+    }
+    function search(hop,from,to) {
+      const a=sample(ref,hop), b=sample(take,hop);
+      const possible=Math.min(a.filter(Boolean).length,b.filter(Boolean).length);
+      if(possible*hop<.6)return null;
+      let best=null;
+      for(let d=from;d<=to;d++){
+        let score=0, overlap=0;
+        const end=Math.min(a.length-d,b.length);
+        for(let i=Math.max(0,-d);i<end;i++){
+          if(!b[i]||!a[i+d])continue;
+          const delta=Math.abs(a[i+d]-b[i]);
+          const err=Math.min(delta,Math.abs(delta-12)+.3);
+          score+=1/(1+err*err)-.24;
+          overlap++;
+        }
+        const quality=score/possible;
+        if(overlap<.18*possible || quality<.1)continue;
+        if(!best || quality>best.quality+1e-7 || (Math.abs(quality-best.quality)<1e-7 && Math.abs(d*hop)<Math.abs(best.offset)))
+          best={offset:d*hop,quality};
+      }
+      return best;
+    }
+    const base=search(step,-Math.ceil(take.duration/step),Math.ceil(ref.duration/step));
+    if(!base)return null;
+    const fine=Math.max(.01,step/12);
+    return (search(fine,Math.floor((base.offset-step*2)/fine),Math.ceil((base.offset+step*2)/fine))||base).offset;
+  }
+  function measure(ref,take) {
+    let sum=0,hits=0,count=0;
+    for(const f of take.frames) {
+      if(!f.value)continue;
+      const target=at(ref,take.offset+f.time)?.value;
+      if(!target)continue;
+      const err=Math.abs(f.value-target)*100;
+      sum+=err;
+      if(err<=50)hits++;
+      count++;
+    }
+    return {count,seconds:count*take.hop,mean:count?sum/count:null,match:count?100*hits/count:null};
+  }
+  // Boost only the listening copy of a quiet vocal. Keep original WAV exports
+  // untouched, leave headroom and cap gain to avoid amplifying background noise.
+  function vocalPreview(samples,rate,original) {
+    let peak=0;
+    for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+    const gain=peak>.001?clamp(.92/peak,1,6):1;
+    return gain===1 && original?original:Music.wave(samples,rate,null,null,gain);
+  }
+  globalThis.Duet={align,measure,vocalPreview};
+
+  globalThis.createPractice=function({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download}){
+    const $=id=>document.getElementById(id), dialog=$('dialog'), player=$('takeAudio');
+    let keyWorker=null, mic=null, url=null, ctl=null, recordingRate=1, anchor=null, autoOffset=null;
+    let listening='ref', keys=null, lastKey;
+    function updateKey(){
+      const seg=Tonality.at(keys,s.t);
+      if(seg===lastKey)return;
+      lastKey=seg;
+      $('keyName').textContent=seg?seg.name:keys?'调性不明确':'分析中…';
+      $('keyCount').textContent=keys?.length>1?'转调 '+(keys.length-1):'';
+    }
+    function load(track){
+      clear();
+      ctl?.abort();
+      keyWorker?.terminate();
+      keyWorker=null;
+      keys=null; lastKey=null;
+      updateKey();
+      const finish=rows=>{
+        track.chroma=rows;
+        keys=Tonality.identify(rows);
+        track.keys=keys;
+        lastKey=null;
+        updateKey();render();
+      };
+      if(track.chroma) {finish(track.chroma);return}
+      // Built-in demos, older cache entries and browser imports.
+      const script='('+initPitchEngine.toString()+')();onmessage=e=>postMessage(PitchEngine.chroma(e.data.samples,e.data.rate))';
+      const workerUrl=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+      try{
+        const worker=new Worker(workerUrl);
+        keyWorker=worker;
+        worker.onmessage=e=>{worker.terminate();if(keyWorker===worker)finish(e.data)};
+        worker.onerror=()=>{worker.terminate();if(keyWorker===worker)finish([])};
+        worker.postMessage({samples:track.samples,rate:track.sampleRate});
+      }catch{finish([])}finally{URL.revokeObjectURL(workerUrl)}
+    }
+    $('keys').onclick=()=>{
+      if(!keys)return toast('正在分析原曲调性');
+      showDialog('调性与转调', '<p>按原曲和声估算大小调。位置精确到秒，短暂借用和弦可能不会标为转调。</p><div id="keyList"></div>');
+      if(!keys.length)$('keyList').textContent='有效和声不足，暂时无法判断调性。';
+      keys.forEach((seg,i)=>{
+        const b=document.createElement('button');
+        b.className='key-row';
+        b.setAttribute('aria-current',seg===lastKey);
+        b.innerHTML='<span>'+time(seg.start,false)+'</span><strong>'+seg.name+'</strong><small>'+(i?'转调':'起始调')+'</small>'+icon('play');
+        b.onclick=()=>{dialog.close();showPitch();seek(seg.start)};
+        $('keyList').append(b);
+      });
+    };
+
+    function sync(force=false) {
+      const take=s.take;
+      if(!take||!url||audio.paused||audio.seeking) {player.pause();return}
+      const t=(audio.currentTime-take.offset)/take.rate;
+      if(t<0||t>=take.duration/take.rate){
+        player.pause();
+        if(listening==='take' && t>=take.duration/take.rate)audio.pause();
+        return;
+      }
+      // Keep both clocks running during A/B switches. Repeated seeks before
+      // metadata or during buffering can prevent a large imported WAV starting.
+      if(!player.readyState)return;
+      const rate=audio.playbackRate/take.rate;
+      if(player.playbackRate!==rate)player.playbackRate=rate;
+      if(force || (!player.seeking && (player.paused || Math.abs(player.currentTime-t)>.08)))player.currentTime=t;
+      if(player.paused)player.play().catch(e=>{
+        if(e.name!=='AbortError' && take===s.take){audio.pause();toast('无法播放对比录音，请检查音源')}
+      });
+    }
+    function referenceLabel(){
+      // The bottom stem selector can also be used while listening to the reference.
+      const name=listening==='ref'?$('stems').querySelector('[aria-pressed=true]').textContent:'原曲';
+      $('soloRef').textContent='只听'+name;
+      $('soloRef').title='只播放参考歌曲的'+name;
+    }
+    function listen(mode){
+      listening=mode;
+      const reference=mode==='both'?+$('refVolume').value/100:mode==='ref'?1:0;
+      studio.monitor.mix(reference,mode==='ref'?0:1);
+      for(const b of $('listenModes').children)b.setAttribute('aria-pressed',b.dataset.listen===mode);
+      referenceLabel();
+    }
+    function cueTake(){
+      const take=s.take;
+      if(!url||!take)return;
+      const end=Math.min(s.track.duration,take.offset+take.duration);
+      if(s.t<take.offset || s.t>=end-(audio.paused ? .05 : 0))seek(take.offset);
+    }
+    function changeSource(){
+      const take=s.take;
+      player.pause();
+      if(url)URL.revokeObjectURL(url);
+      const source=$('takeSource').value==='original'?take.original:take.preview;
+      url=URL.createObjectURL(source);
+      player.src=url;
+    }
+    function clear(){
+      mic?.cancel();mic=null;anchor=null;
+      listen('ref');
+      player.pause();
+      player.removeAttribute('src');player.load();
+      if(url)URL.revokeObjectURL(url);
+      url=null;s.take=null;
+      document.body.classList.remove('singing');
+      $('takePanel').hidden=true;
+      $('duetStart').hidden=false;
+      $('live').disabled=false;
+      $('statsView').disabled=false;
+    }
+    function report(){
+      const take=s.take;
+      if(!take || mic)return;
+      const stats=measure(s.track,take);
+      $('duetStats').textContent=stats.count?'±50 ct 内 '+Math.round(stats.match)+'% · 平均偏差 '+Math.round(stats.mean)+' ct':'暂无重合音高';
+      $('duetStats').title='仅统计两轨同时有音高的片段 · '+stats.seconds.toFixed(1)+' 秒';
+    }
+    function move(offset){
+      const take=s.take;
+      take.offset=clamp(Math.round(offset*1000)/1000,-take.duration,s.track.duration);
+      $('duetOffset').value=take.offset.toFixed(3);
+      report();sync(true);render();
+    }
+    function panel(take){
+      s.take=take;
+      $('takePanel').hidden=false;
+      $('duetStart').hidden=true;
+      $('takeName').textContent=take.name;
+      $('takeName').title=take.name;
+      $('duetStats').textContent='';
+      $('duetStats').title='';
+      $('live').disabled=true;
+      if(!s.curve)$('curve').click();
+      showPitch();
+    }
+    function review(preview,original){
+      s.take.preview=preview;
+      s.take.original=original;
+      $('takeSource').hidden=!original;
+      $('takeSource').value='voice';
+      listen('take');
+      changeSource();
+      $('saveTake').hidden=!s.take.recorded;
+      $('realign').disabled=autoOffset==null;
+      move(s.take.offset);
+    }
+    function tick(){
+      if(s.live)return;
+      updateKey();
+      const take=s.take;
+      if(!take)return;
+      const f=mic?take.frames.at(-1):at(take,s.t-take.offset);
+      const target=at(s.track,mic&&f?take.offset+f.time:s.t);
+      const delta=f?.value && target?.value?Math.round((f.value-target.value)*100):null;
+      $('takePitch').textContent=note(f?.value,s.prefs);
+      $('takeDelta').textContent=delta==null?'—':(delta>0?'+':'')+delta+' ct';
+      $('takeDelta').classList.toggle('off',delta!=null && Math.abs(delta)>50);
+      if(url)sync();
+    }
+
+    $('addTake').onclick=()=>{
+      if(studio.isBusy()||!s.track)return toast('请等待当前导入完成');
+      showDialog('导入演唱录音','<p>选取与当前歌曲同一版本的录音，按旋律自动对齐。清唱建议选原音，含伴奏时可先分离人声。</p><label class="pref">分析方式<select id="takeMode"><option value="dry">原音 · 清唱</option></select></label><div class="dialog-buttons"><button class="btn primary" id="pickTake">选择音频</button></div>');
+      if(window.phonalyzeDesktop){
+        $('takeMode').add(new Option('快速分离','dsp'));
+        if(studio.modelReady())$('takeMode').add(new Option('AI 人声分离','mdx'));
+      }
+      $('pickTake').onclick=()=>$('takeFile').click();
+    };
+    $('takeFile').onchange=async e=>{
+      const file=e.target.files[0],mode=$('takeMode')?.value;
+      e.target.value='';
+      if(!file||!mode||!dialog.open)return;
+      const ref=s.track,job=new AbortController();
+      ctl=job;
+      const cancel=()=>{if(!dialog.open) job.abort()};
+      audio.pause();
+      showDialog('分析演唱录音','<p id="takeProgress">正在解码…</p><progress max="1"></progress><div class="dialog-buttons"><button id="abortTake" class="btn">取消</button></div>');
+      $('abortTake').onclick=()=>dialog.close();
+      dialog.addEventListener('close',cancel);
+      try{
+        const data=await studio.decode(file);
+        job.signal.throwIfAborted();
+        const info=await studio.run(data,mode,job.signal,p=>{
+          if(!$('takeProgress'))return;
+          $('takeProgress').textContent='分析中 '+Math.round(100*p)+'%';
+          dialog.querySelector('progress').value=p;
+        });
+        if(job.signal.aborted||ref!==s.track||!dialog.open||!$('takeProgress'))return;
+        const take={name:file.name,duration:data.duration,frames:info.frames,hop:info.hop,rate:1};
+        Music.prepare(take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
+        const pitched=take.frames.some(f=>f.value);
+        if(!pitched && !info.voice)throw Error('未检测到演唱音高，请检查录音或更换分析方式');
+        autoOffset=pitched?align(ref,take):null;
+        take.offset=autoOffset??0;
+        const source=info.voice?vocalPreview(info.voice,data.sampleRate):file;
+        dialog.close();panel(take);review(source,info.voice?file:null);
+        cueTake();
+        if(!pitched)toast('分离后未识别出稳定音高，可切换到「导入原音」试听',5000);
+        else toast(autoOffset==null?'未找到可靠匹配，请手动调整偏移':'已按旋律对齐，可微调偏移');
+      }catch(err){
+        if(!job.signal.aborted)showDialog('无法导入录音','<p id="takeError"></p>');
+        if($('takeError'))$('takeError').textContent=err.message;
+      }finally{dialog.removeEventListener('close',cancel);ctl=null}
+    };
+
+    function receive(f){
+      if(!mic||audio.paused||audio.seeking)return;
+      const take=s.take;
+      if(anchor==null){
+        anchor=f.time;
+        take.offset=audio.currentTime;
+      }
+      const elapsed=f.time-anchor;
+      take.hop=elapsed && take.frames.length===1?elapsed*recordingRate:take.hop;
+      take.duration=elapsed*recordingRate;
+      f.time=Math.max(0,take.duration-.03*recordingRate);
+      f.value=f.y=midi(f.hz,s.prefs.tuning);
+      if(f.value && f.confidence>.55) {
+        take.low=Math.min(take.low??Infinity,Math.round(f.value));
+        take.high=Math.max(take.high??-Infinity,Math.round(f.value));
+      }
+      take.frames.push(f);
+      $('duetStats').textContent='录制中  '+time(elapsed,false)+' / 05:00';
+      if(elapsed>=300)finish();
+    }
+    function finish(){
+      if(!mic)return;
+      const take=s.take, rate=soundContext().sampleRate;
+      const samples=mic.finish().subarray(Math.round((anchor??0)*rate));
+      mic=null;anchor=null;
+      audio.pause();
+      document.body.classList.remove('singing');
+      $('statsView').disabled=false;
+      if(take.duration<.1){clear();render();toast('录音过短');return}
+      take.duration=samples.length/rate*take.rate;
+      take.blob=Music.wave(samples,rate);
+      autoOffset=take.offset;
+      review(vocalPreview(samples,rate,take.blob));
+      toast('已结束跟唱，可回放对比或保存干声');
+    }
+    $('sing').onclick=()=>{
+      if(studio.isBusy()||!s.track)return toast('请等待当前导入完成');
+      audio.pause();
+      showDialog('实时跟唱','<p>从当前播放位置开始。建议戴耳机，有分轨时可先切到伴奏。麦克风不会回放到扬声器。</p><label class="pref">回声消除（外放时推荐，戴耳机可关闭）<input type="checkbox" id="cancelEcho" checked></label><p>暂停、跳转或变速会结束本次跟唱。最长 5 分钟，录音仅暂存在内存，关闭对比或切歌前可保存 WAV。</p><div class="dialog-buttons"><button class="btn primary" id="startSing">开启麦克风并播放</button></div>');
+      $('startSing').onclick=async e=>{
+        const button=e.currentTarget,ref=s.track;
+        button.disabled=true;
+        try{
+          const cancelEcho=$('cancelEcho').checked;
+          const ctx=soundContext();
+          await ctx.resume();
+          const input=await openMic(ctx,receive,finish,cancelEcho);
+          if(!dialog.open||button!==$('startSing')||ref!==s.track){input.cancel();return}
+          dialog.close();
+          if(s.t>=ref.duration-.005 || s.b!=null && s.t>=s.b)seek(s.a??0);
+          recordingRate=audio.playbackRate;
+          panel({name:'实时跟唱',recorded:true,rate:recordingRate,frames:[],duration:0,hop:.02,offset:s.t});
+          mic=input;anchor=null;
+          $('statsView').disabled=true;
+          document.body.classList.add('singing');
+          await play();
+          if(audio.paused)finish();
+        }catch{
+          if(mic)clear();
+          if(button===$('startSing'))showDialog('无法开启麦克风','<p>请检查系统麦克风权限和输入设备。</p>');
+        }
+      };
+    };
+    $('endSing').onclick=finish;
+    $('saveTake').onclick=()=>download(s.take.blob,'wav','跟唱 - '+s.track.name);
+    $('listenModes').onclick=e=>{
+      const mode=e.target.dataset.listen;
+      if(!mode || !url)return;
+      if(mode==='ref' && listening!=='ref')studio.monitor.switchTo('mix');
+      if(mode!=='ref' || audio.paused)cueTake();
+      listen(mode);
+      if(audio.paused)play();
+    };
+    $('stems').addEventListener('click',e=>{
+      if(!url || !e.target.dataset.stem)return;
+      referenceLabel();
+      if(listening==='take')toast('当前只听自己，点击「合听」可同时听到'+e.target.textContent);
+    });
+    $('takeSource').onchange=()=>{
+      changeSource();
+      if(listening==='ref')listen('take');
+      cueTake();
+    };
+    $('refVolume').oninput=e=>{
+      const value=e.target.value+'%';
+      e.target.style.setProperty('--percent',value);
+      $('refPercent').textContent=value;
+      listen(listening);
+    };
+    $('closeTake').onclick=()=>{clear();render()};
+    $('duetOffset').onchange=e=>move(+e.target.value||0);
+    $('earlier').onclick=()=>move(s.take.offset-.05);
+    $('later').onclick=()=>move(s.take.offset+.05);
+    $('realign').onclick=()=>move(autoOffset);
+    $('takeName').onclick=()=>seek(s.take.offset);
+    for(const event of ['pause','seeking','ratechange','ended','waiting']){
+      audio.addEventListener(event,()=>{
+        player.pause();
+        if(mic && (event==='pause'||event==='ended'||anchor!=null))finish();
+      });
+    }
+    audio.addEventListener('playing',()=>sync(true));
+    audio.addEventListener('seeked',()=>sync(true));
+    audio.addEventListener('timeupdate',()=>{if(url)sync()});
+    player.addEventListener('loadedmetadata',()=>sync(true));
+    player.addEventListener('error',()=>{
+      if(!url || !player.error)return;
+      audio.pause();
+      toast('演唱音源无法播放，请更换音源或重新导入');
+    });
+    window.addEventListener('pagehide',()=>{mic?.cancel();mic=null;player.pause()});
+    return {load,tick,finish,beforePlay(){if(listening==='take')cueTake()},refresh(){
+      if(!s.take||mic)return;
+      if(s.take.recorded){
+        for(const f of s.take.frames)f.value=f.y=midi(f.hz,s.prefs.tuning);
+      } else Music.prepare(s.take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
+      report();
+    }};
+  };
+})();
+
+</script>
+<script>
+// Positive energy changes in bass, mid and high bands at 200 frames/s.
+function detectTempo(samples,rate){
+  const step=rate/200,n=Math.floor(samples.length/step);
+  if(n<600)return null;
+  const env=new Float32Array(n),prev=[0,0,0];
+  let low=0,mid=0,total=0;
+  const a=1-Math.exp(-2*Math.PI*160/rate),b=1-Math.exp(-2*Math.PI*2200/rate);
+  for(let i=0,p=0;i<n;i++){
+    let bass=0,body=0,air=0;
+    for(;p<Math.floor((i+1)*step);p++){
+      const x=samples[p];
+      low+=a*(x-low);mid+=b*(x-mid);
+      bass+=low*low;body+=(mid-low)**2;air+=(x-mid)**2;
+    }
+    const bands=[bass,body,air];
+    for(let j=0;j<3;j++){
+      const v=Math.log1p(1000*bands[j]/step);
+      env[i]+=Math.max(0,v-prev[j]);
+      prev[j]=.65*prev[j]+.35*v;
+    }
+    total+=env[i];
+  }
+  const onset=new Float32Array(n);
+  let power=0;
+  for(let i=2;i<n-2;i++){
+    const x=(env[i-2]+2*env[i-1]+3*env[i]+2*env[i+1]+env[i+2])/9;
+    onset[i]=Math.max(0,x-1.6*total/n);
+    power+=onset[i]**2;
+  }
+  if(power<.01)return null;
+  const corr=new Float64Array(1002);
+  for(let lag=48;lag<=1000 && lag<n;lag++){
+    let sum=0;
+    for(let i=lag;i<n;i++)sum+=onset[i]*onset[i-lag];
+    corr[lag]=sum/power;
+  }
+  const at=x=>corr[Math.floor(x)]*(1-x%1)+corr[Math.ceil(x)]*(x%1);
+  let best=.14,period=0;
+  for(let k=240;k<=1000;k++){
+    const p=k/5;
+    const score=(at(p)+.6*at(2*p)+.45*at(3*p)+.3*at(4*p))*(p>185?.86:1);
+    if(score>best && at(p)>.025){best=score;period=p}
+  }
+  if(!period)return null;
+  let bpm=12000/period;
+  if(Math.abs(bpm-Math.round(bpm))<.16)bpm=Math.round(bpm);
+  bpm=Math.round(bpm*10)/10;
+  const bins=new Float64Array(128);
+  for(let i=0;i<n;i++)bins[Math.round(i*bpm/12000*128)%128]+=onset[i];
+  let peak=-1,phase=0;
+  for(let i=0;i<128;i++){
+    let sum=0;
+    for(let j=-6;j<=6;j++)sum+=bins[(128+i+j)%128]*(7-Math.abs(j));
+    if(sum>peak){peak=sum;phase=i}
+  }
+  return {bpm,offset:phase/128*60/bpm};
+}
+globalThis.detectTempo=detectTempo;
+
+// A short body keeps the click audible over music without clipping the oscillator.
+globalThis.scheduleMetroClick=function(ctx,t,accent,level){
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.frequency.value=accent?1568:988;
+  const peak=level*(accent ? .96 : .82);
+  gain.gain.setValueAtTime(0,t);
+  gain.gain.linearRampToValueAtTime(peak,t+.001);
+  gain.gain.exponentialRampToValueAtTime(peak*.62,t+.022);
+  gain.gain.exponentialRampToValueAtTime(.000001,t+.068);
+  osc.connect(gain).connect(ctx.destination);
+  osc.onended=()=>{osc.disconnect();gain.disconnect()};
+  osc.start(t);osc.stop(t+.07);
+  return osc;
+};
+globalThis.createMetronome=function(audio,soundContext,toast){
+  const $=id=>document.getElementById(id);
+  let currentTrack,worker,auto,manual=false,origin=0,free=false,ctx,timer,next,taps=[];
+  const pending=new Set();
+  function update(){
+    const bpm=+$('bpm').value;
+    $('tempoLabel').textContent=bpm+' BPM';
+    $('metro').title='节拍器 · '+bpm+' BPM';
+    $('metro').classList.toggle('enabled',free||$('metroOn').checked);
+    $('metroFree').textContent=free?'停止练习':'独立练习';
+    $('tempoAuto').textContent=auto?('自动 '+auto.bpm):worker?'分析中…':'未识别';
+    $('tempoAuto').disabled=!auto;
+    $('tempoAuto').setAttribute('aria-pressed',!manual&&!!auto);
+    $('clickVolume').style.setProperty('--percent',$('clickVolume').value+'%');
+  }
+  function schedule(){
+    const speed=free?1:audio.playbackRate;
+    const now=ctx.currentTime,pos=free?now:audio.currentTime;
+    const period=60/Math.min(300,Math.max(30,+$('bpm').value||120));
+    const base=free?freeStart:origin;
+    const first=Math.ceil((pos-base-.016*speed)/period);
+    next=Math.max(next??first,first);
+    while(base+next*period<=pos+.095*speed){
+      const t=Math.max(now,now+(base+next*period-pos)/speed);
+      const accent=+$('beats').value>1 && next%(+$('beats').value)===0;
+      next++;
+      const amount=+$('clickVolume').value/100;
+      const level=+$('volume').value/100*amount**1.6;
+      if(!level)continue;
+      const osc=scheduleMetroClick(ctx,t,accent,level);
+      pending.add(osc);
+      osc.addEventListener('ended',()=>pending.delete(osc));
+    }
+  }
+  let freeStart=0,waiting=false;
+  function reset(){
+    clearInterval(timer);next=null;
+    for(const osc of pending)osc.stop();
+    pending.clear();
+    update();
+    if(!free && (!$('metroOn').checked || audio.paused || audio.seeking || waiting))return;
+    ctx=soundContext();
+    schedule();timer=setInterval(schedule,24);
+  }
+  function stopFree(){free=false;reset()}
+  $('metroFree').onclick=()=>{
+    if(free)return stopFree();
+    audio.pause();ctx=soundContext();freeStart=ctx.currentTime;free=true;reset();
+  };
+  $('metroOn').onchange=()=>{if($('metroOn').checked)soundContext();stopFree()};
+  $('beats').onchange=$('clickVolume').oninput=reset;
+  function setTempo(value,isManual){
+    manual=isManual;
+    $('bpm').value=Math.min(300,Math.max(30,Math.round(value*10)/10));
+    if(!manual)origin=auto?.offset||0;
+    if(currentTrack)currentTrack.bpm=manual||auto?+$('bpm').value:null;
+    reset();
+  }
+  $('bpm').onchange=e=>setTempo(+e.target.value||120,true);
+  $('tempoAuto').onclick=()=>setTempo(auto.bpm,false);
+  $('tapTempo').onclick=()=>{
+    const t=performance.now();
+    if(t-taps.at(-1)>2100)taps=[];
+    taps.push(t);if(taps.length>8)taps.shift();
+    if(taps.length>1)setTempo(60000*(taps.length-1)/(t-taps[0]),true);
+    else toast('请按节奏连续点击');
+  };
+  $('beatHere').onclick=()=>{
+    origin=audio.currentTime;
+    if(free)freeStart=ctx.currentTime;
+    manual=true;reset();toast('已对齐第一拍');
+  };
+  audio.addEventListener('play',stopFree);
+  for(const type of ['pause','waiting','seeking','playing','seeked','ratechange','ended']){
+    audio.addEventListener(type,()=>{
+      if(type==='waiting')waiting=true;
+      if(type==='playing'||type==='seeked')waiting=false;
+      if(!free)reset();
+    });
+  }
+  function load(track){
+    worker?.terminate();worker=null;
+    currentTrack=track;track.tempoReady=false;free=false;auto=null;taps=[];waiting=false;
+    setTempo(120,false);
+    const url=URL.createObjectURL(new Blob(['const detect='+detectTempo.toString()+';onmessage=e=>postMessage(detect(e.data.samples,e.data.rate))'],{type:'text/javascript'}));
+    try{
+      const job=new Worker(url);
+      worker=job;update();
+      const finish=result=>{
+        if(worker!==job)return;
+        job.terminate();worker=null;auto=result;track.tempoReady=true;
+        if(auto&&!manual)setTempo(auto.bpm,false);
+        else update();
+      };
+      job.onmessage=e=>finish(e.data);
+      job.onerror=()=>finish(null);
+      job.postMessage({samples:track.samples,rate:track.sampleRate});
+    }catch{worker?.terminate();worker=null;track.tempoReady=true;update()}
+    finally{URL.revokeObjectURL(url)}
+  }
+  return {load,reset,stopFree};
+};
+
+</script>
+<script>
+// Non-fragmented H.264 + AAC MP4. Keep only the sample tables in memory.
+// Each encoded packet is a chunk, so the two encoders may finish in any order.
+function createMovieMux({width,height,fps,rate,samples}) {
+  const frames=Math.ceil(samples*fps/rate), packets=Math.ceil(samples/1024);
+  const reserve=Math.ceil((8192+frames*20+packets*8)/4096)*4096;
+  if(reserve>32*1024*1024 || samples>0xffffffff)throw Error('视频过长，请选择 A–B 片段');
+  const bytes=(...xs)=>Uint8Array.from(xs);
+  const u16=x=>bytes(x>>>8,x);
+  const u32=x=>bytes(x>>>24,x>>>16,x>>>8,x);
+  const ascii=t=>Uint8Array.from(t,c=>c.charCodeAt(0));
+  const zeros=n=>new Uint8Array(n);
+  const join=(...parts)=>{
+    const data=zeros(parts.reduce((n,p)=>n+p.length,0));
+    let i=0;
+    for(const p of parts){data.set(p,i);i+=p.length}
+    return data;
+  };
+  const box=(name,...parts)=>join(u32(8+parts.reduce((n,p)=>n+p.length,0)),ascii(name),...parts);
+  const full=(name,flags,...p)=>box(name,u32(flags),...p);
+  const ints=values=>{
+    const data=zeros(values.length*4),view=new DataView(data.buffer);
+    for(let i=0;i<values.length;i++)view.setUint32(i*4,values[i]);
+    return data;
+  };
+  const matrix=ints([65536,0,0,0,65536,0,0,0,0x40000000]);
+  const ftyp=box('ftyp',ascii('isom'),u32(512),ascii('isomiso2avc1mp41'));
+  const track=()=>({sizes:[],offsets:[],keys:[],order:[],description:null});
+  const v=track(),a=track();
+  let pos=reserve;
+  function add(video,chunk,config){
+    const tr=video?v:a,desc=config?.description;
+    if(desc){
+      const info=new Uint8Array(desc);
+      if(tr.description && (tr.description.length!==info.length || info.some((x,i)=>x!==tr.description[i])))
+        throw Error('编码器参数发生变化，请重试或选择 720p');
+      tr.description=info;
+      if(video)tr.colors=config.colorSpace;
+    }
+    if(video){
+      if(chunk.type==='key')v.keys.push(v.sizes.length+1);
+      v.order.push(Math.round(chunk.timestamp*fps/1e6));
+    }
+    tr.offsets.push(pos);
+    tr.sizes.push(chunk.byteLength);
+    pos+=chunk.byteLength;
+    if(pos>0xffffffff)throw Error('输出超过 4 GB，请降低分辨率或分段导出');
+  }
+  function avc(){
+    const color=v.colors;
+    const colr=color?.matrix==='bt709' ? box('colr',ascii('nclx'),u16(1),
+      u16(color.transfer==='iec61966-2-1'?13:1),u16(1),bytes(color.fullRange?128:0)):zeros(0);
+    return box('avc1',zeros(6),u16(1),zeros(16),u16(width),u16(height),
+      u32(0x480000),u32(0x480000),u32(0),u16(1),zeros(32),u16(24),u16(65535),
+      box('avcC',v.description),colr);
+  }
+  function aac(){
+    const desc=(id,...parts)=>{
+      const data=join(...parts);
+      if(data.length>127)throw Error('AAC 配置过长');
+      return join(bytes(id,data.length),data);
+    };
+    const config=desc(4,bytes(0x40,0x15,0,0,0),u32(192000),u32(192000),desc(5,a.description));
+    const esds=full('esds',0,desc(3,u16(2),bytes(0),config,desc(6,bytes(2))));
+    return box('mp4a',zeros(6),u16(1),zeros(8),u16(2),u16(16),zeros(4),u32(rate*65536),esds);
+  }
+  function trak(video){
+    const tr=video?v:a,id=video?1:2,step=video?90000/fps:1024,count=tr.sizes.length;
+    // If an encoder uses B-frames, the sample table is in decoding order.
+    // Make composition offsets non-negative, then trim that delay with an edit.
+    const shift=video?v.order.reduce((max,p,i)=>Math.max(max,i-p),0):0;
+    const offsets=[];
+    if(shift)for(let i=0;i<count;i++){
+      const delta=(v.order[i]+shift-i)*step;
+      if(offsets.at(-1)===delta)offsets[offsets.length-2]++;
+      else offsets.push(1,delta);
+    }
+    const tkhd=full('tkhd',7,zeros(8),u32(id),u32(0),u32(samples),zeros(12),
+      u16(video?0:256),u16(0),matrix,u32(video?width*65536:0),u32(video?height*65536:0));
+    const edts=box('edts',full('elst',0,u32(1),u32(samples),u32(shift*step),u32(65536)));
+    const mdhd=full('mdhd',0,zeros(8),u32(video?90000:rate),u32(count*step),u16(0x55c4),u16(0));
+    const hdlr=full('hdlr',0,u32(0),ascii(video?'vide':'soun'),zeros(12),ascii(video?'Phonalyze Video':'Phonalyze Audio'),bytes(0));
+    const dinf=box('dinf',full('dref',0,u32(1),full('url ',1)));
+    const stbl=box('stbl',
+      full('stsd',0,u32(1),video?avc():aac()),
+      full('stts',0,u32(1),u32(count),u32(step)),
+      shift?full('ctts',0,u32(offsets.length/2),ints(offsets)):zeros(0),
+      video?full('stss',0,u32(v.keys.length),ints(v.keys)):zeros(0),
+      full('stsc',0,ints([1,1,1,1])),
+      full('stsz',0,u32(0),u32(count),ints(tr.sizes)),
+      full('stco',0,u32(count),ints(tr.offsets)));
+    const minf=box('minf',video?full('vmhd',1,zeros(8)):full('smhd',0,u32(0)),dinf,stbl);
+    return box('trak',tkhd,edts,box('mdia',mdhd,hdlr,minf));
+  }
+  function finish(){
+    if(v.description?.[0]!==1 || !a.description?.length || v.keys[0]!==1)throw Error('缺少 H.264 或 AAC 编码信息');
+    if(v.sizes.length!==frames || a.sizes.length!==packets || new Set(v.order).size!==frames ||
+      v.order.some(i=>i<0||i>=frames))throw Error('编码帧数不完整，请降低帧率重试');
+    const mvhd=full('mvhd',0,zeros(8),u32(rate),u32(samples),u32(65536),u16(256),zeros(10),matrix,zeros(24),u32(3));
+    const moov=box('moov',mvhd,trak(true),trak(false));
+    const pad=reserve-ftyp.length-moov.length-16;
+    if(pad<0)throw Error('视频索引超出预留空间');
+    return join(ftyp,moov,box('free',zeros(pad)),u32(pos-reserve+8),ascii('mdat'));
+  }
+  return {reserve,frames,packets,add,finish};
+}
+if(typeof module!=='undefined')module.exports=createMovieMux;
+
+</script>
+<script>
+// Draw against song time, never wall-clock time. The preview, offline worker
+// and frame tests use this same renderer at every output resolution.
+function createVideoScene(canvas,project,art,cache={}){
+  const {track,prefs,mix,sampleRate,stats,lines,delay,title,artist,bpm,source,start,end}=project;
+  const {at,lower,clamp,note,time}=Music;
+  const {notes,frames,keys,low,high,duration}=track;
+  const portrait=canvas.height>canvas.width;
+  const W=portrait?1080:1920,H=portrait?1920:1080,scale=canvas.width/W;
+  const c=canvas.getContext('2d',{alpha:false});
+  const bg='#0b101d',white='#f5f5ff',ink='#111727',muted='#a4afc9';
+  const mint='#64f8db',violet='#b9a3ff',gold='#ffcb85',line='#30394e';
+  const axis=portrait?{x:48,y:308,w:984,h:828}:{x:60,y:192,w:1360,h:606};
+  const rail=portrait?{x:48,y:1160,w:984,h:322}:{x:1442,y:192,w:418,h:606};
+  const nx=n=>note(n,prefs);
+  const range=Number.isFinite(low)?nx(low)+(low===high?'':' – '+nx(high)):'—';
+  const vocalName=project.melody?'主旋律':'人声';
+  const label=source==='voice'?vocalName:source==='backing'?'伴奏':'原曲';
+  const ease=n=>.5-.5*Math.cos(Math.PI*clamp(n,0,1));
+  const shade=(x,y,x2,y2,a,b)=>{
+    const g=c.createLinearGradient(x,y,x2,y2);g.addColorStop(0,a);g.addColorStop(1,b);return g;
+  };
+  const curve=(x,y,w,h,r)=>{
+    c.beginPath();c.roundRect(x,y,w,h,r);
+  };
+  function box(x,y,w,h,r,color,edge){
+    curve(x,y,w,h,r);c.fillStyle=color;c.fill();
+    if(edge){c.strokeStyle=edge;c.lineWidth=1.5;c.stroke()}
+  }
+  function fill(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function circle(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
+  function clip(x,y,w,h,r=0){c.save();curve(x,y,w,h,r);c.clip()}
+  function text(str,x,y,size,color=white,weight=600,align='left',limit=Infinity,mono=false){
+    c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;
+    c.font=weight+' '+size+'px '+(mono?'Consolas, ':'')+'"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif';
+    if(isFinite(limit))c.fillText(str,x,y,limit);
+    else c.fillText(str,x,y);
+  }
+  function logo(x,y,k=1){
+    c.save();c.translate(x,y);c.scale(k,k);c.transform(1,0,-.17,1,0,0);
+    [15,34,48,29,13].forEach((h,i)=>box(10*i,-h/2,6,h,3,i<2?mint:violet));
+    c.restore();
+    text('Phonalyze',x+62*k,y-1,38*k,white,720);
+  }
+  function cover(x,y,size,r){
+    clip(x,y,size,size,r);
+    if(art)c.drawImage(art,x,y,size,size);
+    else{
+      fill(x,y,size,size,shade(x,y,x+size,y+size,'#5d448f','#114858'));
+      for(let i=0;i<30;i++){
+        const h=size*(.1+.64*(Math.sin(.44*i)**2)*Math.sin(i*Math.PI/30));
+        fill(x+i*size/30,y+size/2-h/2,size*.018,h,i%3?'#c3b6ff':'#87ffe9');
+      }
+    }
+    c.restore();box(x,y,size,size,r,'#0000','#ffffff33');
+  }
+  function card({x,y,w,h}){
+    box(x,y,w,h,25,shade(x,y,x+w,y+h,'#181f32','#101624'),line);
+  }
+  const field=c.createRadialGradient(0,0,0,0,0,W*.87);
+  field.addColorStop(0,'#272344');field.addColorStop(.52,'#121728');field.addColorStop(1,bg);
+  const glow=c.createRadialGradient(W,H,0,W,H,W*.55);
+  glow.addColorStop(0,'#09333e88');glow.addColorStop(1,'#06282a00');
+  const keyAt=t=>keys?.findLast(k=>k.start<=t)?.name||'—';
+  const metrics=t=>[['当前调性',keyAt(t)],['速度 · BPM',bpm?String(bpm):'—'],['全曲音域',range]];
+  function header(t){
+    const margin=portrait?48:60;
+    cover(margin,40,112,18);
+    text(title,margin+140,72,48,white,700,'left',portrait?545:530);
+    text(artist||'音乐分析',margin+142,129,27,'#c4c7df',500,'left',portrait?550:530);
+    logo(W-margin-233,79,.93);
+    text('音高分析    /    '+label,W-margin-5,131,22,muted,500,'right');
+    const widths=portrait?[345,286,350]:[246,228,293];
+    const x0=portrait?margin:782;
+    let x=x0;
+    metrics(t).forEach(([name,value],i)=>{
+      const top=portrait?198:66;
+      if(!portrait||i>0)fill(x-32,top-9,1.5,74,'#41455c');
+      text(name,x,top,22,muted,500);
+      text(value,x,top+48,36,i===0?violet:white,640,'left',widths[i]-56);
+      x+=widths[i];
+    });
+  }
+
+  // Cache waveform peaks. A seek, render speed change or slow encoder has
+  // no influence on the position of this playhead.
+  const waveWidth=W-(portrait?362:400),bars=Math.floor(waveWidth/5);
+  const sample=source==='voice'?i=>project.vocal[i]:source==='backing'?i=>mix[i]-project.vocal[i]:i=>mix[i];
+  // The preview cache belongs to one open dialog and one song. Editing a
+  // single character in the title shouldn't scan millions of samples again.
+  const waveKey=[start,end,bars,source].join('/');
+  if(cache.waveKey!==waveKey){
+    cache.waveKey=waveKey;
+    cache.peaks=new Float32Array(bars);
+    cache.max=0;
+    for(let i=0;i<bars;i++){
+      const l=Math.floor((start+(end-start)*i/bars)*sampleRate);
+      const r=Math.min(mix.length,Math.ceil((start+(end-start)*(i+1)/bars)*sampleRate));
+      let p=0;
+      for(let j=l;j<r;j++)p=Math.max(p,Math.abs(sample(j)));
+      cache.peaks[i]=p;cache.max=Math.max(cache.max,p);
+    }
+  }
+  const {peaks,max}=cache;
+  function footer(t){
+    const cy=H-(portrait?96:68),x=(W-waveWidth)/2,ratio=(t-start)/(end-start);
+    text(time(t-start,false),portrait?48:60,cy,30,mint,600,'left',110,true);
+    text(time(end-start,false),W-(portrait?48:60),cy,30,muted,600,'right',110,true);
+    for(let i=0;i<bars;i++){
+      const h=3+50*(peaks[i]/(max||1))**.8;
+      fill(x+i*waveWidth/bars,cy-h/2,3,h,i/bars<=ratio?mint:'#434e68');
+    }
+    box(x+waveWidth*ratio-2,cy-34,4,68,2,white);
+    for(const k of keys||[]){
+      if(!k.start||k.start<=start||k.start>=end)continue;
+      circle(x+waveWidth*(k.start-start)/(end-start),cy-35,4,gold);
+    }
+  }
+
+  // Centered onsets from real PCM, with a logarithmic frequency scale.
+  const bands=cache.bands??=Array.from({length:56},(_,i)=>{
+    const hz=65*132**(i/55),step=2*Math.PI*hz/sampleRate;
+    const len=2*Math.round(sampleRate*clamp(3/hz,.008,.031));
+    const re=new Float32Array(len),im=new Float32Array(len);
+    for(let j=0;j<len;j++){
+      const window=(1-Math.cos(2*Math.PI*j/len))*2/len;
+      re[j]=Math.cos(step*j)*window;im[j]=Math.sin(step*j)*window;
+    }
+    return {re,im,len};
+  });
+  function equalizer(t,x,y,w,h){
+    const dx=w/bands.length,mid=Math.round(t*sampleRate);
+    for(let i=0;i<bands.length;i++){
+      const {re,im,len}=bands[i],a=mid-len/2;
+      let u=0,v=0;
+      for(let j=Math.max(0,-a);j<Math.min(len,mix.length-a);j++){
+        const value=sample(a+j);u+=value*re[j];v+=value*im[j];
+      }
+      const size=4+(h-4)*clamp((10*Math.log10(u*u+v*v+1e-9)+72)/65,0,1)**1.4;
+      box(x+i*dx,y-size,dx*.64,size,dx*.3,i<19?mint:i<38?'#92c9fc':violet);
+    }
+  }
+  const peakNote=stats?.ranked[0];
+  function columns(t,x,y,w,h,compact){
+    if(!stats)return;
+    const pitch=Math.round(at(track,t)?.value||0);
+    const width=w/Math.max(high-low+1,1);
+    for(const b of stats.notes){
+      const l=x+(b.n-low)*width,th=Math.max(2,(h-6)*b.seconds/peakNote.seconds);
+      const active=b.n===pitch;
+      const color=active?mint:b.n===peakNote.n?violet:'#796ab5';
+      const bw=Math.max(1,Math.min(width*.74,compact?19:55));
+      box(l+width/2-bw/2,y+h-th,bw,th,Math.min(4,bw/3),color);
+      if(!compact && b.seconds>peakNote.seconds*.3 && width>25)
+        text(nx(b.n),l+width/2,y+h-th-21,20,active?mint:white,600,'center',width-1);
+    }
+    fill(x,y+h+5,w,1.5,line);
+    for(let i=low;i<=high;i++){
+      if(i!==low&&i!==high&&(i%12!==0||i-low<4||high-i<4))continue;
+      text(nx(i),i===low?x:i===high?x+w:x+(i-low+.5)*width,y+h+27,compact?18:22,muted,500,i===low?'left':i===high?'right':'center');
+    }
+  }
+  function railPanel(t,f,overview,next,prev){
+    const {x,y,w,h}=rail;
+    card(rail);
+    const mid=x+(portrait?216:w/2),value=f?.value;
+    const db=value?Math.round((value-Math.round(value))*100):0;
+    if(overview && stats){
+      const items=[['主要音域',nx(stats.mainLow)+' – '+nx(stats.mainHigh)],['最常出现',nx(peakNote.n)],['最长持续音',nx(stats.longest.n)+'  /  '+stats.longest.longest.toFixed(2)+' s']];
+      items.forEach(([name,val],i)=>{
+        const cx=portrait?x+162+i*320:x+w/2,cy=portrait?y+110:y+61+191*i;
+        if(i)fill(portrait?cx-160:x+38,portrait?y+69:cy-48,portrait?1.5:w-76,portrait?h-138:1.5,line);
+        text(name,cx,cy,25,muted,500,'center');
+        text(val,cx,cy+70,portrait?38:45,i===1?mint:white,650,'center',portrait?285:w-60);
+      });
+      return;
+    }
+    const top=portrait?y+40:y+49;
+    const upcoming=!value&&next&&next.start>t&&next.start-(prev?.end??start)>1.1;
+    text(value?'当前音高':upcoming?'即将进入':'当前音高',mid,top,23,muted,500,'center');
+    text(value?nx(value):upcoming?nx(next.n):'—',mid,top+(portrait?75:87),portrait?88:104,value?mint:upcoming?violet:muted,720,'center',340);
+    text(value?f.hz.toFixed(1)+' Hz':upcoming?'还有 '+(next.start-t).toFixed(1)+' 秒':'',mid,top+(portrait?144:165),31,white,600,'center');
+    const gy=top+(portrait?193:233);
+    for(let i=-10;i<=10;i++){
+      const len=i===0?25:i%5===0?17:10;
+      fill(mid+i*15-1,gy-len/2,2,len,i===0?'#99d7d4':'#606881');
+    }
+    if(value)circle(mid+db*3,gy,8,Math.abs(db)>30?gold:mint);
+    text(value?((db>0?'+':'')+db+' ct'):'—',mid,gy+42,25,white,600,'center');
+    text('−50',mid-150,gy+40,18,muted,500,'center');
+    text('+50',mid+150,gy+40,18,muted,500,'center');
+    const sx=portrait?x+471:x+35,sy=portrait?y+47:y+376,sw=portrait?w-512:w-70;
+    if(portrait)fill(x+425,y+37,1.5,h-74,line);
+    else fill(x+35,y+350,w-70,1.5,line);
+    if(stats){
+      text('音高分布',sx,sy+17,23,white);
+      text('全曲',sx+sw,sy+17,20,muted,500,'right');
+      columns(t,sx,sy+50,sw,portrait?138:112,true);
+    }else equalizer(t,sx,sy+166,sw,110);
+  }
+
+  const spec=project.showSpectrum?(cache.spec??=createSpectrogram(project.vocal||mix,sampleRate)):null;
+  const sharp=n=>[1,3,6,8,10].includes(n%12);
+  const span=Math.min(end-start,portrait?6:8);
+  const min=Number.isFinite(low)?low:53,maxNote=Number.isFinite(high)?high:67;
+  let rows=Math.max(20,maxNote-min+6);
+  const base=Math.floor((min+maxNote-rows+1)/2);
+  // Label positions are decided in song coordinates, not re-flowed as notes
+  // cross the edge of the screen.
+  const pad=portrait?112:118,gridLeft=axis.x+pad,gridWidth=axis.w-pad;
+  const pixels=gridWidth/span,gridTop=axis.y+48;
+  const spectralHeight=spec?(portrait?151:110):0;
+  const floor=axis.y+axis.h-spectralHeight;
+  const size=portrait?24:21;
+  const stacked=prefs.showConfidence&&prefs.labels;
+  const tall=stacked?size*2+3:size+3;
+  const offset=size*.75+(stacked?size:0);
+  // Reserve pixel space above the highest block even when a wide vocal
+  // range or the spectrogram makes each semitone row very short.
+  if(prefs.labels||prefs.showConfidence){
+    const usable=floor-gridTop-offset-tall/2-4;
+    rows=Math.max(rows,Math.ceil((maxNote-base+.95)*(floor-gridTop)/usable));
+  }
+  const step=(floor-gridTop)/rows;
+  const yy=n=>floor-(n-base+.5)*step;
+  const blocks=notes.filter(b=>b.end>start && b.start<end).map(b=>({
+    ...b,start:Math.max(start,b.start),end:Math.min(end,b.end)
+  }));
+  const half=size*1.36;
+  if(prefs.labels||prefs.showConfidence){
+    placeLabels(blocks,start,end,pixels,half,yy,step,offset,gridTop,floor,tall);
+  }
+  function pianoRoll(t,f){
+    const {x,y,w,h}=axis;
+    const left=clamp(t-span/2,start,Math.max(start,end-span)),right=left+span;
+    const xx=sec=>gridLeft+(sec-left)*pixels;
+    const cursor=xx(t),current=f?.value?Math.round(f.value):null;
+    const interval=span<=2?.25:span<5?.5:1;
+    card(axis);
+    clip(x,y,w,h,25);
+    fill(x,gridTop,w,floor-gridTop,'#131a2b');
+    for(let n=base;n<base+rows;n++){
+      const center=yy(n),top=center-step/2,dark=sharp(n),active=n===current;
+      if(dark||active)fill(gridLeft,top,gridWidth,step,active?'#73f6df17':'#0e1423');
+      if(n%12===0)fill(x,top+step,w,1,'#c4b9ff3e');
+      const keyW=portrait?47:54;
+      fill(x,top,keyW,step+.6,'#bbc5de');
+      if(!dark)fill(x,top,keyW,1,'#53607c');
+      if(dark||active)box(x,top,dark?keyW*.72:keyW,step-1,2,active?mint:'#1d263b');
+      if(active||!dark && step>16||n%12===0 || (!dark&&n%12===7 && step>10)){
+        const name=nx(n),sz=clamp(step*.92,16,21);
+        if(active || !current || Math.abs(n-current)*step>sz)
+          text(name,x+keyW+(pad-keyW)/2,center,sz,active?mint:n%12===0?white:muted,active?700:500,'center',pad-keyW-4);
+      }
+    }
+    text('音名',x+pad/2,y+24,19,muted,550,'center');
+    fill(x,gridTop-1,w,1,line);
+    if(spec){
+      spec.draw(c,gridLeft,floor,gridWidth,spectralHeight,left,right);
+      fill(x,floor,w,1.5,line);
+      text('频谱',x+pad/2,floor+spectralHeight/2-13,19,muted,500,'center');
+      text(project.vocal?vocalName:'原音',x+pad/2,floor+spectralHeight/2+15,16,'#727d9b',500,'center');
+    }
+    clip(gridLeft,y,gridWidth,h);
+    for(let i=Math.floor(left/interval);i<=Math.ceil(right/interval);i++){
+      const pos=xx(i*interval);
+      fill(Math.round(pos),gridTop,1.5,y+h-gridTop,'#e0e8ff17');
+      if(pos>gridLeft+41&&pos<x+w-41&&Math.abs(pos-cursor)>128)
+        text(time(i*interval,interval<1),pos,y+21,21,muted,500,'center',101,true);
+      for(let j=0;j<10;j++)fill(Math.round(pos+j*pixels*interval/10),gridTop-(j?5:10),1.5,j?5:10,'#5c6580');
+    }
+    for(const k of keys||[]){
+      if(!k.start||k.start<left||k.start>right)continue;
+      const q=xx(k.start);
+      fill(q,gridTop,2,h-48,'#f0bf7999');
+      const tag=clamp(q+6,gridLeft,x+w-150);
+      box(tag,gridTop+6,144,32,8,'#563d29');
+      text('转调  '+k.name,tag+72,gridTop+21,18,gold,600,'center',133);
+    }
+    clip(gridLeft,gridTop,gridWidth,floor-gridTop);
+    for(const b of blocks){
+      if(b.end<left)continue;
+      if(b.start>right)break;
+      const pos=xx(b.start),bw=Math.max(2,(b.end-b.start)*pixels-2),cy=yy(b.n);
+      const on=t>=b.start&&t<b.end;
+      box(pos+1,cy-step*.415,bw,step*.83,Math.min(5,step/4),on?'#9171f3':'#7454d185',on?'#efe8ff':'#b89dff9c');
+      if(b.labelY){
+        const center=xx(b.labelTime),sz=portrait?23:20;
+        if(center<gridLeft-half || center>x+w+half)continue;
+        if(Math.abs(b.labelY-cy)>step*.45+offset+1 || b.labelY>cy){
+          const dir=Math.sign(b.labelY-cy);
+          c.beginPath();c.moveTo(pos+bw/2,cy+dir*step*.42);
+          c.lineTo(center,b.labelY-dir*tall/2);
+          c.strokeStyle='#b9a3ff99';c.lineWidth=1.5;c.stroke();
+        }
+        if(prefs.showConfidence)text(Music.percent(b.confidence)+'%',center,b.labelY-(prefs.labels?sz*.5:0),sz-2,mint,620,'center',half*2-4);
+        if(prefs.labels)text(nx(b.n),center,b.labelY+(prefs.showConfidence?sz*.5:0),sz,on?white:'#c7baff',620,'center',half*2-4);
+      }
+    }
+    let prev;
+    c.beginPath();
+    const a=Math.max(0,lower(frames,left)-1),b=Math.min(frames.length,lower(frames,right)+1);
+    for(let i=a;i<b;i++){
+      const p=frames[i];
+      if(p.y){
+        const px=xx(p.time),py=yy(p.y);
+        if(!prev?.y||Math.abs(p.y-prev.y)>2.5||p.time-prev.time>.08)c.moveTo(px,py);
+        else c.lineTo(px,py);
+      }
+      prev=p;
+    }
+    c.lineJoin='round';c.lineCap='round';
+    for(const [size,color] of [[15,'#4bffe511'],[8,'#54ffe72b'],[3.8,mint]]){
+      c.lineWidth=size;c.strokeStyle=color;c.stroke();
+    }
+    c.restore();
+    fill(cursor-9,gridTop,18,h,'#d8faff0d');
+    fill(cursor-1,gridTop,2.5,h,white);
+    if(current && f.y && yy(f.y)>gridTop && yy(f.y)<floor){
+      circle(cursor,yy(f.y),17,'#78ffe838');
+      circle(cursor,yy(f.y),10,white);
+      circle(cursor,yy(f.y),6,'#16ddbf');
+    }
+    const stamp=clamp(cursor,gridLeft+74,x+w-79);
+    box(stamp-68,y+6,136,34,10,'#d6c9ff');
+    text(time(t),stamp,y+23,23,'#211638',700,'center',123,true);
+    c.restore();c.restore();
+  }
+
+  function songMap(t,next,last){
+    const {x,y,w,h}=axis;
+    const ix=x+48,iw=w-96;
+    card(axis);
+    const title=!stats?'音频频谱':last?'全曲音高分布':'全曲旋律';
+    text(title,ix,y+55,32,white,640);
+    const info=next?'下一段音高  '+time(next.start,false):'';
+    text(info,x+w-48,y+55,23,mint,540,'right');
+    const top=y+124,hh=h-(portrait?403:337);
+    if(stats && last)columns(t,ix,top,iw,hh,false);
+    else if(stats){
+      const xx=s=>ix+74+(iw-74)*s/duration;
+      const ty=n=>top+hh-8-(hh-16)*(n-low)/Math.max(1,high-low);
+      const inc=high-low>25?7:4;
+      for(let n=low;n<=high;n+=inc){
+        const py=ty(n);
+        fill(ix+74,py,iw-74,1,'#48577670');
+        text(nx(n),ix,py,21,muted);
+      }
+      for(const b of notes){
+        const a=xx(b.start),dy=ty(b.n);
+        const sz=Math.max(2,xx(b.end)-a);
+        box(a,dy-4,sz,8,2,b.start<=t?mint:'#aa91ff');
+      }
+      for(const k of keys||[]){
+        if(!k.start)continue;
+        fill(xx(k.start),top-14,1.5,hh+24,'#ffcd8880');
+        text(k.name,clamp(xx(k.start),ix+135,ix+iw-57),top-26,19,gold,500,'center');
+      }
+      fill(xx(t)-1,top-8,2,hh+16,white);
+      circle(xx(t),top-8,5,mint);
+      for(let i=0;i<=4;i++)text(time(i*duration/4,false),clamp(xx(i*duration/4),ix+50,ix+iw-36),top+hh+38,20,muted,500,'center',80,true);
+    }
+    if(stats)fill(ix,y+h-(portrait?211:148),iw,1.5,line);
+    equalizer(t,ix,y+h-30,iw,stats?(portrait?155:101):h-146);
+  }
+  // Long LRC gaps usually mean an instrumental break. Extend a long lyric
+  // through a sustained note, but don't toggle it on isolated voiced frames.
+  let blockIndex=0;
+  const captionEnds=lines.map(cue=>{
+    if(cue.end-cue.start<=10000)return cue.end;
+    let until=cue.start+10000;
+    while(blockIndex<notes.length && notes[blockIndex].end*1000-delay<until-700)blockIndex++;
+    for(let i=blockIndex;i<notes.length&&notes[i].start*1000-delay<=until;i++)
+      until=Math.max(until,notes[i].end*1000-delay+700);
+    return Math.min(until,cue.end);
+  });
+  function lyrics(t){
+    const ms=Math.round(t*1000)-delay;
+    let i=0,j=lines.length;
+    while(i<j){
+      const m=(i+j)>>1;
+      if(lines[m].start<=ms)i=m+1;else j=m;
+    }
+    const cue=lines[i-1];
+    const valid=cue && ms<captionEnds[i-1];
+    const before=lines[i];
+    const soon=before && before.start+delay<end*1000 && before.start-ms<6500;
+    const top=portrait?1586:873;
+    if(!valid&&!soon){
+      const next=blocks.find(b=>b.start>t);
+      const msg=!stats?'音频分析':!next?'尾奏':t<blocks[0]?.start?'前奏':'间奏';
+      if(!lines.length){
+        text(title,W/2,top+30,portrait?52:42,white,640,'center',W-180);
+        return;
+      }
+      text(msg,W/2,top+23,portrait?47:38,muted,580,'center');
+      return;
+    }
+    const caption=valid?cue.text:before.text;
+    const fontSize=portrait?52:48;
+    const limit=W-(portrait?124:228);
+    const size=clamp(Math.floor(limit/Math.max(1,Array.from(caption).reduce((n,ch)=>n+(/[^\x00-\x7f]/.test(ch)?1:.57),0))),portrait?28:31,fontSize);
+    c.font='650 '+size+'px "Segoe UI","Microsoft YaHei UI",sans-serif';
+    const long=c.measureText(caption).width>limit;
+    const parts=[];
+    if(long){
+      let line='';
+      for(const ch of caption){
+        if(line && c.measureText(line+ch).width>limit){
+          parts.push(line);line='';
+          if(parts.length===2)break;
+        }
+        line+=ch;
+      }
+      if(line)parts.push(line);
+      else parts[1]=parts[1].slice(0,-1)+'…';
+    }else parts.push(caption);
+    const dy=portrait?67:47;
+    const cy=top+(valid?0:14);
+    for(let n=0;n<parts.length;n++)
+      text(parts[n],W/2,cy+n*dy,size,valid?white:muted,650,'center',limit);
+    if(parts.length===1 && valid && soon)
+      text(before.text,W/2,top+(portrait?84:63),portrait?32:27,muted,460,'center',limit*.95);
+    if(parts.length===1 && valid && cue.words.length){
+      // Enhanced LRC already supplies the syllable boundaries.
+      let sung='';
+      for(const word of cue.words)if(word.start<=ms)sung+=word.text;
+      c.font='650 '+size+'px "Segoe UI","Microsoft YaHei UI",sans-serif';
+      const left=(W-c.measureText(caption).width)/2;
+      clip(left,cy-size,c.measureText(sung).width,size*2);
+      text(caption,W/2,cy,size,mint,650,'center',limit);c.restore();
+    }
+  }
+  function opening(t){
+    const wide=!portrait;
+    const side=wide?610:660,dx=wide?128:210,dy=wide?180:217;
+    const left=wide?842:92,ty=wide?352:1018,lim=wide?975:896;
+    logo(wide?136:92,wide?93:109,1.03);
+    text('音高分析    /    '+label,W-(wide?136:92),wide?92:109,27,muted,520,'right');
+    c.save();
+    c.shadowColor='#0009';c.shadowBlur=45;c.shadowOffsetY=22;
+    box(dx,dy,side,side,35,ink);c.restore();
+    cover(dx,dy,side,35);
+    const rise=13*(1-ease((t-start)*1.8));
+    text(title,left,ty+rise,wide?112:104,white,760,'left',lim);
+    text(artist||'音乐分析',left+4,ty+118+rise,wide?50:48,'#c5c3e0',500,'left',lim);
+    fill(left+4,ty+207,lim-32,1.5,'#48516d');
+    metrics(t).forEach(([name,value],i)=>{
+      const x=left+5+i*(lim/3);
+      text(name,x,ty+279,27,muted,480);
+      text(value,x,ty+346,46,i===0?violet:mint,650,'left',lim/3-24);
+    });
+    equalizer(t,wide?132:96,H-(wide?163:199),W-(wide?264:192),wide?101:206);
+  }
+  const intro=start===0 && end>=12?Math.min(4,Math.max(0,(blocks[0]?.start??4)-.45)):0;
+  return function draw(t){
+    c.setTransform(scale,0,0,scale,0,0);
+    fill(0,0,W,H,field);fill(0,0,W,H,glow);
+    const introAlpha=intro>=1.5?1-ease((t-start-intro+.55)/.55):0;
+    if(introAlpha<1){
+      header(t);
+      const f=at(track,t);
+      let i=0,j=blocks.length;
+      while(i<j){
+        const m=(i+j)>>1;
+        if(blocks[m].end<t)i=m+1;else j=m;
+      }
+      const next=blocks[i],prev=blocks[i-1];
+      // Require a usable gap, with enough time for both transitions. Brief
+      // breaths and isolated frames must not flash a page of statistics.
+      const from=prev?prev.end+span/2:start-.4,to=next?next.start-span/2:end+.4;
+      const overview=!blocks.length?1:to-from<2?0:ease(Math.min(t-from,to-t)/.4);
+      if(overview<1){
+        pianoRoll(t,f);
+        railPanel(t,f,false,next,prev);
+      }
+      if(overview>0){
+        c.globalAlpha=overview;
+        songMap(t,next,!next);
+        railPanel(t,f,true,next,prev);
+        c.globalAlpha=1;
+      }
+      lyrics(t);
+    }
+    if(introAlpha>0){
+      if(introAlpha<1){
+        c.globalAlpha=introAlpha;
+        fill(0,0,W,H,field);fill(0,0,W,H,glow);
+      }
+      opening(t);c.globalAlpha=1;
+    }
+    footer(t);
+  };
+}
+if(typeof module!=='undefined')module.exports=createVideoScene;
+
+function placeLabels(blocks,start,end,pixels,half,yy,step,offset,gridTop,floor,tall){
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const active=[];
+  let first=0;
+  for(const b of blocks){
+    const cx=clamp(((b.start+b.end)/2-start)*pixels,half,(end-start)*pixels-half);
+    b.labelTime=start+cx/pixels;
+    while(active.length && active[0].right<=cx-half)active.shift();
+    const cy=yy(b.n),gap=step*.45+offset;
+    // Prefer the space above, then alternate sides in dense runs.
+    // Check actual occupied intervals so even sub-100 ms notes get a slot.
+    const slots=[gridTop+tall/2,floor-tall/2,cy-gap,cy+gap];
+    for(const r of active)slots.push(r.y-tall-3,r.y+tall+3);
+    while(first<blocks.length && (blocks[first].end-start)*pixels<cx-half)first++;
+    const nearby=[];
+    for(let i=first;i<blocks.length && (blocks[i].start-start)*pixels<=cx+half;i++){
+      const y=yy(blocks[i].n);
+      nearby.push(y);
+      slots.push(y-gap,y+gap);
+    }
+    const cost=y=>Math.abs(y-cy)+(y>cy?tall*.6:0);
+    const fits=y=>y>=gridTop+tall/2 && y<=floor-tall/2 &&
+      Math.abs(y-cy)>=gap-.01 && active.every(r=>Math.abs(y-r.y)>=tall+2);
+    const free=slots.filter(fits).sort((a,b)=>cost(a)-cost(b));
+    b.labelY=free.find(y=>nearby.every(n=>Math.abs(n-y)>=gap-.01)) ?? free[0] ??
+      clamp(cy-gap,gridTop+tall/2,floor-tall/2);
+    active.push({right:cx+half,y:b.labelY});
+  }
+}
+if(typeof module!=='undefined')module.exports.placeLabels=placeLabels;
+
+</script>
+<script>
+// One shared gain for both channels and the entire selection. Leave 1 dB of
+// headroom for AAC reconstruction without compressing or boosting quiet tracks.
+function movieAudio({sampleRate,start,end,mix,vocal,source,stereo}){
+  const rate=sampleRate===44100?44100:48000;
+  const samples=Math.max(1,Math.round((end-start)*rate));
+  const planes=source==='voice'?[vocal,vocal]:stereo||[mix,mix];
+  const subtract=source==='backing'?vocal:null;
+  const origin=start*sampleRate;
+  const last=Math.min(mix.length-1,Math.ceil(origin+(samples-1)*sampleRate/rate));
+  let peak=0;
+  for(let i=Math.floor(origin);i<=last;i++){
+    const sub=subtract?subtract[i]:0;
+    peak=Math.max(peak,Math.abs(planes[0][i]-sub),Math.abs(planes[1][i]-sub));
+  }
+  const gain=Math.min(1,10**(-1/20)/(peak||1));
+  function packet(index){
+    const data=new Float32Array(2048);
+    const count=Math.min(1024,samples-index);
+    for(let j=0;j<count;j++){
+      const pos=origin+(index+j)*sampleRate/rate;
+      const p=Math.min(last,Math.floor(pos)),q=Math.min(last,p+1),frac=pos-p;
+      const sub=subtract?subtract[p]+frac*(subtract[q]-subtract[p]):0;
+      for(let ch=0;ch<2;ch++){
+        const s=planes[ch];
+        data[ch*1024+j]=(s[p]+frac*(s[q]-s[p])-sub)*gain;
+      }
+    }
+    return data;
+  }
+  return {rate,samples,packet};
+}
+
+// A deterministic offline export. Render one video frame per output time and
+// feed the AAC encoder complete 1024-sample packets on the same audio clock.
+async function encodeMovie(project,sink,progress){
+  const {width,height,fps,start}=project;
+  const {rate,samples,packet}=movieAudio(project);
+  const mux=createMovieMux({width,height,fps,rate,samples});
+  const audioConfig={codec:'mp4a.40.2',sampleRate:rate,numberOfChannels:2,bitrate:192000,aac:{format:'aac'}};
+  const bitrate=Math.round((height*width/2073600)*(fps===60?15:10)*1e6);
+  let videoConfig;
+  if(typeof VideoEncoder==='undefined'||typeof AudioEncoder==='undefined'||typeof OffscreenCanvas==='undefined')
+    throw Error('当前环境缺少离线编码支持，请更新 WebView2 或使用新版 Edge / Chrome');
+  for(const codec of ['avc1.64002a','avc1.4d002a','avc1.42002a']){
+    const config={codec,width,height,framerate:fps,bitrate,latencyMode:'quality',avc:{format:'avc'}};
+    if((await VideoEncoder.isConfigSupported(config)).supported){videoConfig=config;break}
+  }
+  if(!videoConfig)throw Error('当前设备不支持此 H.264 规格，请尝试 720p、30 帧或更新 WebView2');
+  if(!(await AudioEncoder.isConfigSupported(audioConfig)).supported)
+    throw Error('系统未提供 AAC 编码器，请检查 Windows 媒体组件并更新 WebView2');
+  const canvas=new OffscreenCanvas(width,height);
+  const draw=createVideoScene(canvas,project,project.art);
+  let parts=[],size=0,error,videoCount=0;
+  function fail(e){error??=e}
+  function output(video){
+    return (chunk,metadata)=>{
+      if(error)return;
+      try{
+        mux.add(video,chunk,metadata?.decoderConfig);
+        const bytes=new Uint8Array(chunk.byteLength);
+        chunk.copyTo(bytes);parts.push(bytes);size+=bytes.length;
+        if(video)videoCount++;
+      }catch(e){fail(e)}
+    };
+  }
+  async function write(){
+    if(!size)return;
+    const data=new Uint8Array(size);
+    let offset=0;
+    for(const p of parts){data.set(p,offset);offset+=p.length}
+    parts=[];size=0;
+    await sink('append',data);
+  }
+  const video=new VideoEncoder({output:output(true),error:fail});
+  const audio=new AudioEncoder({output:output(false),error:fail});
+  // Waiting for dequeue rather than a display refresh also works minimized.
+  async function space(encoder,max){
+    while(encoder.encodeQueueSize>max && !error){
+      await new Promise(resolve=>{
+        const done=()=>{clearTimeout(timeout);encoder.removeEventListener('dequeue',done);resolve()};
+        const timeout=setTimeout(done,500);
+        encoder.addEventListener('dequeue',done,{once:true});
+      });
+    }
+    if(error)throw error;
+  }
+  try{
+    video.configure(videoConfig);audio.configure(audioConfig);
+    await sink('begin',mux.reserve);
+    let pcm=0,last=-Infinity;
+    for(let i=0;i<mux.frames;i++){
+      await space(video,6);
+      if(size>1024*1024)await write();
+      while(pcm<samples && pcm<(i+1)*rate/fps){
+        await space(audio,12);
+        const data=packet(pcm);
+        const block=new AudioData({format:'f32-planar',sampleRate:rate,numberOfFrames:1024,numberOfChannels:2,
+          timestamp:Math.round(pcm*1e6/rate),data,transfer:[data.buffer]});
+        try{audio.encode(block)}finally{block.close()}
+        pcm+=1024;
+      }
+      const us=Math.round(i*1e6/fps);
+      draw(start+i/fps);
+      const frame=new VideoFrame(canvas,{timestamp:us,duration:Math.round((i+1)*1e6/fps)-us});
+      try{video.encode(frame,{keyFrame:i%(fps*2)===0})}finally{frame.close()}
+      if(performance.now()-last>240){
+        last=performance.now();progress(videoCount,mux.frames);
+      }
+    }
+    await Promise.all([audio.flush(),video.flush()]);
+    if(error)throw error;
+    await write();
+    const header=mux.finish();
+    progress(mux.frames,mux.frames);
+    await sink('finish',header);
+  }catch(e){throw error||e}
+  finally{
+    if(video.state!=='closed')video.close();
+    if(audio.state!=='closed')audio.close();
+    project.art?.close();
+  }
+}
+
+function runMovieWorker(){
+  let ack;
+  function sink(type,data){
+    return new Promise(resolve=>{
+      ack=resolve;
+      postMessage({type,data},data.buffer?[data.buffer]:[]);
+    });
+  }
+  onmessage=async e=>{
+    if(e.data==='ack'){ack?.();ack=null;return}
+    try{
+      await encodeMovie(e.data,sink,(count,total)=>postMessage({type:'progress',count,total}));
+    }catch(err){
+      postMessage({type:'error',message:err.message||String(err)});
+    }
+  };
+}
+if(typeof module!=='undefined')module.exports=movieAudio;
+
+</script>
+<script>
+// Video transport has its own clock and ranges. It never seeks the main
+// player, changes the practice loop or reuses a live monitor/recording mix.
+function readMovieTime(value){
+  const match=/^(?:(\d{1,5})[:：])?(\d+(?:[.,]\d{1,3})?)$/.exec(value.trim());
+  if(!match)return NaN;
+  const seconds=Number(match[2].replace(',','.'));
+  if(match[1] && seconds>=60)return NaN;
+  return Number(match[1]||0)*60+seconds;
+}
+function movieRange(duration,range,side,t){
+  if(!Number.isFinite(t)||t<0||t>duration+.005)return null;
+  const result=range.slice();
+  result[side]=Math.min(t,duration);
+  return result[1]-result[0]>=.1-1e-8?result:null;
+}
+
+function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseReference,defaults,artwork,exportMovie}){
+  const $=id=>document.getElementById(id);
+  const {time,clamp}=Music;
+  const view=$('videoSetup'),cv=$('filmPreview'),seek=$('filmSeek'),wave=$('filmWave');
+  const range=$('filmRange'),source=$('filmAudio'),volume=$('filmVolume');
+  const layouts=view.querySelectorAll('[data-layout]');
+  const drafts=new WeakMap();
+  let item=null,playback=null,raf=0,muted=false;
+
+  function bounds(){
+    if(range.value==='ab' && item.ab)return item.ab;
+    return range.value==='clip'?item.custom:[0,item.song.duration];
+  }
+  function settings(){
+    const opts={title:$('filmName').value,artist:$('filmArtist').value,
+      layout:item.layout,size:+$('filmSize').value,fps:+$('filmFps').value,
+      source:source.value,lyrics:$('filmLyrics').checked,spectrum:$('filmSpec').checked,
+      cover:$('filmCover').checked,confidence:$('filmConfidence').checked};
+    if(range.value!=='all')opts.clip=bounds().slice();
+    return opts;
+  }
+  function remember(){
+    if(!item)return;
+    drafts.set(item.song,{opts:settings(),choice:range.value,custom:item.custom.slice(),at:item.t});
+  }
+  function drawWave(){
+    if(!item || !wave.clientWidth)return;
+    const dpr=window.devicePixelRatio||1;
+    const w=wave.clientWidth,h=wave.clientHeight;
+    if(wave.width!==Math.round(w*dpr)||wave.height!==Math.round(h*dpr)){
+      wave.width=Math.round(w*dpr);wave.height=Math.round(h*dpr);
+    }
+    const c=wave.getContext('2d');
+    c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+    const {song,t}=item;
+    const {duration}=song;
+    const samples=source.value==='voice'?song.voice:song.samples;
+    const subtract=source.value==='backing'?song.voice:null;
+    const x=sec=>clamp(sec/duration*w,1,w-1);
+    const [a,b]=bounds().map(x),now=x(t);
+    const count=Math.ceil(w/4);
+    if(item.wave?.length!==count || item.waveSource!==source.value){
+      const data=new Float32Array(count),stride=samples.length/count;
+      let peak=0;
+      for(let i=0;i<count;i++){
+        let p=0;
+        const stop=Math.min(samples.length,Math.ceil((i+1)*stride));
+        for(let k=Math.floor(i*stride);k<stop;k++)p=Math.max(p,Math.abs(samples[k]-(subtract?subtract[k]:0)));
+        data[i]=p;peak=Math.max(peak,p);
+      }
+      item.wave=data;item.peak=peak||1;item.waveSource=source.value;
+    }
+    if(range.value!=='all'){
+      c.fillStyle='#a88cff13';c.fillRect(a,0,b-a,h);
+      c.fillStyle='#b59bff';c.fillRect(a-1,0,2,h);c.fillRect(b-1,0,2,h);
+    }
+    for(let i=0;i<count;i++){
+      const pos=4*i+1;
+      c.fillStyle=pos<a||pos>b?'#393b50':pos<=now?'#6ce3d5':'#887ab8';
+      const height=2+(h-18)*(item.wave[i]/item.peak)**.78;
+      c.fillRect(pos,(h-height)/2,2.4,height);
+    }
+    for(const key of song.keys||[]){
+      if(!key.start)continue;
+      c.fillStyle='#ffca81';c.fillRect(x(key.start)-1,0,2,8);
+    }
+    c.fillStyle='#fff';c.fillRect(now-1,0,2,h);
+    c.beginPath();c.moveTo(now-5,0);c.lineTo(now+5,0);c.lineTo(now,6);c.fill();
+  }
+  new ResizeObserver(drawWave).observe(wave);
+
+  function scene(whole){
+    const opts=settings();
+    if(whole)delete opts.clip;
+    const data=filmProject(item.song,s.prefs,item.lyric,opts,true);
+    return createVideoScene(cv,data,opts.cover?item.art:null,item.cache);
+  }
+  function draw(){
+    if(!item)return;
+    const {t}=item,[a,b]=bounds();
+    // Users may scrub outside the selection to extend either edge.
+    if(t<a||t>b)(item.outside??=scene(true))(t);
+    else item.draw(t);
+    seek.value=t;
+    seek.setAttribute('aria-valuetext',time(t));
+    $('filmTime').textContent=time(t);
+    drawWave();
+  }
+  function rebuild(){
+    if(!item)return;
+    const opts=settings(),[a,b]=bounds();
+    const wide=opts.layout==='wide',long=opts.size===1080?1920:1280;
+    const width=wide?long:opts.size,height=wide?opts.size:long;
+    for(const btn of layouts)btn.setAttribute('aria-pressed',btn.dataset.layout===opts.layout);
+    $('filmStage').classList.toggle('portrait',!wide);
+    // Keep the preview proportional to the final raster, including in focus mode.
+    cv.width=width;cv.height=height;
+    $('filmFormat').textContent=width+' × '+height+'  ·  '+opts.fps+' FPS';
+    $('filmSummary').textContent=time(b-a)+'   ·   H.264 + AAC';
+    $('filmIn').value=time(a);$('filmOut').value=time(b);
+    item.draw=scene(false);item.outside=null;
+    draw();
+  }
+  function level(){
+    const silent=muted||+volume.value===0;
+    $('filmMute').innerHTML=icon(silent?'muted':'volume');
+    $('filmMute').setAttribute('aria-pressed',silent);
+    $('filmMute').title=silent?'取消预览静音':'预览静音';
+    volume.style.setProperty('--percent',volume.value+'%');
+    if(playback)playback.gain.gain.setTargetAtTime(silent?0:+volume.value/100,playback.ctx.currentTime,.01);
+  }
+  volume.oninput=()=>{muted=false;level()};
+  $('filmMute').onclick=()=>{
+    if(+volume.value===0){volume.value=75;muted=false}else muted=!muted;
+    level();
+  };
+  function button(playing){
+    const btn=$('filmPlay');
+    btn.innerHTML=icon(playing?'pause':'play');
+    btn.title=(playing?'暂停':'播放')+'预览 (空格)';
+    btn.setAttribute('aria-label',playing?'暂停预览':'播放预览');
+  }
+  function position(){
+    return Math.min(playback.end,playback.from+Math.max(0,playback.ctx.currentTime-playback.when));
+  }
+  function pause(){
+    if(!playback)return;
+    item.t=position();
+    const {sources,gain}=playback;
+    playback=null;cancelAnimationFrame(raf);
+    for(const node of sources){node.onended=null;node.stop();node.disconnect()}
+    gain.disconnect();button(false);
+    draw();
+  }
+  function play(){
+    if(!item||playback)return;
+    const [a,b]=bounds(),song=item.song;
+    if(item.t<a||item.t>=b-.005)item.t=a;
+    try{
+      const ctx=soundContext(),gain=ctx.createGain();
+      const sources=[];
+      const mono=(samples,key)=>{
+        if(!item[key]){
+          const buf=ctx.createBuffer(1,samples.length,song.sampleRate);
+          buf.copyToChannel(samples,0);item[key]=buf;
+        }
+        return item[key];
+      };
+      const connect=(buf,invert=false)=>{
+        const node=ctx.createBufferSource();
+        node.buffer=buf;
+        if(invert){
+          const minus=ctx.createGain();minus.gain.value=-1;
+          node.connect(minus).connect(gain);
+        }else node.connect(gain);
+        sources.push(node);
+      };
+      if(source.value!=='voice')connect(song.buffer||mono(song.samples,'mixBuffer'));
+      if(source.value!=='original')connect(mono(song.voice,'voiceBuffer'),source.value==='backing');
+      gain.gain.value=muted?0:+volume.value/100;
+      gain.connect(ctx.destination);
+      const when=ctx.currentTime+.015;
+      playback={ctx,gain,sources,when,from:item.t,end:b};
+      sources[0].onended=()=>{
+        if(playback?.sources===sources){pause();item.t=b;draw()}
+      };
+      for(const node of sources)node.start(when,item.t,b-item.t);
+      button(true);
+      const tick=()=>{
+        if(!playback)return;
+        const t=position();
+        if(t>=b){pause();return}
+        if(t-item.t>=1/ +$('filmFps').value-.002){item.t=t;draw()}
+        raf=requestAnimationFrame(tick);
+      };
+      tick();
+    }catch{pause();toast('无法播放此音轨，请检查音频设备')}
+  }
+  function go(seconds,resume=!!playback){
+    pause();
+    item.t=clamp(seconds,0,item.song.duration);
+    draw();
+    if(resume&&item.t>=bounds()[0]&&item.t<bounds()[1])play();
+  }
+  $('filmPlay').onclick=()=>playback?pause():play();
+  $('filmBack').onclick=()=>go(item.t-5);
+  $('filmForward').onclick=()=>go(item.t+5);
+  $('filmToStart').onclick=()=>go(bounds()[0]);
+  seek.onpointerdown=()=>{item.dragging=!!playback;pause()};
+  seek.oninput=()=>go(+seek.value,false);
+  seek.onpointerup=()=>{
+    if(item?.dragging && item.t>=bounds()[0] && item.t<bounds()[1])play();
+    if(item)item.dragging=false;
+  };
+  function mark(side,t){
+    const next=movieRange(item.song.duration,bounds(),side,t);
+    if(!next){
+      toast('起点须早于终点，片段至少 0.1 秒且不能超过全曲');
+      const [a,b]=bounds();
+      $('filmIn').value=time(a);$('filmOut').value=time(b);
+      return;
+    }
+    pause();item.custom=next;range.value='clip';
+    item.t=next[side];rebuild();
+  }
+  for(const [i,key] of ['In','Out'].entries()){
+    const field=$('film'+key);
+    $('filmSet'+key).onclick=()=>mark(i,playback?position():item.t);
+    field.onchange=()=>mark(i,readMovieTime(field.value));
+    field.onkeydown=e=>{
+      if(e.key==='Enter')field.blur();
+      if(e.key==='Escape'){e.stopPropagation();field.value=time(bounds()[i]);field.blur()}
+    };
+  }
+  range.onchange=()=>{
+    pause();
+    if(range.value==='clip' && item.ab && item.custom[0]===0 && item.custom[1]===item.song.duration)
+      item.custom=item.ab.slice();
+    item.t=bounds()[0];rebuild();
+  };
+  for(const btn of layouts)btn.onclick=()=>{item.layout=btn.dataset.layout;rebuild()};
+  view.querySelector('.film-form').oninput=e=>{
+    const resume=playback&&e.target===source;
+    if(resume)pause();
+    rebuild();
+    if(resume)play();
+  };
+  function expand(on){
+    document.body.classList.toggle('film-expanded',on);
+    $('filmExpand').innerHTML=icon(on?'shrink':'expand');
+    $('filmExpand').title=on?'退出放大 (Esc)':'放大预览 (F)';
+    $('filmExpand').setAttribute('aria-pressed',on);
+  }
+  $('filmExpand').onclick=()=>expand(!document.body.classList.contains('film-expanded'));
+  function restore(draft){
+    const {song,lyric,ab}=item;
+    const opts=draft?.opts||defaults(song,lyric);
+    $('filmName').value=opts.title;$('filmArtist').value=opts.artist;
+    item.layout=opts.layout;
+    $('filmSize').value=opts.size;$('filmFps').value=opts.fps;
+    range.options[2].disabled=!ab;
+    range.value=draft?.choice==='ab'&&!ab?'all':draft?.choice||'all';
+    item.custom=draft?.custom||[0,song.duration];
+    source.options[1].textContent=song.demo?'主旋律':'人声';
+    for(const opt of source.options)opt.disabled=opt.value!=='original'&&!song.voice;
+    source.value=opts.source;
+    $('filmLyrics').checked=!!lyric.lines.length&&opts.lyrics;
+    $('filmLyrics').disabled=!lyric.lines.length;
+    $('filmCover').checked=!!song.cover&&opts.cover;$('filmCover').disabled=!song.cover;
+    $('filmSpec').checked=opts.spectrum;$('filmConfidence').checked=opts.confidence;
+    item.t=clamp(draft?.at??s.t,...bounds());
+    rebuild();
+  }
+  $('filmReset').onclick=()=>{pause();restore()};
+  $('filmStart').onclick=()=>{
+    if(!item||s.track!==item.song)return;
+    pause();
+    exportMovie(item.song,item.lyric,settings());
+  };
+  async function load(){
+    if(view.hidden)return;
+    pause();remember();
+    const song=s.track;
+    const ab=s.a!=null && s.b>s.a?[s.a,s.b]:null;
+    const current=item={song,ab,cache:{},art:null,lyric:lyrics.snapshot()};
+    $('filmSong').textContent=song.name;$('filmSong').title=song.name;
+    $('filmEnd').textContent=time(song.duration);
+    seek.max=song.duration;
+    $('pitchView').setAttribute('aria-pressed',false);
+    $('statsView').setAttribute('aria-pressed',false);
+    restore(drafts.get(song));
+    current.art=await artwork(song);
+    if(item===current && current.art)rebuild();
+    const started=performance.now();
+    while(item===current&&(!song.keys||!song.tempoReady)&&performance.now()-started<10000)
+      await new Promise(resolve=>setTimeout(resolve,80));
+    if(item===current)rebuild();
+  }
+  function open(){
+    if(item || s.live || !s.track || document.body.classList.contains('singing')){
+      if(!item)toast('请先结束录音并载入歌曲');
+      return;
+    }
+    hideMenus();pauseReference();
+    if(!volume.dataset.ready){
+      volume.value=$('volume').value;
+      volume.dataset.ready='true';
+    }
+    level();
+    document.body.classList.add('filming');
+    view.hidden=false;
+    $('filmJobSlot').append($('renderJob'));
+    $('videoView').setAttribute('aria-pressed',true);
+    load();
+  }
+  function close(){
+    if(!item)return;
+    pause();remember();item=null;
+    expand(false);
+    document.body.classList.remove('filming');
+    view.hidden=true;
+    document.body.append($('renderJob'));
+    const stats=document.querySelector('.editor').hidden;
+    $('pitchView').setAttribute('aria-pressed',!stats);
+    $('statsView').setAttribute('aria-pressed',stats);
+    $('videoView').setAttribute('aria-pressed',false);
+  }
+  function keydown(e){
+    const key=e.key.toLowerCase();
+    if(key==='escape'){
+      if(document.body.classList.contains('film-expanded'))expand(false);
+      else close();
+      return;
+    }
+    if(e.target.matches('input:not([type]),input[type=text]')||e.repeat||e.isComposing)return;
+    if(key===' '&&e.target.matches('select,input[type=checkbox]'))return;
+    if(key===' '){e.preventDefault();$('filmPlay').click()}
+    if(key==='f')$('filmExpand').click();
+    if(key==='m')$('filmMute').click();
+    if(key==='i')$('filmSetIn').click();
+    if(key==='o')$('filmSetOut').click();
+    if((key==='arrowleft'||key==='arrowright')&&e.target!==volume&&!e.target.matches('select')){
+      e.preventDefault();go(item.t+(key==='arrowright'?1:-1)*(e.shiftKey?.1:5));
+    }
+  }
+  $('videoView').onclick=$('videoOptions').onclick=open;
+  $('videoClose').onclick=close;
+  window.addEventListener('pagehide',pause);
+  // A sidecar file can finish loading after the audio has opened in this view.
+  function lyricsChanged(song){
+    if(!item||item.song!==song)return;
+    const next=lyrics.snapshot();
+    if(!item.lyric.lines.length || !next.lines.length)$('filmLyrics').checked=next.visible;
+    $('filmLyrics').disabled=!next.lines.length;
+    item.lyric=next;
+    rebuild();
+  }
+  return {load,close,keydown,lyricsChanged,get visible(){return !view.hidden},refresh:rebuild};
+}
+if(typeof module!=='undefined')module.exports={readMovieTime,movieRange};
+
+</script>
+<script>
+// Snapshot just the analysis and selected sound. No DOM, playback speed,
+// monitor gain, microphone stream or metronome is captured.
+function filmProject(song,settings,lyrics,options,preview=false){
+  const {duration,frames,notes,low,high,hop,keys}=song;
+  const {clip,layout,size,fps,source}=options;
+  const wide=layout==='wide',long=size===1080?1920:1280;
+  const {buffer}=song;
+  if(source!=='original'&&!song.voice)throw Error('请先分离人声和伴奏');
+  if(clip && !(clip[0]>=0 && clip[1]>clip[0] && clip[1]<=duration))throw Error('A–B 片段超出歌曲范围');
+  const track={duration,frames,notes,low,high,hop,keys:keys||[]};
+  // Filter changes mutate frames in place. Freeze them before the first await,
+  // retaining only the fields that will actually be drawn by the worker.
+  if(!preview){
+    track.frames=frames.map(({time,value,y,hz})=>({time,value,y,hz}));
+    track.notes=notes.map(({start,end,n,confidence})=>({start,end,n,confidence}));
+  }
+  return {
+    track,prefs:{...settings,showConfidence:options.confidence??settings.showConfidence},stats:summarizePitch(track),
+    title:options.title.trim()||song.title||song.name,artist:options.artist.trim(),
+    bpm:song.bpm,lines:options.lyrics?lyrics.lines:[],delay:lyrics.delay,
+    showSpectrum:options.spectrum,melody:!!song.demo,
+    mix:song.samples,vocal:song.voice,sampleRate:song.sampleRate,
+    stereo:source!=='voice' && buffer?.numberOfChannels===2?
+      [buffer.getChannelData(0),buffer.getChannelData(1)]:null,
+    start:clip?clip[0]:0,end:clip?clip[1]:duration,
+    width:wide?long:size,height:wide?size:long,fps,source
+  };
+}
+
+function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference}){
+  const $=id=>document.getElementById(id),card=$('renderJob');
+  const native=!!window.phonalyzeDesktop;
+  let active=null,renderedPath='';
+  function defaults(song,lyric){
+    return {title:song.title||song.name,artist:song.artist||'',layout:'wide',size:1080,fps:30,
+      source:'original',spectrum:s.spectrum,lyrics:lyric.visible,cover:!!song.cover,confidence:s.prefs.showConfidence};
+  }
+  async function artwork(song){
+    if(!song.cover)return null;
+    const image=new Image();
+    image.src=song.cover;
+    try{await image.decode();return image}catch{return null}
+  }
+  function available(){
+    if(active){toast('视频正在生成中');return false}
+    if(!s.track||s.live||document.body.classList.contains('singing')){
+      toast('请先结束录音并载入歌曲');return false;
+    }
+    return true;
+  }
+  const workspace=createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseReference,
+    defaults,artwork,exportMovie(song,lyric,opts){
+      if(available())start(song,lyric,opts);
+    }});
+
+  async function command(job,action,n,data){
+    const response=await fetch('/engine/movie/'+job.id+'/'+action+'/'+n,
+      {method:'POST',headers:{'X-Phonalyze':'1'},body:data});
+    const result=await response.text();
+    if(!response.ok)throw Error(result);
+    return result;
+  }
+  function status(kind,title,detail){
+    card.hidden=false;
+    card.dataset.state=kind;
+    $('videoView').classList.toggle('exporting',kind==='rendering');
+    $('filmStart').disabled=kind==='rendering';
+    $('filmState').textContent=title;
+    $('filmDetail').textContent=detail;
+    $('filmCancel').textContent=kind==='rendering'?'取消':'关闭';
+    $('filmCancel').disabled=false;
+    $('filmCopy').hidden=$('filmShow').hidden=kind!=='done'||!native;
+    $('filmProgress').hidden=kind!=='rendering';
+  }
+  function webSave(data,name){
+    const url=URL.createObjectURL(new Blob(data,{type:'video/mp4'}));
+    const link=document.createElement('a');
+    link.download=name+'.mp4';link.href=url;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  async function dispose(job,error){
+    if(job!==active||job.closing)return;
+    job.closing=true;
+    job.worker?.terminate();
+    $('filmCancel').disabled=true;
+    if(native && job.started){
+      // Wait for an in-flight begin/append before dropping the temporary file.
+      await job.pending?.catch(()=>{});
+      await command(job,'cancel',0).catch(()=>{});
+    }
+    active=null;
+    if(error)status('error','视频生成失败',error.message||String(error));
+    else status('cancelled','已取消视频生成',job.name);
+  }
+  $('filmCancel').onclick=()=>{
+    if(active){if(!active.finishing)dispose(active);return}
+    card.hidden=true;
+  };
+  $('filmShow').onclick=async()=>{
+    try{
+      const response=await fetch('/engine/movie/reveal',{method:'POST',headers:{'X-Phonalyze':'1'}});
+      if(!response.ok)throw Error(await response.text());
+    }catch(e){toast(e.message||'请复制视频路径后打开')}
+  };
+  $('filmCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(renderedPath);toast('已复制视频路径')}
+    catch{
+      const range=document.createRange();range.selectNodeContents($('filmDetail'));
+      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+      toast('已选中路径，请按 Ctrl+C 复制');
+    }
+  };
+  async function process(job,message){
+    if(active!==job||job.closing)return;
+    const {type,data}=message;
+    if(type==='error')throw Error(message.message);
+    if(type==='progress'){
+      const {count,total}=message,p=count/total;
+      const elapsed=(performance.now()-job.time)/1000;
+      $('filmProgress').value=p;
+      $('filmState').textContent=p>=1?'正在写入视频索引…':'生成视频  '+Math.floor(p*100)+'%';
+      const eta=count>30&&p<1?' · 预计剩余 '+Music.time(elapsed*(1/p-1),false):'';
+      $('filmDetail').textContent=job.name+' · '+count+' / '+total+' 帧'+eta;
+      return;
+    }
+    if(type==='begin'){
+      job.started=true;
+      if(native)await (job.pending=command(job,type,data,job.name));
+    }else if(type==='append'){
+      if(native)await (job.pending=command(job,type,job.seq++,data));
+      else job.parts.push(new Blob([data]));
+    }else if(type==='finish'){
+      job.finishing=true;$('filmCancel').disabled=true;
+      if(native)renderedPath=await command(job,type,job.seq,data);
+      else webSave([data,...job.parts],job.name);
+      job.worker.terminate();
+      active=null;
+      status('done',native?'分析视频已保存':'分析视频已生成',native?renderedPath:job.name+'.mp4');
+      return;
+    }
+    if(!job.closing)job.worker.postMessage('ack');
+  }
+  async function start(song,lyric,opts){
+    const id=crypto.getRandomValues(new Uint32Array(2));
+    const job={id:(BigInt(id[0])<<32n|BigInt(id[1])).toString(),seq:0,parts:[],time:performance.now(),
+      name:(opts.title.trim()||song.name).slice(0,62)+' - 音乐分析'+(opts.layout==='tall'?' 竖屏':'')+(opts.clip?' 片段':'')};
+    active=job;
+    status('rendering','正在准备分析视频…',job.name);
+    $('filmProgress').value=0;
+    try{
+      const data=filmProject(song,s.prefs,lyric,opts);
+      const art=opts.cover?await artwork(song):null;
+      // Built-in and previously cached tracks can still be computing key/tempo.
+      while((!song.keys||!song.tempoReady)&&performance.now()-job.time<10000&&active===job&&song===s.track)
+        await new Promise(resolve=>setTimeout(resolve,50));
+      if(active!==job)return;
+      data.track.keys=song.keys||[];
+      data.bpm??=song.bpm;
+      if(art)data.art=await createImageBitmap(art);
+      if(active!==job){data.art?.close();return}
+      const code=[initMusic,initSpectrogram,createMovieMux,placeLabels,createVideoScene,movieAudio,encodeMovie,runMovieWorker]
+        .map(fn=>fn.toString()).join('\n')+'\ninitMusic();initSpectrogram();runMovieWorker();';
+      const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      try{job.worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+      job.worker.onmessage=e=>process(job,e.data).catch(err=>dispose(job,err));
+      job.worker.onerror=e=>dispose(job,Error(e.message||'后台视频编码器停止工作'));
+      job.worker.onmessageerror=()=>dispose(job,Error('视频任务数据传输失败'));
+      job.worker.postMessage(data,data.art?[data.art]:[]);
+    }catch(e){dispose(job,e)}
+  }
+  return {workspace,quick(){
+    if(!available())return;
+    const lyric=lyrics.snapshot();
+    return start(s.track,lyric,defaults(s.track,lyric));
+  }};
+}
+if(typeof module!=='undefined')module.exports=filmProject;
+
+</script>
+<script>
+(() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const {time, note, filteredMidi, at, clamp, prepare} = Music;
@@ -3957,10 +6401,16 @@ initPitchEngine();
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
+  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download});
+  const metronome=createMetronome(audio,soundContext,toast);
+  const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
+    wantsPlay=false;audio.pause();metronome.stopFree();
+  }});
+  const videoWorkspace=videoExport.workspace;
   function setView(stats) {
     if (s.live || editor.hidden===stats) return;
     hideMenus();
@@ -3973,8 +6423,8 @@ initPitchEngine();
     render();
   }
   function showPitch(){ setView(false) }
-  $('pitchView').onclick=showPitch;
-  $('statsView').onclick=()=>setView(true);
+  $('pitchView').onclick=()=>{videoWorkspace.close();showPitch()};
+  $('statsView').onclick=()=>{videoWorkspace.close();setView(true)};
 
   function toast(message, delay=2600) {
     clearTimeout(toastTimeout);
@@ -4007,10 +6457,10 @@ initPitchEngine();
     $('ok').onclick=()=>dialog.close();
   }
   function hideMenus() {
-    for (const id of ['exports','rates']) $(id).hidden = true;
-    for (const id of ['export','speed']) $(id).setAttribute('aria-expanded','false');
+    for (const id of ['exports','rates','metroPanel']) $(id).hidden = true;
+    for (const id of ['export','speed','metro']) $(id).setAttribute('aria-expanded','false');
   }
-  for (const [id,menu] of [['export','exports'],['speed','rates']]) {
+  for (const [id,menu] of [['export','exports'],['speed','rates'],['metro','metroPanel']]) {
     $(id).onclick=()=>{
       const show=$(menu).hidden;
       hideMenus();
@@ -4099,6 +6549,7 @@ initPitchEngine();
   }
   function render() {
     if (!s.track) return;
+    practice.tick();
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
       insights.tick(s.t);
@@ -4133,9 +6584,12 @@ initPitchEngine();
     audio.currentTime=pos;
     audio.playbackRate=audio.defaultPlaybackRate;
     lyrics.load(track);
+    practice.load(track);
+    metronome.load(track);
     overview(false);
     showPitch();
     describe();
+    videoWorkspace.load();
     render();
   }
   async function demo() {
@@ -4143,7 +6597,7 @@ initPitchEngine();
       const previous=s.track;
       try{
         const song=await studio.loadExample();
-        if(s.track===previous && !s.live)useTrack(song,68);
+        if(s.track===previous && !s.live)useTrack(song,song.duration>69?68:0);
         return;
       }catch{
         if(s.track!==previous || s.live)return;
@@ -4154,6 +6608,7 @@ initPitchEngine();
   }
   function seek(to) {
     if(s.live) return;
+    practice.finish();
     const t=clamp(to,0,s.track.duration);
     if (s.b!==null && (t<s.a || t>s.b)) resetAB();
     s.t=t;
@@ -4218,6 +6673,7 @@ initPitchEngine();
   async function play() {
     if (s.live) return;
     if(s.t>=s.track.duration-.005 || s.b!==null && s.t>=s.b) seek(s.b!==null?s.a:0);
+    practice.beforePlay();
     wantsPlay=true;
     const url=currentUrl;
     try { await audio.play() }
@@ -4272,7 +6728,7 @@ initPitchEngine();
   function setVolume(v) {
     slider('volume',v);
     studio.monitor.level();
-    audio.muted=v===0;
+    metronome.reset();
     $('mute').innerHTML=icon(v===0?'muted':'volume');
     $('mute').title=(v===0?'取消静音':'静音')+' (M)';
   }
@@ -4420,9 +6876,17 @@ initPitchEngine();
       const db=s.track.levels[Math.round(f.time/s.track.hop)];
       tip.innerHTML+=' · '+(db<=-120?'−∞':db.toFixed(1))+' dBFS';
     }
+    if(!p.keys && s.take) {
+      const voice=at(s.take,p.t-s.take.offset);
+      if(voice?.value){
+        const diff=n?Math.round((voice.value-n)*100):null;
+        tip.innerHTML+='<br><span class="take-tip">演唱 '+note(voice.value,s.prefs)+' · '+voice.hz.toFixed(1)+' Hz'+
+          (diff==null?'':' · 相差 '+(diff>0?'+':'')+diff+' ct')+'</span>';
+      }
+    }
     tip.hidden=false;
     tip.style.left=clamp(p.x+12,5,s.camera.w-tip.offsetWidth-6)+'px';
-    tip.style.top=(p.y>55?p.y-43:p.y+19)+'px';
+    tip.style.top=(p.y>tip.offsetHeight+12?p.y-tip.offsetHeight-9:p.y+19)+'px';
   };
   plot.onpointerleave=()=>$('tip').hidden=true;
   plot.addEventListener('wheel',e=>{
@@ -4514,6 +6978,7 @@ initPitchEngine();
     const ext=e.target.closest('button')?.dataset.save;
     if(!ext) return;
     hideMenus();
+    if (ext==='mp4')return videoExport.quick();
     if (ext==='png') plot.toBlob(blob=>{if(blob) download(blob,'png')});
     if (ext==='csv') download(Music.csv(s.track,s.prefs),ext);
     if (ext==='mid') download(Music.midiFile(s.track),ext);
@@ -4559,6 +7024,7 @@ initPitchEngine();
     filterControls();
     if(!s.track)return;
     Music.filterBlocks(s.track,s.prefs.minConfidence);
+    practice.refresh();
     pitchSummary();
     render();
   };
@@ -4582,9 +7048,10 @@ initPitchEngine();
                energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
       savePrefs();
       prepareSong(s.track);
+      practice.refresh();
       s.camera=null;
       if(editor.hidden) insights.load(s.track,s.prefs);
-      describe();render();dialog.close();
+      describe();render();videoWorkspace.refresh();dialog.close();
     };
   };
   $('help').onclick=()=>{
@@ -4655,6 +7122,7 @@ initPitchEngine();
     showDialog('实时测音','<p>允许使用麦克风后，唱歌或演奏即可查看音高。录音只保存在当前页面，最长 5 分钟。点击「结束并分析」可以回放和导出，点击「取消」会丢弃这段录音。</p><div class="dialog-buttons"><button class="btn" id="noMic">取消</button><button class="btn primary" id="yesMic"><i data-i="mic"></i>开始测音</button></div>');
     $('noMic').onclick=()=>dialog.close();
     $('yesMic').onclick=async()=>{
+      metronome.stopFree();
       audio.pause();
       const button=$('yesMic');
       button.disabled=true;
@@ -4688,9 +7156,10 @@ initPitchEngine();
 
   document.addEventListener('keydown',e=>{
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();
     if (k==='escape') {
-      if (!$('rates').hidden || !$('exports').hidden) hideMenus();
+      if (!$('metroPanel').hidden || !$('rates').hidden || !$('exports').hidden) hideMenus();
       else if (document.body.classList.contains('focus')) $('expand').click();
       else if (s.a!==null) {resetAB();render()}
       return;

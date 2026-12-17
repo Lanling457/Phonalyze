@@ -8,6 +8,9 @@ fn main() {
 }
 
 #[cfg(windows)]
+mod movie;
+
+#[cfg(windows)]
 mod desktop {
     use std::{
         env,
@@ -52,8 +55,34 @@ mod desktop {
         .body(data.into()).unwrap();
         res.respond(resp);
     }
-    fn save_export(req: Request<Vec<u8>>) -> Result<String, String> {
-        use std::{fs, io::Write};
+    pub(crate) fn export_stem(stem: &str) -> String {
+        let stem: String = stem
+            .chars()
+            .filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c))
+            .take(90)
+            .collect();
+        stem.trim_matches([' ', '.']).to_owned()
+    }
+    fn export_roots(home: &std::path::Path) -> Vec<PathBuf> {
+        let mut roots = Vec::new();
+        if cfg!(feature = "smoke") {
+            // A regular file cannot be used as a directory. Exercise fallback on every export.
+            roots.push(home.join("Phonalyze.exe/Exports"));
+            roots.push(env::temp_dir().join(format!("Phonalyze-test-{}", std::process::id())));
+        } else {
+            if home.join("portable.ini").is_file() {
+                roots.push(home.join("Exports"));
+            }
+            if let Some(dir) = env::var_os("USERPROFILE") {
+                roots.push(PathBuf::from(dir).join("Downloads/Phonalyze"));
+            }
+            if let Some(dir) = env::var_os("LOCALAPPDATA") {
+                roots.push(PathBuf::from(dir).join("Phonalyze/Exports"));
+            }
+        }
+        roots
+    }
+    fn save_export(req: Request<Vec<u8>>, home: &std::path::Path) -> Result<String, String> {
         let bytes = req.into_body();
         let index = bytes
             .iter()
@@ -66,19 +95,26 @@ mod desktop {
         if !matches!(ext, "csv" | "wav" | "zip" | "png" | "mid" | "lrc") || data.is_empty() {
             return Err("无效的导出格式".into());
         }
-        let stem: String = stem
-            .chars()
-            .filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c))
-            .take(90)
-            .collect();
-        let stem = stem.trim_matches([' ', '.']);
-        let root = if cfg!(feature = "smoke") {
-            env::temp_dir().join(format!("Phonalyze-test-{}", std::process::id()))
-        } else {
-            PathBuf::from(env::var_os("USERPROFILE").ok_or("找不到用户目录")?)
-                .join("Downloads/Phonalyze")
-        };
-        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let stem = export_stem(stem);
+        let roots = export_roots(home);
+        let mut errors = Vec::new();
+        for root in roots.into_iter().filter(|p| p.is_absolute()) {
+            match write_export(&root, &stem, ext, data) {
+                Ok(path) => return Ok(path),
+                Err(e) => errors.push(format!("{}（{}）", root.display(), e)),
+            }
+        }
+        Err(format!("没有可写的导出目录。{}", errors.join("、")))
+    }
+
+    fn write_export(
+        root: &std::path::Path,
+        stem: &str,
+        ext: &str,
+        data: &[u8],
+    ) -> std::io::Result<String> {
+        use std::{fs, io::Write};
+        fs::create_dir_all(root)?;
         for i in 0..10000 {
             let suffix = if i == 0 {
                 String::new()
@@ -89,16 +125,16 @@ mod desktop {
             let mut f = match fs::File::create_new(&path) {
                 Ok(file) => file,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.to_string()),
+                Err(e) => return Err(e),
             };
             if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {
                 drop(f);
                 let _ = fs::remove_file(&path);
-                return Err(e.to_string());
+                return Err(e);
             }
             return Ok(path.to_string_lossy().into_owned());
         }
-        Err("同名文件过多".into())
+        Err(std::io::Error::other("同名文件过多"))
     }
     fn handle(req: Request<Vec<u8>>, resp: RequestAsyncResponder, active: Active, home: PathBuf) {
         let path = req.uri().path();
@@ -131,8 +167,34 @@ mod desktop {
                 };
                 thread::spawn(move || reply(resp, 200, mime, bytes));
             }
+            Some("movie") if req.method() == "POST" && path == "/engine/movie/reveal" => {
+                thread::spawn(move || match crate::movie::show_folder() {
+                    Ok(()) => reply(resp, 200, plain, "ok"),
+                    Err(e) => reply(resp, 422, plain, e),
+                });
+            }
+            Some("movie") if req.method() == "POST" && parts.len() == 6 => {
+                let cmd = parts[4].to_owned();
+                let n = parts[5].parse().unwrap_or(usize::MAX);
+                let data = req.into_body();
+                thread::spawn(move || {
+                    match crate::movie::request(id, &cmd, n, &data, export_roots(&home)) {
+                        Ok(path) => reply(resp, 200, plain, path),
+                        Err(e) => reply(resp, 422, plain, e),
+                    }
+                });
+            }
+            #[cfg(feature = "smoke")]
+            Some("video-test") if req.method() == "GET" => {
+                if let Some(file) = env::var_os("PHONALYZE_VIDEO_TEST") {
+                    if let Ok(data) = std::fs::read(file) {
+                        return reply(resp, 200, "audio/mpeg", data);
+                    }
+                }
+                reply(resp, 404, plain, "No test audio")
+            }
             Some("export") if req.method() == "POST" => {
-                thread::spawn(move || match save_export(req) {
+                thread::spawn(move || match save_export(req, &home) {
                     Ok(path) => reply(resp, 200, plain, path),
                     Err(err) => reply(resp, 422, plain, err),
                 });
@@ -292,11 +354,26 @@ mod desktop {
         let builder = {
             let proxy = event_loop.create_proxy();
             let timer = proxy.clone();
+            let song = env::var_os("PHONALYZE_VIDEO_TEST").map(PathBuf::from);
+            let timeout = if song.is_some() { 7200 } else { 300 };
+            let name = song
+                .as_deref()
+                .and_then(|p| p.file_name())
+                .map(|p| p.to_string_lossy());
+            let clip = env::var("PHONALYZE_VIDEO_CLIP")
+                .ok()
+                .and_then(|v| serde_json::from_str::<[f64; 2]>(&v).ok());
+            let test = format!(
+                "window.videoTestSong={};window.videoTestClip={};",
+                serde_json::to_string(&name).unwrap(),
+                serde_json::to_string(&clip).unwrap()
+            );
             thread::spawn(move || {
-                thread::sleep(std::time::Duration::from_secs(150));
+                thread::sleep(std::time::Duration::from_secs(timeout));
                 let _ = timer.send_event("FAIL timeout".into());
             });
             builder
+                .with_initialization_script(test)
                 .with_initialization_script(include_str!("../tests/webview-smoke.js"))
                 .with_ipc_handler(move |msg| {
                     let _ = proxy.send_event(msg.into_body());
@@ -330,7 +407,10 @@ mod desktop {
                 Event::WindowEvent {
                     event: WindowEvent::CloseRequested,
                     ..
-                } => *flow = ControlFlow::Exit,
+                } => {
+                    crate::movie::shutdown();
+                    *flow = ControlFlow::Exit
+                }
                 #[cfg(not(feature = "smoke"))]
                 Event::UserEvent(msg) if msg == "workspace-ready" => {
                     window.set_visible(true);

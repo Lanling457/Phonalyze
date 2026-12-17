@@ -9,11 +9,11 @@
       if(!response.ok)throw Error('示例资源加载失败');
       return response;
     };
-    const name='爱我还是他 - 陶喆';
     const [data,body]=await Promise.all([
-      fetchPart('song').then(r=>r.blob()).then(blob=>decode(new File([blob],name+'.mp3',{type:'audio/mpeg'}))),
+      fetchPart('song').then(r=>r.blob()).then(blob=>decode(new File([blob],'示例音频.mp3',{type:'audio/mpeg'}))),
       fetchPart('analysis').then(r=>r.arrayBuffer())
     ]);
+    const name=[data.title,data.artist].filter(Boolean).join(' - ')||data.name;
     const info=unpack(body);
     if(!info.voice || Math.abs(info.voice.length-data.samples.length)>2304)throw Error('示例音轨长度不符');
     if(info.voice.length!==data.samples.length){
@@ -21,13 +21,13 @@
       aligned.set(info.voice.subarray(0,aligned.length));info.voice=aligned;
     }
     Object.assign(example,{name,duration:data.duration,thumb:data.thumb});
-    return {...data,...info,builtin:true,mode:'mdx'};
+    return {...data,...info,name,builtin:true,mode:'mdx'};
   }
   function unpack(body){
     const size=new DataView(body).getUint32(0,true);
     const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
     const voice=info.has_voice?new Float32Array(body,4+size):null;
-    return {frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+    return {chroma:info.chroma,frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
   }
   let modelReady=!!native?.mdx,installing=false;
   const modes={mdx:'AI 人声分离',dsp:'快速分离',dry:'原音分析',web:'原音分析'};
@@ -76,9 +76,9 @@
       tx.onabort=()=>{detach();fail(signal?.reason||tx.error)};
       try{
         if(item){
-          const {name,duration,original,mode,sampleRate,frames,hop,voice,elapsed}=item;
+          const {name,duration,original,mode,sampleRate,chroma,frames,hop,voice,elapsed}=item;
           tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,frames,hop,voice,elapsed,pitchRevision},key);
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,chroma,frames,hop,voice,elapsed,pitchRevision},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -119,7 +119,7 @@
   async function decode(file) {
     const decoder=new OfflineAudioContext(1,1,44100);
     const bytes=await file.arrayBuffer();
-    const {embedded,cover}=readId3(bytes);
+    const {embedded,cover,title,artist}=readId3(bytes);
     const [buffer,images]=await Promise.all([decoder.decodeAudioData(bytes),artwork(cover)]);
     const channels=buffer.numberOfChannels;
     const samples=new Float32Array(buffer.length);
@@ -128,7 +128,7 @@
       for(let i=0; i<samples.length; i++) samples[i]+=channel[i]/channels;
     }
     const ext=file.name.match(/\.([\da-z]{1,6})$/i);
-    return {name:baseName(file)||file.name,original:file,embedded,...images,format:ext?ext[1].toUpperCase():'音频',
+    return {name:baseName(file)||file.name,original:file,embedded,title,artist,...images,format:ext?ext[1].toUpperCase():'音频',
             channels,samples,buffer,sampleRate:buffer.sampleRate,duration:buffer.duration};
   }
 
@@ -169,19 +169,35 @@
   // Previewing a stem preserves the original media as the master clock, so
   // video, lyrics and seeking continue to use the same timeline.
   function createMonitor(audio,volume) {
-    const player=new Audio();
+    const player=$('stemAudio'), take=$('takeAudio');
     let url=null,track,stem='mix';
+    let referenceLevel=1,takeLevel=0;
     const group=$('stems');
     function level() {
-      audio.volume=stem==='mix'?volume():0;
-      player.volume=volume();
+      // Apply the same reference gain to the original and either selected stem.
+      // Master volume/mute and stem changes must never undo a solo selection.
+      const master=volume();
+      // Keep the timeline running silently, and stop unused reference decoders.
+      audio.muted=stem!=='mix'||!master||!referenceLevel;
+      player.muted=stem==='mix'||!master||!referenceLevel;
+      take.muted=!master||!takeLevel;
+      audio.volume=stem==='mix'?master*referenceLevel:0;
+      player.volume=stem==='mix'?0:master*referenceLevel;
+      take.volume=master*takeLevel;
+      if(player.muted)player.pause();
+      else if(player.paused && !audio.seeking)play();
+    }
+    function mix(reference,own) {
+      referenceLevel=reference;
+      takeLevel=own;
+      level();
     }
     function sync(force=false) {
-      if(stem==='mix') return;
+      if(player.muted || stem==='mix') return;
       if(force||Math.abs(player.currentTime-audio.currentTime)>.085) player.currentTime=audio.currentTime;
     }
     function play(){
-      if(stem==='mix'||audio.paused)return;
+      if(player.muted||stem==='mix'||audio.paused)return;
       sync(true);
       player.playbackRate=audio.playbackRate;
       player.play().catch(e=>{if(e.name!=='AbortError') switchTo('mix')});
@@ -201,7 +217,6 @@
       if(which!=='mix') {
         url=URL.createObjectURL(wav(which));
         player.src=url;
-        play();
       }else {player.removeAttribute('src');player.load()}
       level();
       for(const b of group.children) b.setAttribute('aria-pressed',b.dataset.stem===which);
@@ -212,7 +227,7 @@
     audio.addEventListener('ratechange',()=>{player.playbackRate=audio.playbackRate});
     audio.addEventListener('timeupdate',()=>sync());
     group.onclick=e=>{if(e.target.dataset.stem)switchTo(e.target.dataset.stem)};
-    return {level,wav,load(song){
+    return {level,mix,switchTo,wav,load(song){
       switchTo('mix');track=song;
       group.hidden=!song.voice;
       const name=song.demo?'主旋律':'人声';
@@ -444,6 +459,6 @@
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,enqueue,storePosition,loadExample,isBusy:()=>busy};
+    return {monitor,run,decode,enqueue,storePosition,loadExample,isBusy:()=>busy,modelReady:()=>modelReady};
   };
 })();

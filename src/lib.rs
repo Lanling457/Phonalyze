@@ -1,3 +1,4 @@
+mod chroma;
 pub mod mdx;
 pub mod pitch;
 pub mod separate;
@@ -8,6 +9,7 @@ use std::{path::Path, time::Instant};
 #[derive(Serialize)]
 struct ResultInfo {
     frames: Vec<pitch::Frame>,
+    chroma: Vec<[f32; 12]>,
     hop: f64,
     elapsed_ms: u128,
     has_voice: bool,
@@ -63,12 +65,17 @@ pub fn process(
     };
     let frames = if mode != "dry" {
         pitch::vocals(&signal, left, right, rate, &mut |v| {
-            progress(split + v * (1. - split))
+            progress(split + v * (0.94 - split))
         })?
     } else {
-        pitch::analyze(&signal, rate, progress)?
+        pitch::analyze(&signal, rate, &mut |v| progress(0.94 * v))?
     };
+    let chroma = chroma::extract(left, right, rate, &mut |v| progress(0.94 + 0.06 * v))?;
+    if !progress(1.) {
+        return Err("分析已取消".into());
+    }
     let info = ResultInfo {
+        chroma,
         frames,
         hop: pitch::HOP,
         elapsed_ms: start.elapsed().as_millis(),

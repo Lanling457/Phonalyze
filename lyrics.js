@@ -169,7 +169,7 @@
     parse, activeIndex, exportLrc, distribute, markLine, decode, practice
   };
 
-  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download}) {
+  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download, onChange}) {
     const $ = id => document.getElementById(id);
     const strip = $('lyricStrip'), button = $('lyrics'), media = $('media');
     const panel = document.createElement('dialog');
@@ -226,6 +226,7 @@
       $('lyStatus').hidden = !text;
     }
     function persist() {
+      onChange?.(track);
       // An open song can be removed from the library while it is playing.
       if (!key || (!track.demo && !track.builtin && !track.saved)) return;
       try {
@@ -512,6 +513,7 @@
       const r = panel.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
-    return {load, tick, importFile, attachFile, toggle, hide};
+    return {load, tick, importFile, attachFile, toggle, hide,
+      snapshot:()=>({lines,delay,visible})};
   };
 })();

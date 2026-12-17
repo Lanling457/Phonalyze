@@ -68,6 +68,7 @@
     const count = Math.max(3, Math.ceil((peak - 1e-9) / step));
     return {step, count, max:step * count};
   }
+  globalThis.summarizePitch=summarize;
   if (typeof module !== 'undefined') module.exports = {summarize, scale};
 
   const barsIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6" aria-hidden="true"><path d="M3 19v-5m6 5V5m6 14V9m6 10v-8"/></svg>';

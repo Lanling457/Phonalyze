@@ -94,11 +94,26 @@
       p+=size;
       const kind={USLT:'plain',ULT:'plain',SYLT:'sync',SLT:'sync',TXXX:'custom',TXX:'custom'}[id];
       const art=id==='APIC'||id==='PIC';
-      if((!kind&&!art) || !size || size>(art?16777216:2097152) || f&(v===4?12:192))continue;
+      const label={TIT2:'title',TT2:'title',TPE1:'artist',TP1:'artist'}[id];
+      if((!kind&&!art&&!label) || !size || size>(art?16777216:2097152) || f&(v===4?12:192))continue;
       if(v===4 && ((flags&128)||(f&2)))b=unstuff(b);
       if(f&(v===4?64:32))b=b.subarray(1);
       if(v===4 && f&1)b=b.subarray(4);
       try {
+        if(label && b[0]<=3 && b.length<16384){
+          const enc=['utf-8','utf-16le','utf-16be','utf-8'][b[0]];
+          const bytes=b.subarray(1);
+          let text;
+          try{
+            text=new TextDecoder(b[0]===1&&b[1]===254?'utf-16be':enc,{fatal:true}).decode(bytes);
+          }catch{
+            if(b[0]!==0)continue;
+            text=new TextDecoder('windows-1252').decode(bytes);
+          }
+          text=text.replace(/\0+/g,' / ').replace(/( \/ )+$/,'').trim();
+          if(text)result[label]=text;
+          continue;
+        }
         if(art){
           const image=picture(b,v===2);
           if(image && image.rank>artRank){result.cover=image.blob;artRank=image.rank;}
