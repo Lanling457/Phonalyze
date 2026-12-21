@@ -315,6 +315,35 @@ progress { width:100%; height:9px }
   .visual { min-height:270px }
 }
 
+/* KTV preset & online reference fetcher */
+#ktvPreset { height:26px; padding:0 10px; font-size:12px; border-radius:999px; border:1px solid #3c3d4d; color:#c8c9d8; background:#ffffff06 }
+#ktvPreset:hover { color:#fff; border-color:#5a5b6e }
+#ktvPreset[aria-pressed=true] { color:#201638; background:var(--lav); border-color:transparent; font-weight:600 }
+#engine.need-model span { background:#ffbe55; box-shadow:0 0 8px #ffbe5566 }
+#onlineImport { gap:6px; padding:0 12px }
+.fetch-status { padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:#14151d; font-size:13px; color:var(--muted); margin-bottom:12px; line-height:1.5 }
+.fetch-status.ok { border-color:#5cead755; color:#9ef7e8 }
+.fetch-status.warn { border-color:#ffb85c66; color:#ffd08a }
+.fetch-status small { display:inline-block; margin-top:4px; color:#c6c7d6; font-family:Consolas,monospace; font-size:12px; user-select:text }
+.fetch-paths { margin-bottom:14px; border:1px solid var(--border); border-radius:9px; padding:8px 12px; background:#14151b }
+.fetch-paths summary { cursor:pointer; font-size:12px; color:var(--muted) }
+.fetch-paths .pref { margin-top:8px }
+.fetch-paths input { flex:1; min-width:0; max-width:340px; padding:6px 10px; border-radius:7px; border:1px solid var(--line); background:#0f1016; cursor:text; font-size:12px }
+.fetch-section { margin-top:14px }
+.fetch-section h3 { font-size:13px; font-weight:600; color:#dcddef; margin-bottom:8px }
+.fetch-row { display:flex; gap:8px }
+.fetch-row input { flex:1; min-width:0; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#12131a; cursor:text; user-select:text }
+.fetch-row input:focus { border-color:var(--lav); outline:none }
+.fetch-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:240px; overflow:auto; font-size:13px; color:var(--muted) }
+.fetch-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#181923 }
+.fetch-item:hover { border-color:#4b4668 }
+.fetch-meta { min-width:0; flex:1 }
+.fetch-meta b { display:block; color:var(--fg); font-size:13px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.fetch-meta small { display:block; margin-top:2px; font-size:12px; color:var(--muted) }
+.fetch-job { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid #43395d; background:#211e30; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--lav) }
+.fetch-job progress { flex:1 }
+@media(max-width:760px) { #onlineImport span { display:none } #onlineImport { padding:0 9px } }
+
 </style>
   <style>
 body.listening #lyricStrip,body.listening #lyrics { display:none }
@@ -1180,6 +1209,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
       <div class="actions">
         <button id="engine" title="选择导入时使用的分析引擎" hidden><span></span><b></b><i data-i="chevron"></i></button>
         <button class="btn mic" id="live" title="用麦克风实时检测音高"><i data-i="mic"></i><span>实时测音</span></button>
+        <button class="btn" id="onlineImport" title="搜 B站原唱候选或粘贴视频链接提取音轨" hidden><i data-i="search"></i><span>在线原唱</span></button>
         <button class="btn primary" id="import" title="选择一个或多个音频、视频或歌词文件"><i data-i="upload"></i>导入音频</button>
         <span class="divider"></span>
         <button class="icon-btn" id="settings" title="分析设置"><i data-i="settings"></i></button>
@@ -1282,6 +1312,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
           <input id="minConfidence" type="range" min="0" max="100" step="1" value="0">
           <output id="threshold" for="minConfidence">0%</output>
           <button id="showConfidence" aria-pressed="false" title="在轨迹上标注每个音符的平均置信度"><span>%</span>标注</button>
+          <button id="ktvPreset" aria-pressed="false" title="一键应用 KTV 带伴奏参数：AI 人声分离 + 80 Hz 低音过滤 + 35% 置信度门限">KTV 预设</button>
         </div>
         <div class="tools">
           <button role="switch" aria-checked="true" id="spectrum"><span></span>频谱图</button>
@@ -3925,7 +3956,12 @@ initMusic();
     const shelf=$('shelf');
     let busy=false,rev=0;
     $('engine').hidden=!native;
-    function labelMode(){ $('engine').querySelector('b').textContent=modes[mode]; }
+    function labelMode(){
+      const needModel=!!native && !modelReady;
+      $('engine').querySelector('b').textContent=needModel && mode==='dsp'?'快速分离 · 可装AI':modes[mode];
+      $('engine').classList.toggle('need-model',needModel);
+      $('engine').title=needModel?'点击安装 AI 人声分离模型（带伴奏歌曲推荐）':'选择导入时使用的分析引擎';
+    }
     function choose(id){
       mode=id;labelMode();
       try{localStorage.setItem(storeKey,id)}catch{}
@@ -4142,7 +4178,7 @@ initMusic();
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,decode,enqueue,storePosition,loadExample,isBusy:()=>busy,modelReady:()=>modelReady};
+    return {monitor,run,decode,enqueue,storePosition,loadExample,offerDownload,choose,mode:()=>mode,isBusy:()=>busy,modelReady:()=>modelReady};
   };
 })();
 
@@ -6384,6 +6420,236 @@ if(typeof module!=='undefined')module.exports=filmProject;
 </script>
 <script>
 (() => {
+  const $ = id => document.getElementById(id);
+  const storeKey = 'phonalyze-fetch-tools';
+  const native = window.phonalyzeDesktop;
+
+  function loadPaths() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storeKey) || '{}');
+      return { ytdlp: String(parsed.ytdlp || ''), ffmpeg: String(parsed.ffmpeg || '') };
+    } catch {
+      return { ytdlp: '', ffmpeg: '' };
+    }
+  }
+  function savePaths(paths) {
+    try { localStorage.setItem(storeKey, JSON.stringify(paths)); } catch { /* optional */ }
+  }
+  function guessSongQuery(name) {
+    if (!name || name === '暮色回声' || name === '麦克风录音' || name === '实时测音') return '';
+    return String(name)
+      .replace(/\s*[-_]\s*(ktv|翻唱|录音|现场|伴奏|cover|live|demo)\s*$/i, '')
+      .replace(/\s*[([【（](ktv|翻唱|录音|现场|伴奏|cover|live|demo|纯享)[)\]】）]\s*/gi, ' ')
+      .trim();
+  }
+  function formatDuration(sec) {
+    if (!Number.isFinite(sec) || sec <= 0) return '时长未知';
+    const total = Math.round(sec);
+    const m = Math.floor(total / 60), s = total % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function headers() {
+    return { 'X-Phonalyze': '1', 'Content-Type': 'application/json' };
+  }
+
+  globalThis.createOnlineFetch = function ({ s, studio, showDialog, toast, dialog }) {
+    const btn = $('onlineImport');
+    if (!native || !btn) return { open() {} };
+    btn.hidden = false;
+
+    let busy = false;
+
+    async function checkTools(paths) {
+      const res = await fetch('/engine/fetch/check', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify(paths)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function open() {
+      if (s.live) return toast('请先结束当前实时测音');
+      const paths = loadPaths();
+      const guessed = guessSongQuery(s.track?.name);
+      showDialog(
+        '在线原唱 · 搜 B站 / 视频链接',
+        `<div class="fetch-status" id="fetchStatus">正在检测 yt-dlp 与 ffmpeg…</div>
+        <details class="fetch-paths" id="fetchPathsBox">
+          <summary>工具路径设置（可选）</summary>
+          <label class="pref">yt-dlp 路径<input id="fetchYtdlp" placeholder="留空自动从系统 PATH 查找"></label>
+          <label class="pref">ffmpeg 路径<input id="fetchFfmpeg" placeholder="留空自动从系统 PATH 查找"></label>
+          <div class="dialog-buttons"><button class="btn" id="fetchRecheck">保存并重新检测</button></div>
+        </details>
+        <section class="fetch-section">
+          <h3>搜 B站原唱候选</h3>
+          <div class="fetch-row">
+            <input id="fetchQuery" placeholder="输入歌名（如：爱我还是他 陶喆）" autocomplete="off">
+            <button class="btn primary" id="fetchSearch">搜索</button>
+          </div>
+          <div id="fetchList" class="fetch-list"></div>
+        </section>
+        <section class="fetch-section">
+          <h3>直接粘贴视频链接（兜底）</h3>
+          <div class="fetch-row">
+            <input id="fetchUrl" placeholder="https://www.bilibili.com/video/BV..." autocomplete="off">
+            <button class="btn" id="fetchByUrl">提取分析</button>
+          </div>
+        </section>
+        <div id="fetchJob" class="fetch-job" hidden>
+          <span id="fetchJobText">正在提取音轨…</span>
+          <progress max="1"></progress>
+          <button class="btn" id="fetchCancel">取消</button>
+        </div>`
+      );
+
+      $('fetchYtdlp').value = paths.ytdlp;
+      $('fetchFfmpeg').value = paths.ffmpeg;
+      $('fetchQuery').value = guessed;
+
+      const statusEl = $('fetchStatus');
+      const listEl = $('fetchList');
+      const jobEl = $('fetchJob');
+      const jobText = $('fetchJobText');
+      let toolsOk = false;
+
+      async function refreshStatus() {
+        const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
+        savePaths(cur);
+        statusEl.textContent = '正在检测本机工具…';
+        statusEl.className = 'fetch-status';
+        try {
+          const st = await checkTools(cur);
+          toolsOk = !!st.ytdlp?.ok;
+          const parts = [];
+          parts.push(st.ytdlp?.ok ? 'yt-dlp ✓ ' + st.ytdlp.version : 'yt-dlp ✗ 未检测到');
+          parts.push(st.ffmpeg?.ok ? 'ffmpeg ✓' : 'ffmpeg ✗ 未检测到（将尝试直下 M4A/WebM）');
+          statusEl.textContent = parts.join('　·　');
+          statusEl.classList.toggle('ok', st.ytdlp?.ok && st.ffmpeg?.ok);
+          statusEl.classList.toggle('warn', !st.ytdlp?.ok);
+          if (!st.ytdlp?.ok) {
+            const hint = document.createElement('small');
+            hint.textContent = '可在 PowerShell 执行：winget install --source winget yt-dlp.yt-dlp Gyan.FFmpeg';
+            statusEl.append(document.createElement('br'), hint);
+            $('fetchPathsBox').open = true;
+          }
+        } catch (err) {
+          toolsOk = false;
+          statusEl.className = 'fetch-status warn';
+          statusEl.textContent = '检测失败：' + (err.message || err);
+        }
+      }
+
+      function setBusy(on, text = '正在提取音轨…') {
+        busy = on;
+        if (!dialog.open || !$('fetchJob')) return;
+        jobEl.hidden = !on;
+        jobText.textContent = text;
+        for (const id of ['fetchSearch', 'fetchByUrl', 'fetchRecheck']) {
+          const el = $(id);
+          if (el) el.disabled = on;
+        }
+        listEl.querySelectorAll('button').forEach(b => { b.disabled = on; });
+      }
+
+      async function extract(url, titleHint) {
+        if (busy) return;
+        const cleanUrl = String(url || '').trim();
+        if (!cleanUrl) return toast('请输入有效的视频链接');
+        const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
+        setBusy(true, '正在提取音轨，请稍候…');
+        try {
+          const res = await fetch('/engine/fetch/download', {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ url: cleanUrl, title: titleHint || '', ...cur })
+          });
+          if (!res.ok) throw new Error(await res.text());
+          const encodedName = res.headers.get('X-Fetch-Filename') || 'online-reference.m4a';
+          const filename = decodeURIComponent(encodedName);
+          const mime = res.headers.get('Content-Type') || 'audio/mp4';
+          const blob = await res.blob();
+          const file = new File([blob], filename, { type: mime });
+          if (dialog.open) dialog.close();
+          toast('已获取 ' + filename + '，开始分析…', 3500);
+          studio.enqueue([file]);
+        } catch (err) {
+          const msg = err.message || '提取失败';
+          if (msg.includes('取消')) toast('已取消提取');
+          else toast(msg, 6000);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function search() {
+        if (busy) return;
+        const q = $('fetchQuery').value.trim();
+        if (!q) return toast('请先输入歌名或关键词');
+        if (!toolsOk) return toast('请先安装 yt-dlp 或指定正确路径', 4500);
+        const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
+        listEl.textContent = '正在搜索 B站…';
+        $('fetchSearch').disabled = true;
+        try {
+          const res = await fetch('/engine/fetch/search', {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ query: q, limit: 5, ytdlp: cur.ytdlp })
+          });
+          if (!res.ok) throw new Error(await res.text());
+          const data = await res.json();
+          const items = Array.isArray(data.items) ? data.items : [];
+          if (!items.length) {
+            listEl.textContent = '没有找到相关结果，试试更完整的歌名和歌手。';
+            return;
+          }
+          listEl.replaceChildren(...items.map(item => {
+            const row = document.createElement('div');
+            row.className = 'fetch-item';
+            const info = document.createElement('div');
+            info.className = 'fetch-meta';
+            const title = document.createElement('b');
+            title.textContent = item.title;
+            title.title = item.title;
+            const sub = document.createElement('small');
+            sub.textContent = item.uploader + ' · ' + formatDuration(item.duration);
+            info.append(title, sub);
+            const pick = document.createElement('button');
+            pick.className = 'btn';
+            pick.textContent = '提取分析';
+            pick.onclick = () => extract(item.url, item.title);
+            row.append(info, pick);
+            return row;
+          }));
+        } catch (err) {
+          listEl.textContent = '搜索失败：' + (err.message || err);
+        } finally {
+          if ($('fetchSearch')) $('fetchSearch').disabled = busy;
+        }
+      }
+
+      $('fetchRecheck').onclick = refreshStatus;
+      $('fetchSearch').onclick = search;
+      $('fetchQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+      $('fetchByUrl').onclick = () => extract($('fetchUrl').value, $('fetchQuery').value);
+      $('fetchUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); extract($('fetchUrl').value, $('fetchQuery').value); } };
+      $('fetchCancel').onclick = () => {
+        jobText.textContent = '正在取消…';
+        fetch('/engine/fetch/cancel', { method: 'POST', headers: { 'X-Phonalyze': '1' } }).catch(() => {});
+      };
+
+      refreshStatus();
+    }
+
+    btn.onclick = open;
+    return { open };
+  };
+})();
+
+</script>
+<script>
+(() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const {time, note, filteredMidi, at, clamp, prepare} = Music;
@@ -6394,7 +6660,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,ktvPreset:false,ktvPrev:null};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -6411,6 +6677,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
+  createOnlineFetch({s,studio,showDialog,toast,dialog});
   function setView(stats) {
     if (s.live || editor.hidden===stats) return;
     hideMenus();
@@ -7011,8 +7278,36 @@ if(typeof module!=='undefined')module.exports=filmProject;
     slider('minConfidence',s.prefs.minConfidence);
     $('threshold').textContent=s.prefs.minConfidence+'%';
     $('showConfidence').setAttribute('aria-pressed',s.prefs.showConfidence);
+    $('ktvPreset').setAttribute('aria-pressed',!!s.prefs.ktvPreset);
+  }
+  function applyKtvPreset(on) {
+    let promptModel=false;
+    if(on) {
+      const prev={cutoff:s.prefs.cutoff,minConfidence:s.prefs.minConfidence};
+      s.prefs={...s.prefs,ktvPreset:true,ktvPrev:prev,cutoff:80,minConfidence:35};
+      if(window.phonalyzeDesktop) {
+        if(studio.modelReady()) studio.choose('mdx');
+        else promptModel=true;
+      }
+      toast(promptModel?'已开启 KTV 过滤预设（80 Hz / 35%），请按提示启用 AI 人声分离':'已开启 KTV 预设：AI 人声分离 + 80 Hz 低音过滤 + 35% 置信度',3800);
+    } else {
+      const prev=s.prefs.ktvPrev||{cutoff:0,minConfidence:0};
+      s.prefs={...s.prefs,ktvPreset:false,ktvPrev:null,cutoff:prev.cutoff,minConfidence:prev.minConfidence};
+      toast('已关闭 KTV 预设并恢复原参数');
+    }
+    savePrefs();
+    filterControls();
+    if(s.track) {
+      prepareSong(s.track);
+      practice.refresh();
+      s.camera=null;
+      if(editor.hidden) insights.load(s.track,s.prefs);
+      describe();render();videoWorkspace.refresh();
+    }
+    if(promptModel) studio.offerDownload();
   }
   filterControls();
+  $('ktvPreset').onclick=()=>applyKtvPreset(!s.prefs.ktvPreset);
   $('showConfidence').onclick=()=>{
     s.prefs={...s.prefs,showConfidence:!s.prefs.showConfidence};
     filterControls();
@@ -7020,7 +7315,8 @@ if(typeof module!=='undefined')module.exports=filmProject;
     render();
   };
   $('minConfidence').oninput=()=>{
-    s.prefs={...s.prefs,minConfidence:+$('minConfidence').value};
+    const next=+$('minConfidence').value;
+    s.prefs={...s.prefs,minConfidence:next,ktvPreset:s.prefs.ktvPreset&&s.prefs.cutoff>=80&&next>0};
     filterControls();
     if(!s.track)return;
     Music.filterBlocks(s.track,s.prefs.minConfidence);
@@ -7043,10 +7339,13 @@ if(typeof module!=='undefined')module.exports=filmProject;
     fill(s.prefs);
     $('reset').onclick=()=>fill(defaults);
     $('apply').onclick=()=>{
+      const nextCutoff=+$('cutoff').value;
       s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
                smoothing:+$('smoothing').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
+               energy:$('energy').checked,cutoff:nextCutoff,remember:$('remember').checked,
+               ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&s.prefs.minConfidence>0};
       savePrefs();
+      filterControls();
       prepareSong(s.track);
       practice.refresh();
       s.camera=null;

@@ -31,6 +31,7 @@
   <script defer src="video-worker.js"></script>
   <script defer src="video-studio.js"></script>
   <script defer src="video.js"></script>
+  <script defer src="fetch.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -53,6 +54,7 @@
       <div class="actions">
         <button id="engine" title="选择导入时使用的分析引擎" hidden><span></span><b></b><i data-i="chevron"></i></button>
         <button class="btn mic" id="live" title="用麦克风实时检测音高"><i data-i="mic"></i><span>实时测音</span></button>
+        <button class="btn" id="onlineImport" title="搜 B站原唱候选或粘贴视频链接提取音轨" hidden><i data-i="search"></i><span>在线原唱</span></button>
         <button class="btn primary" id="import" title="选择一个或多个音频、视频或歌词文件"><i data-i="upload"></i>导入音频</button>
         <span class="divider"></span>
         <button class="icon-btn" id="settings" title="分析设置"><i data-i="settings"></i></button>
@@ -155,6 +157,7 @@
           <input id="minConfidence" type="range" min="0" max="100" step="1" value="0">
           <output id="threshold" for="minConfidence">0%</output>
           <button id="showConfidence" aria-pressed="false" title="在轨迹上标注每个音符的平均置信度"><span>%</span>标注</button>
+          <button id="ktvPreset" aria-pressed="false" title="一键应用 KTV 带伴奏参数：AI 人声分离 + 80 Hz 低音过滤 + 35% 置信度门限">KTV 预设</button>
         </div>
         <div class="tools">
           <button role="switch" aria-checked="true" id="spectrum"><span></span>频谱图</button>

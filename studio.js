@@ -242,7 +242,12 @@
     const shelf=$('shelf');
     let busy=false,rev=0;
     $('engine').hidden=!native;
-    function labelMode(){ $('engine').querySelector('b').textContent=modes[mode]; }
+    function labelMode(){
+      const needModel=!!native && !modelReady;
+      $('engine').querySelector('b').textContent=needModel && mode==='dsp'?'快速分离 · 可装AI':modes[mode];
+      $('engine').classList.toggle('need-model',needModel);
+      $('engine').title=needModel?'点击安装 AI 人声分离模型（带伴奏歌曲推荐）':'选择导入时使用的分析引擎';
+    }
     function choose(id){
       mode=id;labelMode();
       try{localStorage.setItem(storeKey,id)}catch{}
@@ -459,6 +464,6 @@
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,decode,enqueue,storePosition,loadExample,isBusy:()=>busy,modelReady:()=>modelReady};
+    return {monitor,run,decode,enqueue,storePosition,loadExample,offerDownload,choose,mode:()=>mode,isBusy:()=>busy,modelReady:()=>modelReady};
   };
 })();

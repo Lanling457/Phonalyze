@@ -305,3 +305,32 @@ progress { width:100%; height:9px }
 @media(max-height:670px) and (min-width:761px) {
   .visual { min-height:270px }
 }
+
+/* KTV preset & online reference fetcher */
+#ktvPreset { height:26px; padding:0 10px; font-size:12px; border-radius:999px; border:1px solid #3c3d4d; color:#c8c9d8; background:#ffffff06 }
+#ktvPreset:hover { color:#fff; border-color:#5a5b6e }
+#ktvPreset[aria-pressed=true] { color:#201638; background:var(--lav); border-color:transparent; font-weight:600 }
+#engine.need-model span { background:#ffbe55; box-shadow:0 0 8px #ffbe5566 }
+#onlineImport { gap:6px; padding:0 12px }
+.fetch-status { padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:#14151d; font-size:13px; color:var(--muted); margin-bottom:12px; line-height:1.5 }
+.fetch-status.ok { border-color:#5cead755; color:#9ef7e8 }
+.fetch-status.warn { border-color:#ffb85c66; color:#ffd08a }
+.fetch-status small { display:inline-block; margin-top:4px; color:#c6c7d6; font-family:Consolas,monospace; font-size:12px; user-select:text }
+.fetch-paths { margin-bottom:14px; border:1px solid var(--border); border-radius:9px; padding:8px 12px; background:#14151b }
+.fetch-paths summary { cursor:pointer; font-size:12px; color:var(--muted) }
+.fetch-paths .pref { margin-top:8px }
+.fetch-paths input { flex:1; min-width:0; max-width:340px; padding:6px 10px; border-radius:7px; border:1px solid var(--line); background:#0f1016; cursor:text; font-size:12px }
+.fetch-section { margin-top:14px }
+.fetch-section h3 { font-size:13px; font-weight:600; color:#dcddef; margin-bottom:8px }
+.fetch-row { display:flex; gap:8px }
+.fetch-row input { flex:1; min-width:0; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#12131a; cursor:text; user-select:text }
+.fetch-row input:focus { border-color:var(--lav); outline:none }
+.fetch-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:240px; overflow:auto; font-size:13px; color:var(--muted) }
+.fetch-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#181923 }
+.fetch-item:hover { border-color:#4b4668 }
+.fetch-meta { min-width:0; flex:1 }
+.fetch-meta b { display:block; color:var(--fg); font-size:13px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.fetch-meta small { display:block; margin-top:2px; font-size:12px; color:var(--muted) }
+.fetch-job { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid #43395d; background:#211e30; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--lav) }
+.fetch-job progress { flex:1 }
+@media(max-width:760px) { #onlineImport span { display:none } #onlineImport { padding:0 9px } }

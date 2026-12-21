@@ -9,6 +9,8 @@ fn main() {
 
 #[cfg(windows)]
 mod movie;
+#[cfg(windows)]
+mod fetch;
 
 #[cfg(windows)]
 mod desktop {
@@ -53,6 +55,21 @@ mod desktop {
         .header("X-Content-Type-Options","nosniff")
         .header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'self'; img-src data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
         .body(data.into()).unwrap();
+        res.respond(resp);
+    }
+    fn reply_download(
+        res: RequestAsyncResponder,
+        content_type: &str,
+        filename: &str,
+        data: Vec<u8>,
+    ) {
+        let resp=Response::builder().status(200)
+        .header("Content-Type",content_type)
+        .header("X-Fetch-Filename", crate::fetch::percent_encode(filename))
+        .header("Cache-Control","no-store")
+        .header("X-Content-Type-Options","nosniff")
+        .header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'self'; img-src data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        .body(data).unwrap();
         res.respond(resp);
     }
     pub(crate) fn export_stem(stem: &str) -> String {
@@ -192,6 +209,83 @@ mod desktop {
                     }
                 }
                 reply(resp, 404, plain, "No test audio")
+            }
+            Some("fetch") if req.method() == "POST" => {
+                static FETCH_BUSY: AtomicBool = AtomicBool::new(false);
+                static FETCH_CANCEL: AtomicBool = AtomicBool::new(false);
+                match parts.get(3).copied() {
+                    Some("check") => {
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let status = crate::fetch::check_tools(
+                                val.get("ytdlp").and_then(|v| v.as_str()),
+                                val.get("ffmpeg").and_then(|v| v.as_str()),
+                            );
+                            let json = serde_json::to_vec(&status).unwrap_or_else(|_| b"{}".to_vec());
+                            reply(resp, 200, "application/json; charset=utf-8", json);
+                        });
+                    }
+                    Some("search") => {
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
+                            let limit = val
+                                .get("limit")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(5) as usize;
+                            let ytdlp = val.get("ytdlp").and_then(|v| v.as_str());
+                            match crate::fetch::search_bilibili(query, limit, ytdlp) {
+                                Ok(items) => {
+                                    let json = serde_json::to_vec(&serde_json::json!({ "items": items }))
+                                        .unwrap_or_else(|_| b"{\"items\":[]}".to_vec());
+                                    reply(resp, 200, "application/json; charset=utf-8", json);
+                                }
+                                Err(e) => reply(resp, 422, plain, e),
+                            }
+                        });
+                    }
+                    Some("cancel") => {
+                        FETCH_CANCEL.store(true, Ordering::Relaxed);
+                        reply(resp, 200, plain, "ok");
+                    }
+                    Some("download") => {
+                        if FETCH_BUSY.swap(true, Ordering::AcqRel) {
+                            return reply(resp, 409, plain, "已有在线提取任务运行中");
+                        }
+                        FETCH_CANCEL.store(false, Ordering::Relaxed);
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let url = val.get("url").and_then(|v| v.as_str()).unwrap_or("");
+                            let title = val.get("title").and_then(|v| v.as_str());
+                            let ytdlp = val.get("ytdlp").and_then(|v| v.as_str());
+                            let ffmpeg = val.get("ffmpeg").and_then(|v| v.as_str());
+                            let result = crate::fetch::download_audio(
+                                url,
+                                title,
+                                ytdlp,
+                                ffmpeg,
+                                &FETCH_CANCEL,
+                            );
+                            FETCH_BUSY.store(false, Ordering::Release);
+                            match result {
+                                Ok(audio) => reply_download(
+                                    resp,
+                                    audio.mime,
+                                    &audio.filename,
+                                    audio.data,
+                                ),
+                                Err(e) => reply(resp, 422, plain, e),
+                            }
+                        });
+                    }
+                    _ => reply(resp, 404, plain, "Not found"),
+                }
             }
             Some("export") if req.method() == "POST" => {
                 thread::spawn(move || match save_export(req, &home) {
