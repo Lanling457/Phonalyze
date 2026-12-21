@@ -325,6 +325,13 @@ progress { width:100%; height:9px }
 .fetch-status.ok { border-color:#5cead755; color:#9ef7e8 }
 .fetch-status.warn { border-color:#ffb85c66; color:#ffd08a }
 .fetch-status small { display:inline-block; margin-top:4px; color:#c6c7d6; font-family:Consolas,monospace; font-size:12px; user-select:text }
+.fetch-pair { display:flex; align-items:center; gap:9px; padding:10px 12px; margin-bottom:12px; border-radius:9px; border:1px solid #ffab6b44; background:#ffab6b12; font-size:13px; color:#ffd7b5; cursor:pointer }
+.fetch-pair b { color:#fff; font-weight:600 }
+.fetch-pair input { flex:none }
+.metric.current.is-take strong { color:#ffbc85 }
+.metric.current.is-take > span { color:#ffcb9e }
+#cent.off { color:#ff9696 }
+#gauge em.off { background:#ff6b7a; box-shadow:0 0 8px #ff6b7a80 }
 .fetch-paths { margin-bottom:14px; border:1px solid var(--border); border-radius:9px; padding:8px 12px; background:#14151b }
 .fetch-paths summary { cursor:pointer; font-size:12px; color:var(--muted) }
 .fetch-paths .pref { margin-top:8px }
@@ -334,7 +341,11 @@ progress { width:100%; height:9px }
 .fetch-row { display:flex; gap:8px }
 .fetch-row input { flex:1; min-width:0; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#12131a; cursor:text; user-select:text }
 .fetch-row input:focus { border-color:var(--lav); outline:none }
-.fetch-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:240px; overflow:auto; font-size:13px; color:var(--muted) }
+.fetch-search-bar { margin-top:10px; padding:8px 12px; border-radius:9px; border:1px solid #3c3857; background:#191728; display:flex; align-items:center; gap:10px; font-size:12px; color:#d7d2ff }
+.fetch-search-bar span { white-space:nowrap }
+.fetch-search-bar progress { flex:1; min-width:80px; height:6px }
+.fetch-search-bar .btn { height:26px; padding:0 10px; font-size:12px }
+.fetch-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:280px; overflow:auto; font-size:13px; color:var(--muted) }
 .fetch-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#181923 }
 .fetch-item:hover { border-color:#4b4668 }
 .fetch-meta { min-width:0; flex:1 }
@@ -963,8 +974,8 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .take-tip { color:#ffbc85 }
 #practice #takeName { max-width:clamp(82px,17vw,320px); display:block; text-align:left; text-overflow:ellipsis; overflow:hidden; color:#ffbc85; border:none; background:none; padding:0 2px }
 .ref-dot:before,#takeName:before { content:"";display:inline-block; margin-right:6px; width:14px; height:3px; border-radius:3px; vertical-align:middle; background:currentColor }
-#takePitch { width:36px; text-align:right; color:#ffbc85 }
-#takeDelta { width:68px; font:600 13px var(--num); color:var(--cyan); text-align:center }
+#takePitch { min-width:58px; text-align:right; color:#ffbc85; white-space:nowrap }
+#takeDelta { min-width:108px; font:600 13px var(--num); color:var(--cyan); text-align:center; white-space:nowrap }
 #takeDelta.off { color:#ffa7a6 }
 #duetStats { font-size:12px; margin:0 5px }
 #takeTools { flex-basis:100%; flex-wrap:wrap; gap:6px 12px; padding-bottom:2px }
@@ -1238,7 +1249,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
         <div class="metric current" title="当前音高 · 上方为音符平均置信度"><span id="confidence" aria-label="音符平均置信度">当前音高</span><strong id="note" aria-label="当前音高">—</strong></div>
         <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
         <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
-        <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
+        <div class="metric deviation"><span id="centLabel">音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
         <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
       </div>
       <div class="popover-host export-host">
@@ -3967,12 +3978,31 @@ initMusic();
       try{localStorage.setItem(storeKey,id)}catch{}
     }
     function offerDownload(){
-      showDialog('安装 AI 人声分离模型','<p>从 GitHub 的 TRvlvr/model_repo 下载约 67 MB 的 UVR-MDX-NET-Voc_FT 模型。应用会校验文件完整性，保存在程序的 models 文件夹中。下载后可离线使用，音频不会上传。</p><p>请遵守模型发布者的使用条款。也可关闭此窗口，继续使用快速分离。</p><div class="dialog-buttons"><button class="btn primary" id="getModel">下载并启用</button></div>');
+      showDialog('安装 AI 人声分离模型','<p>从 GitHub 官方源下载约 63.6 MB 的 UVR-MDX-NET-Voc_FT 模型（自动读取系统代理）。应用会校验文件完整性，保存在程序的 models 文件夹中。下载后可离线使用，音频不会上传。</p><p>请遵守模型发布者的使用条款。也可关闭此窗口，继续使用快速分离。</p><div id="modelProgWrap" hidden><p id="modelProgText">准备下载…</p><progress id="modelProg" max="1" value="0" style="width:100%"></progress></div><div class="dialog-buttons"><button class="btn primary" id="getModel">下载并启用</button></div>');
       $('getModel').onclick=async()=>{
         if(installing)return;
         installing=true;
-        $('getModel').disabled=true;
-        $('getModel').textContent='正在下载…';
+        const btn=$('getModel'),wrap=$('modelProgWrap'),prog=$('modelProg'),text=$('modelProgText');
+        btn.disabled=true;
+        btn.textContent='正在下载…';
+        if(wrap)wrap.hidden=false;
+        const poll=setInterval(async()=>{
+          if(!$('modelProg'))return;
+          try{
+            const r=await fetch('/engine/install/status',{headers:{'X-Phonalyze':'1'}});
+            if(!r.ok)return;
+            const st=await r.json();
+            if(st.stage===1){
+              const total=Math.max(1,st.total||66731884);
+              const pct=Math.min(1,st.downloaded/total);
+              prog.value=pct;
+              text.textContent='正在下载模型… '+(st.downloaded/1048576).toFixed(1)+' MB / '+(total/1048576).toFixed(1)+' MB（'+Math.round(pct*100)+'%）';
+            }else if(st.stage===2){
+              prog.value=1;
+              text.textContent='正在校验文件完整性（SHA-256）…';
+            }
+          }catch{/* ignore poll error */}
+        },250);
         try{
           const response=await fetch('/engine/install',{method:'POST',headers:{'X-Phonalyze':'1'}});
           if(!response.ok)throw new Error(await response.text());
@@ -3980,9 +4010,13 @@ initMusic();
           if($('getModel')||$('modes'))$('dialog').close();
           toast('模型已校验，下次导入将启用 AI 人声分离');
         }catch(e){
-          if($('getModel'))$('dialog').close();
+          if($('modelProgText')){
+            text.textContent='下载失败：'+e.message;
+            btn.disabled=false;
+            btn.textContent='重试下载';
+          }
           toast(e.message,6000);
-        }finally{installing=false;if($('modes'))$('engine').click()}
+        }finally{clearInterval(poll);installing=false;if($('modes'))$('engine').click()}
       };
     }
     labelMode();
@@ -4150,6 +4184,7 @@ initMusic();
             try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
             useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
+            if(q.onReady)q.onReady(song);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
           }
@@ -4166,7 +4201,7 @@ initMusic();
       }
       busy=false;
     }
-    function enqueue(files){
+    function enqueue(files,options={}){
       if(s.live||!files.length)return;
       const all=Array.from(files),sidecars=all.filter(isLyric),media=all.filter(f=>!isLyric(f));
       if(!media.length){lyrics.importFile(sidecars[0]);return}
@@ -4174,7 +4209,7 @@ initMusic();
       for(const file of media){
         const lyric=sidecars.find(f=>baseName(f).toLowerCase()===baseName(file).toLowerCase())||
           (media.length===1&&sidecars.length===1?sidecars[0]:null);
-        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0});
+        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0,onReady:media.length===1?options.onReady:null});
       }
       refreshQueue();processQueue();
     }
@@ -4674,6 +4709,7 @@ initMusic();
       studio.monitor.mix(reference,mode==='ref'?0:1);
       for(const b of $('listenModes').children)b.setAttribute('aria-pressed',b.dataset.listen===mode);
       referenceLabel();
+      render();
     }
     function cueTake(){
       const take=s.take;
@@ -4746,8 +4782,8 @@ initMusic();
       const f=mic?take.frames.at(-1):at(take,s.t-take.offset);
       const target=at(s.track,mic&&f?take.offset+f.time:s.t);
       const delta=f?.value && target?.value?Math.round((f.value-target.value)*100):null;
-      $('takePitch').textContent=note(f?.value,s.prefs);
-      $('takeDelta').textContent=delta==null?'—':(delta>0?'+':'')+delta+' ct';
+      $('takePitch').textContent=f?.value?'我 '+note(f.value,s.prefs):'我 —';
+      $('takeDelta').textContent=delta==null?'较原唱 —':'较原唱 '+(delta>0?'+':'')+delta+' ct';
       $('takeDelta').classList.toggle('off',delta!=null && Math.abs(delta)>50);
       if(url)sync();
     }
@@ -4909,7 +4945,24 @@ initMusic();
       toast('演唱音源无法播放，请更换音源或重新导入');
     });
     window.addEventListener('pagehide',()=>{mic?.cancel();mic=null;player.pause()});
-    return {load,tick,finish,beforePlay(){if(listening==='take')cueTake()},refresh(){
+    function attachTrackAsTake(prevTrack){
+      if(!prevTrack || !s.track || prevTrack===s.track)return;
+      const frames=prevTrack.frames.map(f=>({time:f.time,hz:f.hz,confidence:f.confidence}));
+      const take={name:prevTrack.name,duration:prevTrack.duration,frames,hop:prevTrack.hop,rate:1};
+      Music.prepare(take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
+      const pitched=take.frames.some(f=>f.value);
+      autoOffset=pitched?align(s.track,take):null;
+      take.offset=autoOffset??0;
+      const origBlob=prevTrack.original||Music.wave(prevTrack.samples,prevTrack.sampleRate);
+      const source=prevTrack.voice?vocalPreview(prevTrack.voice,prevTrack.sampleRate,origBlob):origBlob;
+      panel(take);
+      review(source,prevTrack.voice?origBlob:null);
+      cueTake();
+      toast(autoOffset==null
+        ?'已将「'+prevTrack.name+'」设为你的演唱，未找到自动对齐，请手动微调偏移'
+        :'已将「'+prevTrack.name+'」设为你的演唱，并自动与原唱开启双轨对比',4500);
+    }
+    return {load,tick,finish,attachTrackAsTake,listening:()=>listening,isRecording:()=>!!mic,beforePlay(){if(listening==='take')cueTake()},refresh(){
       if(!s.take||mic)return;
       if(s.take.recorded){
         for(const f of s.take.frames)f.value=f.y=midi(f.hz,s.prefs.tuning);
@@ -6452,7 +6505,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
     return { 'X-Phonalyze': '1', 'Content-Type': 'application/json' };
   }
 
-  globalThis.createOnlineFetch = function ({ s, studio, showDialog, toast, dialog }) {
+  globalThis.createOnlineFetch = function ({ s, studio, practice, showDialog, toast, dialog }) {
     const btn = $('onlineImport');
     if (!native || !btn) return { open() {} };
     btn.hidden = false;
@@ -6473,9 +6526,14 @@ if(typeof module!=='undefined')module.exports=filmProject;
       if (s.live) return toast('请先结束当前实时测音');
       const paths = loadPaths();
       const guessed = guessSongQuery(s.track?.name);
+      const canPair = !!(s.track && !s.track.demo && !s.track.builtin && !s.take);
+      const pairBox = canPair
+        ? `<label class="fetch-pair"><input type="checkbox" id="fetchPairTake" checked><span>作为参考原唱，并与当前「<b></b>」自动开启双轨对比</span></label>`
+        : '';
       showDialog(
         '在线原唱 · 搜 B站 / 视频链接',
         `<div class="fetch-status" id="fetchStatus">正在检测 yt-dlp 与 ffmpeg…</div>
+        ${pairBox}
         <details class="fetch-paths" id="fetchPathsBox">
           <summary>工具路径设置（可选）</summary>
           <label class="pref">yt-dlp 路径<input id="fetchYtdlp" placeholder="留空自动从系统 PATH 查找"></label>
@@ -6483,10 +6541,15 @@ if(typeof module!=='undefined')module.exports=filmProject;
           <div class="dialog-buttons"><button class="btn" id="fetchRecheck">保存并重新检测</button></div>
         </details>
         <section class="fetch-section">
-          <h3>搜 B站原唱候选</h3>
+          <h3>搜 B站原唱候选（逐条加载，最多 20 条）</h3>
           <div class="fetch-row">
             <input id="fetchQuery" placeholder="输入歌名（如：爱我还是他 陶喆）" autocomplete="off">
             <button class="btn primary" id="fetchSearch">搜索</button>
+          </div>
+          <div id="fetchSearchBar" class="fetch-search-bar" hidden>
+            <span id="fetchSearchText"></span>
+            <progress id="fetchSearchProg"></progress>
+            <button class="btn" id="fetchSearchToggle">暂停</button>
           </div>
           <div id="fetchList" class="fetch-list"></div>
         </section>
@@ -6507,12 +6570,121 @@ if(typeof module!=='undefined')module.exports=filmProject;
       $('fetchYtdlp').value = paths.ytdlp;
       $('fetchFfmpeg').value = paths.ffmpeg;
       $('fetchQuery').value = guessed;
+      const pairEl = $('fetchPairTake');
+      if (pairEl) pairEl.parentElement.querySelector('b').textContent = s.track.name;
 
       const statusEl = $('fetchStatus');
       const listEl = $('fetchList');
+      const searchBar = $('fetchSearchBar');
+      const searchText = $('fetchSearchText');
+      const searchProg = $('fetchSearchProg');
+      const searchToggle = $('fetchSearchToggle');
       const jobEl = $('fetchJob');
       const jobText = $('fetchJobText');
       let toolsOk = false;
+      let activeSearchId = 0;
+      let activeStage = 'idle';
+      let renderedCount = 0;
+      let pollTimer = null;
+
+      function clearPoll() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function stopActiveSearch() {
+        clearPoll();
+        const sid = activeSearchId;
+        activeSearchId = 0;
+        activeStage = 'stopped';
+        if (sid) {
+          fetch('/engine/fetch/search/stop/' + sid, {
+            method: 'POST',
+            headers: { 'X-Phonalyze': '1' }
+          }).catch(() => {});
+        }
+      }
+
+      function appendItems(items) {
+        if (!Array.isArray(items) || items.length <= renderedCount) return;
+        const fresh = items.slice(renderedCount);
+        for (const item of fresh) {
+          const row = document.createElement('div');
+          row.className = 'fetch-item';
+          const info = document.createElement('div');
+          info.className = 'fetch-meta';
+          const title = document.createElement('b');
+          title.textContent = item.title;
+          title.title = item.title;
+          const sub = document.createElement('small');
+          sub.textContent = item.uploader + ' · ' + formatDuration(item.duration);
+          info.append(title, sub);
+          const pick = document.createElement('button');
+          pick.className = 'btn';
+          pick.textContent = '提取分析';
+          pick.disabled = busy;
+          pick.onclick = () => {
+            stopActiveSearch();
+            if (searchBar) searchBar.hidden = true;
+            extract(item.url, item.title);
+          };
+          row.append(info, pick);
+          listEl.append(row);
+        }
+        renderedCount = items.length;
+      }
+
+      function renderSearchState(st) {
+        if (!$('fetchSearchBar')) return;
+        activeStage = st.stage;
+        appendItems(st.items);
+        searchBar.hidden = false;
+        if (st.stage === 'listing') {
+          searchProg.hidden = false;
+          searchProg.removeAttribute('value');
+          searchText.textContent = '正在获取 B站候选列表…';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '停止';
+        } else if (st.stage === 'fetching') {
+          searchProg.hidden = false;
+          searchProg.max = Math.max(1, st.total);
+          searchProg.value = st.done;
+          searchText.textContent = '正在加载候选 ' + st.done + ' / ' + st.total + '…';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '暂停';
+        } else if (st.stage === 'paused') {
+          searchProg.hidden = false;
+          searchProg.max = Math.max(1, st.total);
+          searchProg.value = st.done;
+          searchText.textContent = '已暂停（已加载 ' + st.done + ' / ' + st.total + ' 条）';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '继续';
+        } else if (st.stage === 'done') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = st.items.length
+            ? '搜索完成，共 ' + st.items.length + ' 条'
+            : '没有找到相关结果，试试更完整的歌名和歌手。';
+        } else if (st.stage === 'stopped') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = renderedCount
+            ? '已停止搜索（已显示 ' + renderedCount + ' 条）'
+            : '已停止搜索';
+        } else if (st.stage === 'error') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = st.error || '搜索失败';
+        }
+      }
 
       async function refreshStatus() {
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
@@ -6555,8 +6727,11 @@ if(typeof module!=='undefined')module.exports=filmProject;
 
       async function extract(url, titleHint) {
         if (busy) return;
+        stopActiveSearch();
         const cleanUrl = String(url || '').trim();
         if (!cleanUrl) return toast('请输入有效的视频链接');
+        const wantPair = !!(canPair && $('fetchPairTake')?.checked && practice?.attachTrackAsTake);
+        const prevTrack = wantPair ? s.track : null;
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
         setBusy(true, '正在提取音轨，请稍候…');
         try {
@@ -6572,8 +6747,8 @@ if(typeof module!=='undefined')module.exports=filmProject;
           const blob = await res.blob();
           const file = new File([blob], filename, { type: mime });
           if (dialog.open) dialog.close();
-          toast('已获取 ' + filename + '，开始分析…', 3500);
-          studio.enqueue([file]);
+          toast('已获取 ' + filename + (prevTrack ? '，分析后将自动对比…' : '，开始分析…'), 3500);
+          studio.enqueue([file], prevTrack ? { onReady: () => practice.attachTrackAsTake(prevTrack) } : {});
         } catch (err) {
           const msg = err.message || '提取失败';
           if (msg.includes('取消')) toast('已取消提取');
@@ -6588,47 +6763,69 @@ if(typeof module!=='undefined')module.exports=filmProject;
         const q = $('fetchQuery').value.trim();
         if (!q) return toast('请先输入歌名或关键词');
         if (!toolsOk) return toast('请先安装 yt-dlp 或指定正确路径', 4500);
+        stopActiveSearch();
+        listEl.replaceChildren();
+        renderedCount = 0;
+        searchBar.hidden = false;
+        searchProg.hidden = false;
+        searchProg.removeAttribute('value');
+        searchText.textContent = '正在获取 B站候选列表…';
+        searchToggle.hidden = false;
+        searchToggle.textContent = '停止';
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
-        listEl.textContent = '正在搜索 B站…';
-        $('fetchSearch').disabled = true;
         try {
-          const res = await fetch('/engine/fetch/search', {
+          const res = await fetch('/engine/fetch/search/start', {
             method: 'POST',
             headers: headers(),
-            body: JSON.stringify({ query: q, limit: 5, ytdlp: cur.ytdlp })
+            body: JSON.stringify({ query: q, limit: 20, ytdlp: cur.ytdlp })
           });
           if (!res.ok) throw new Error(await res.text());
           const data = await res.json();
-          const items = Array.isArray(data.items) ? data.items : [];
-          if (!items.length) {
-            listEl.textContent = '没有找到相关结果，试试更完整的歌名和歌手。';
-            return;
-          }
-          listEl.replaceChildren(...items.map(item => {
-            const row = document.createElement('div');
-            row.className = 'fetch-item';
-            const info = document.createElement('div');
-            info.className = 'fetch-meta';
-            const title = document.createElement('b');
-            title.textContent = item.title;
-            title.title = item.title;
-            const sub = document.createElement('small');
-            sub.textContent = item.uploader + ' · ' + formatDuration(item.duration);
-            info.append(title, sub);
-            const pick = document.createElement('button');
-            pick.className = 'btn';
-            pick.textContent = '提取分析';
-            pick.onclick = () => extract(item.url, item.title);
-            row.append(info, pick);
-            return row;
-          }));
+          const sid = Number(data.id) || 0;
+          if (!sid) throw new Error('未能启动搜索任务');
+          activeSearchId = sid;
+          activeStage = 'listing';
+          pollTimer = setInterval(async () => {
+            if (!dialog.open || activeSearchId !== sid) {
+              clearPoll();
+              return;
+            }
+            try {
+              const sr = await fetch('/engine/fetch/search/status/' + sid, {
+                headers: { 'X-Phonalyze': '1' }
+              });
+              if (!sr.ok) return;
+              const st = await sr.json();
+              if (activeSearchId === sid) renderSearchState(st);
+            } catch { /* ignore transient poll failure */ }
+          }, 200);
         } catch (err) {
-          listEl.textContent = '搜索失败：' + (err.message || err);
-        } finally {
-          if ($('fetchSearch')) $('fetchSearch').disabled = busy;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = '搜索失败：' + (err.message || err);
         }
       }
 
+      searchToggle.onclick = async () => {
+        const sid = activeSearchId;
+        if (!sid) return;
+        if (activeStage === 'listing') {
+          stopActiveSearch();
+          renderSearchState({ stage: 'stopped', items: [], done: renderedCount, total: renderedCount });
+          return;
+        }
+        const wantPause = activeStage !== 'paused';
+        try {
+          const res = await fetch('/engine/fetch/search/pause/' + sid, {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ paused: wantPause })
+          });
+          if (res.ok) renderSearchState(await res.json());
+        } catch { /* ignore */ }
+      };
+
+      dialog.addEventListener('close', stopActiveSearch, { once: true });
       $('fetchRecheck').onclick = refreshStatus;
       $('fetchSearch').onclick = search;
       $('fetchQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
@@ -6677,7 +6874,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
-  createOnlineFetch({s,studio,showDialog,toast,dialog});
+  createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
   function setView(stats) {
     if (s.live || editor.hidden===stats) return;
     hideMenus();
@@ -6803,14 +7000,39 @@ if(typeof module!=='undefined')module.exports=filmProject;
   }
   const confidenceText=f=>Music.percent(f.block?.confidence ?? f.confidence)+'%';
   function updatePitch(f) {
+    const showTake=!!s.take && practice.listening()!=='ref';
+    const curMetric=document.querySelector('.metric.current');
+    curMetric.classList.toggle('is-take',showTake);
+    const needle=$('gauge').firstElementChild;
+    if(showTake) {
+      const my=practice.isRecording()?s.take.frames.at(-1):at(s.take,s.t-s.take.offset);
+      const refVal=f?.value||0;
+      const myVal=my?.value||0;
+      const delta=myVal&&refVal?Math.round((myVal-refVal)*100):null;
+      $('confidence').textContent=refVal?'我的音高 · 原唱 '+note(refVal,s.prefs):'我的音高';
+      $('confidence').classList.remove('rejected');
+      $('centLabel').textContent='较原唱偏差';
+      $('note').textContent=note(myVal,s.prefs);
+      $('hz').textContent=myVal?my.hz.toFixed(1):'—';
+      $('midi').textContent=myVal?Math.round(myVal):'—';
+      $('cent').textContent=delta==null?'—':(delta>0?'+':'')+delta;
+      const isOff=delta!=null && Math.abs(delta)>50;
+      $('cent').classList.toggle('off',isOff);
+      needle.classList.toggle('off',isOff);
+      needle.hidden=delta==null;
+      needle.style.left=(50+clamp(delta??0,-50,50))+'%';
+      return;
+    }
     $('confidence').textContent=f?.hz ? confidenceText(f) : '当前音高';
     $('confidence').classList.toggle('rejected',!!f?.hz && !f.value);
+    $('centLabel').textContent='音分偏差';
+    $('cent').classList.remove('off');
+    needle.classList.remove('off');
     const n=f?.value||0, cents=Math.round((n-Math.round(n))*100);
     $('note').textContent=note(n,s.prefs);
     $('hz').textContent=n?f.hz.toFixed(1):'—';
     $('midi').textContent=n?Math.round(n):'—';
     $('cent').textContent=n?(cents>0?'+':'')+cents:'—';
-    const needle=$('gauge').firstElementChild;
     needle.hidden=!n;
     needle.style.left=50+cents+'%';
   }

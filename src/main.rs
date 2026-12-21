@@ -18,7 +18,7 @@ mod desktop {
         env,
         path::PathBuf,
         sync::{
-            atomic::{AtomicBool, AtomicU32, Ordering},
+            atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
             Arc, Mutex,
         },
         thread,
@@ -210,11 +210,17 @@ mod desktop {
                 }
                 reply(resp, 404, plain, "No test audio")
             }
-            Some("fetch") if req.method() == "POST" => {
+            Some("fetch") => {
                 static FETCH_BUSY: AtomicBool = AtomicBool::new(false);
                 static FETCH_CANCEL: AtomicBool = AtomicBool::new(false);
-                match parts.get(3).copied() {
-                    Some("check") => {
+                let action = parts.get(3).copied();
+                let sub = parts.get(4).copied();
+                let sid = parts
+                    .get(5)
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                match (req.method().as_str(), action, sub) {
+                    ("POST", Some("check"), None) => {
                         let body = req.into_body();
                         thread::spawn(move || {
                             let val: serde_json::Value =
@@ -227,32 +233,48 @@ mod desktop {
                             reply(resp, 200, "application/json; charset=utf-8", json);
                         });
                     }
-                    Some("search") => {
+                    ("POST", Some("search"), Some("start")) => {
                         let body = req.into_body();
-                        thread::spawn(move || {
-                            let val: serde_json::Value =
-                                serde_json::from_slice(&body).unwrap_or_default();
-                            let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
-                            let limit = val
-                                .get("limit")
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(5) as usize;
-                            let ytdlp = val.get("ytdlp").and_then(|v| v.as_str());
-                            match crate::fetch::search_bilibili(query, limit, ytdlp) {
-                                Ok(items) => {
-                                    let json = serde_json::to_vec(&serde_json::json!({ "items": items }))
-                                        .unwrap_or_else(|_| b"{\"items\":[]}".to_vec());
-                                    reply(resp, 200, "application/json; charset=utf-8", json);
-                                }
-                                Err(e) => reply(resp, 422, plain, e),
+                        let val: serde_json::Value =
+                            serde_json::from_slice(&body).unwrap_or_default();
+                        let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
+                        let limit = val
+                            .get("limit")
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(20) as usize;
+                        let ytdlp = val.get("ytdlp").and_then(|v| v.as_str());
+                        match crate::fetch::start_bilibili_search(query, limit, ytdlp) {
+                            Ok(search_id) => {
+                                let json = serde_json::to_vec(&serde_json::json!({ "id": search_id }))
+                                    .unwrap_or_else(|_| b"{}".to_vec());
+                                reply(resp, 200, "application/json; charset=utf-8", json);
                             }
-                        });
+                            Err(e) => reply(resp, 422, plain, e),
+                        }
                     }
-                    Some("cancel") => {
+                    ("GET", Some("search"), Some("status")) => {
+                        let snap = crate::fetch::search_status(sid);
+                        let json = serde_json::to_vec(&snap).unwrap_or_else(|_| b"{}".to_vec());
+                        reply(resp, 200, "application/json; charset=utf-8", json);
+                    }
+                    ("POST", Some("search"), Some("pause")) => {
+                        let body = req.into_body();
+                        let val: serde_json::Value =
+                            serde_json::from_slice(&body).unwrap_or_default();
+                        let paused = val.get("paused").and_then(|v| v.as_bool()).unwrap_or(true);
+                        let snap = crate::fetch::set_search_paused(sid, paused);
+                        let json = serde_json::to_vec(&snap).unwrap_or_else(|_| b"{}".to_vec());
+                        reply(resp, 200, "application/json; charset=utf-8", json);
+                    }
+                    ("POST", Some("search"), Some("stop")) => {
+                        crate::fetch::stop_search(sid);
+                        reply(resp, 200, plain, "ok");
+                    }
+                    ("POST", Some("cancel"), None) => {
                         FETCH_CANCEL.store(true, Ordering::Relaxed);
                         reply(resp, 200, plain, "ok");
                     }
-                    Some("download") => {
+                    ("POST", Some("download"), None) => {
                         if FETCH_BUSY.swap(true, Ordering::AcqRel) {
                             return reply(resp, 409, plain, "已有在线提取任务运行中");
                         }
@@ -293,13 +315,43 @@ mod desktop {
                     Err(err) => reply(resp, 422, plain, err),
                 });
             }
-            Some("install") if req.method() == "POST" => {
+            Some("install") => {
                 static BUSY: AtomicBool = AtomicBool::new(false);
+                static INSTALL_STAGE: AtomicU32 = AtomicU32::new(0);
+                static INSTALL_DONE: AtomicU64 = AtomicU64::new(0);
+                static INSTALL_TOTAL: AtomicU64 = AtomicU64::new(66_731_884);
+                if req.method() == "GET" && parts.get(3).copied() == Some("status") {
+                    let json = serde_json::json!({
+                        "stage": INSTALL_STAGE.load(Ordering::Relaxed),
+                        "downloaded": INSTALL_DONE.load(Ordering::Relaxed),
+                        "total": INSTALL_TOTAL.load(Ordering::Relaxed),
+                    });
+                    return reply(
+                        resp,
+                        200,
+                        "application/json; charset=utf-8",
+                        serde_json::to_vec(&json).unwrap_or_else(|_| b"{}".to_vec()),
+                    );
+                }
+                if req.method() != "POST" {
+                    return reply(resp, 404, plain, "Not found");
+                }
                 if BUSY.swap(true, Ordering::AcqRel) {
                     return reply(resp, 409, plain, "正在下载模型");
                 }
+                INSTALL_STAGE.store(1, Ordering::Relaxed);
+                INSTALL_DONE.store(0, Ordering::Relaxed);
                 thread::spawn(move || {
-                    let result = phonalyze::mdx::install(&home);
+                    let result = phonalyze::mdx::install_with_progress(
+                        &home,
+                        |downloaded, total, stage| {
+                            INSTALL_DONE.store(downloaded, Ordering::Relaxed);
+                            INSTALL_TOTAL.store(total.max(1), Ordering::Relaxed);
+                            INSTALL_STAGE.store(u32::from(stage), Ordering::Relaxed);
+                        },
+                    );
+                    INSTALL_STAGE.store(0, Ordering::Relaxed);
+                    INSTALL_DONE.store(0, Ordering::Relaxed);
                     BUSY.store(false, Ordering::Release);
                     match result {
                         Ok(()) => reply(resp, 200, plain, "ok"),

@@ -26,7 +26,7 @@
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
-  createOnlineFetch({s,studio,showDialog,toast,dialog});
+  createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
   function setView(stats) {
     if (s.live || editor.hidden===stats) return;
     hideMenus();
@@ -152,14 +152,39 @@
   }
   const confidenceText=f=>Music.percent(f.block?.confidence ?? f.confidence)+'%';
   function updatePitch(f) {
+    const showTake=!!s.take && practice.listening()!=='ref';
+    const curMetric=document.querySelector('.metric.current');
+    curMetric.classList.toggle('is-take',showTake);
+    const needle=$('gauge').firstElementChild;
+    if(showTake) {
+      const my=practice.isRecording()?s.take.frames.at(-1):at(s.take,s.t-s.take.offset);
+      const refVal=f?.value||0;
+      const myVal=my?.value||0;
+      const delta=myVal&&refVal?Math.round((myVal-refVal)*100):null;
+      $('confidence').textContent=refVal?'我的音高 · 原唱 '+note(refVal,s.prefs):'我的音高';
+      $('confidence').classList.remove('rejected');
+      $('centLabel').textContent='较原唱偏差';
+      $('note').textContent=note(myVal,s.prefs);
+      $('hz').textContent=myVal?my.hz.toFixed(1):'—';
+      $('midi').textContent=myVal?Math.round(myVal):'—';
+      $('cent').textContent=delta==null?'—':(delta>0?'+':'')+delta;
+      const isOff=delta!=null && Math.abs(delta)>50;
+      $('cent').classList.toggle('off',isOff);
+      needle.classList.toggle('off',isOff);
+      needle.hidden=delta==null;
+      needle.style.left=(50+clamp(delta??0,-50,50))+'%';
+      return;
+    }
     $('confidence').textContent=f?.hz ? confidenceText(f) : '当前音高';
     $('confidence').classList.toggle('rejected',!!f?.hz && !f.value);
+    $('centLabel').textContent='音分偏差';
+    $('cent').classList.remove('off');
+    needle.classList.remove('off');
     const n=f?.value||0, cents=Math.round((n-Math.round(n))*100);
     $('note').textContent=note(n,s.prefs);
     $('hz').textContent=n?f.hz.toFixed(1):'—';
     $('midi').textContent=n?Math.round(n):'—';
     $('cent').textContent=n?(cents>0?'+':'')+cents:'—';
-    const needle=$('gauge').firstElementChild;
     needle.hidden=!n;
     needle.style.left=50+cents+'%';
   }

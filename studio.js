@@ -253,12 +253,31 @@
       try{localStorage.setItem(storeKey,id)}catch{}
     }
     function offerDownload(){
-      showDialog('安装 AI 人声分离模型','<p>从 GitHub 的 TRvlvr/model_repo 下载约 67 MB 的 UVR-MDX-NET-Voc_FT 模型。应用会校验文件完整性，保存在程序的 models 文件夹中。下载后可离线使用，音频不会上传。</p><p>请遵守模型发布者的使用条款。也可关闭此窗口，继续使用快速分离。</p><div class="dialog-buttons"><button class="btn primary" id="getModel">下载并启用</button></div>');
+      showDialog('安装 AI 人声分离模型','<p>从 GitHub 官方源下载约 63.6 MB 的 UVR-MDX-NET-Voc_FT 模型（自动读取系统代理）。应用会校验文件完整性，保存在程序的 models 文件夹中。下载后可离线使用，音频不会上传。</p><p>请遵守模型发布者的使用条款。也可关闭此窗口，继续使用快速分离。</p><div id="modelProgWrap" hidden><p id="modelProgText">准备下载…</p><progress id="modelProg" max="1" value="0" style="width:100%"></progress></div><div class="dialog-buttons"><button class="btn primary" id="getModel">下载并启用</button></div>');
       $('getModel').onclick=async()=>{
         if(installing)return;
         installing=true;
-        $('getModel').disabled=true;
-        $('getModel').textContent='正在下载…';
+        const btn=$('getModel'),wrap=$('modelProgWrap'),prog=$('modelProg'),text=$('modelProgText');
+        btn.disabled=true;
+        btn.textContent='正在下载…';
+        if(wrap)wrap.hidden=false;
+        const poll=setInterval(async()=>{
+          if(!$('modelProg'))return;
+          try{
+            const r=await fetch('/engine/install/status',{headers:{'X-Phonalyze':'1'}});
+            if(!r.ok)return;
+            const st=await r.json();
+            if(st.stage===1){
+              const total=Math.max(1,st.total||66731884);
+              const pct=Math.min(1,st.downloaded/total);
+              prog.value=pct;
+              text.textContent='正在下载模型… '+(st.downloaded/1048576).toFixed(1)+' MB / '+(total/1048576).toFixed(1)+' MB（'+Math.round(pct*100)+'%）';
+            }else if(st.stage===2){
+              prog.value=1;
+              text.textContent='正在校验文件完整性（SHA-256）…';
+            }
+          }catch{/* ignore poll error */}
+        },250);
         try{
           const response=await fetch('/engine/install',{method:'POST',headers:{'X-Phonalyze':'1'}});
           if(!response.ok)throw new Error(await response.text());
@@ -266,9 +285,13 @@
           if($('getModel')||$('modes'))$('dialog').close();
           toast('模型已校验，下次导入将启用 AI 人声分离');
         }catch(e){
-          if($('getModel'))$('dialog').close();
+          if($('modelProgText')){
+            text.textContent='下载失败：'+e.message;
+            btn.disabled=false;
+            btn.textContent='重试下载';
+          }
           toast(e.message,6000);
-        }finally{installing=false;if($('modes'))$('engine').click()}
+        }finally{clearInterval(poll);installing=false;if($('modes'))$('engine').click()}
       };
     }
     labelMode();
@@ -436,6 +459,7 @@
             try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
             useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
+            if(q.onReady)q.onReady(song);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
           }
@@ -452,7 +476,7 @@
       }
       busy=false;
     }
-    function enqueue(files){
+    function enqueue(files,options={}){
       if(s.live||!files.length)return;
       const all=Array.from(files),sidecars=all.filter(isLyric),media=all.filter(f=>!isLyric(f));
       if(!media.length){lyrics.importFile(sidecars[0]);return}
@@ -460,7 +484,7 @@
       for(const file of media){
         const lyric=sidecars.find(f=>baseName(f).toLowerCase()===baseName(file).toLowerCase())||
           (media.length===1&&sidecars.length===1?sidecars[0]:null);
-        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0});
+        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0,onReady:media.length===1?options.onReady:null});
       }
       refreshQueue();processQueue();
     }

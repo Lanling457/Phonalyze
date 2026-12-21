@@ -139,6 +139,7 @@
       studio.monitor.mix(reference,mode==='ref'?0:1);
       for(const b of $('listenModes').children)b.setAttribute('aria-pressed',b.dataset.listen===mode);
       referenceLabel();
+      render();
     }
     function cueTake(){
       const take=s.take;
@@ -211,8 +212,8 @@
       const f=mic?take.frames.at(-1):at(take,s.t-take.offset);
       const target=at(s.track,mic&&f?take.offset+f.time:s.t);
       const delta=f?.value && target?.value?Math.round((f.value-target.value)*100):null;
-      $('takePitch').textContent=note(f?.value,s.prefs);
-      $('takeDelta').textContent=delta==null?'—':(delta>0?'+':'')+delta+' ct';
+      $('takePitch').textContent=f?.value?'我 '+note(f.value,s.prefs):'我 —';
+      $('takeDelta').textContent=delta==null?'较原唱 —':'较原唱 '+(delta>0?'+':'')+delta+' ct';
       $('takeDelta').classList.toggle('off',delta!=null && Math.abs(delta)>50);
       if(url)sync();
     }
@@ -374,7 +375,24 @@
       toast('演唱音源无法播放，请更换音源或重新导入');
     });
     window.addEventListener('pagehide',()=>{mic?.cancel();mic=null;player.pause()});
-    return {load,tick,finish,beforePlay(){if(listening==='take')cueTake()},refresh(){
+    function attachTrackAsTake(prevTrack){
+      if(!prevTrack || !s.track || prevTrack===s.track)return;
+      const frames=prevTrack.frames.map(f=>({time:f.time,hz:f.hz,confidence:f.confidence}));
+      const take={name:prevTrack.name,duration:prevTrack.duration,frames,hop:prevTrack.hop,rate:1};
+      Music.prepare(take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
+      const pitched=take.frames.some(f=>f.value);
+      autoOffset=pitched?align(s.track,take):null;
+      take.offset=autoOffset??0;
+      const origBlob=prevTrack.original||Music.wave(prevTrack.samples,prevTrack.sampleRate);
+      const source=prevTrack.voice?vocalPreview(prevTrack.voice,prevTrack.sampleRate,origBlob):origBlob;
+      panel(take);
+      review(source,prevTrack.voice?origBlob:null);
+      cueTake();
+      toast(autoOffset==null
+        ?'已将「'+prevTrack.name+'」设为你的演唱，未找到自动对齐，请手动微调偏移'
+        :'已将「'+prevTrack.name+'」设为你的演唱，并自动与原唱开启双轨对比',4500);
+    }
+    return {load,tick,finish,attachTrackAsTake,listening:()=>listening,isRecording:()=>!!mic,beforePlay(){if(listening==='take')cueTake()},refresh(){
       if(!s.take||mic)return;
       if(s.take.recorded){
         for(const f of s.take.frames)f.value=f.y=midi(f.hz,s.prefs.tuning);

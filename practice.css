@@ -15,8 +15,8 @@
 .take-tip { color:#ffbc85 }
 #practice #takeName { max-width:clamp(82px,17vw,320px); display:block; text-align:left; text-overflow:ellipsis; overflow:hidden; color:#ffbc85; border:none; background:none; padding:0 2px }
 .ref-dot:before,#takeName:before { content:"";display:inline-block; margin-right:6px; width:14px; height:3px; border-radius:3px; vertical-align:middle; background:currentColor }
-#takePitch { width:36px; text-align:right; color:#ffbc85 }
-#takeDelta { width:68px; font:600 13px var(--num); color:var(--cyan); text-align:center }
+#takePitch { min-width:58px; text-align:right; color:#ffbc85; white-space:nowrap }
+#takeDelta { min-width:108px; font:600 13px var(--num); color:var(--cyan); text-align:center; white-space:nowrap }
 #takeDelta.off { color:#ffa7a6 }
 #duetStats { font-size:12px; margin:0 5px }
 #takeTools { flex-basis:100%; flex-wrap:wrap; gap:6px 12px; padding-bottom:2px }

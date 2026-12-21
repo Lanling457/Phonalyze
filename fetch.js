@@ -31,7 +31,7 @@
     return { 'X-Phonalyze': '1', 'Content-Type': 'application/json' };
   }
 
-  globalThis.createOnlineFetch = function ({ s, studio, showDialog, toast, dialog }) {
+  globalThis.createOnlineFetch = function ({ s, studio, practice, showDialog, toast, dialog }) {
     const btn = $('onlineImport');
     if (!native || !btn) return { open() {} };
     btn.hidden = false;
@@ -52,9 +52,14 @@
       if (s.live) return toast('请先结束当前实时测音');
       const paths = loadPaths();
       const guessed = guessSongQuery(s.track?.name);
+      const canPair = !!(s.track && !s.track.demo && !s.track.builtin && !s.take);
+      const pairBox = canPair
+        ? `<label class="fetch-pair"><input type="checkbox" id="fetchPairTake" checked><span>作为参考原唱，并与当前「<b></b>」自动开启双轨对比</span></label>`
+        : '';
       showDialog(
         '在线原唱 · 搜 B站 / 视频链接',
         `<div class="fetch-status" id="fetchStatus">正在检测 yt-dlp 与 ffmpeg…</div>
+        ${pairBox}
         <details class="fetch-paths" id="fetchPathsBox">
           <summary>工具路径设置（可选）</summary>
           <label class="pref">yt-dlp 路径<input id="fetchYtdlp" placeholder="留空自动从系统 PATH 查找"></label>
@@ -62,10 +67,15 @@
           <div class="dialog-buttons"><button class="btn" id="fetchRecheck">保存并重新检测</button></div>
         </details>
         <section class="fetch-section">
-          <h3>搜 B站原唱候选</h3>
+          <h3>搜 B站原唱候选（逐条加载，最多 20 条）</h3>
           <div class="fetch-row">
             <input id="fetchQuery" placeholder="输入歌名（如：爱我还是他 陶喆）" autocomplete="off">
             <button class="btn primary" id="fetchSearch">搜索</button>
+          </div>
+          <div id="fetchSearchBar" class="fetch-search-bar" hidden>
+            <span id="fetchSearchText"></span>
+            <progress id="fetchSearchProg"></progress>
+            <button class="btn" id="fetchSearchToggle">暂停</button>
           </div>
           <div id="fetchList" class="fetch-list"></div>
         </section>
@@ -86,12 +96,121 @@
       $('fetchYtdlp').value = paths.ytdlp;
       $('fetchFfmpeg').value = paths.ffmpeg;
       $('fetchQuery').value = guessed;
+      const pairEl = $('fetchPairTake');
+      if (pairEl) pairEl.parentElement.querySelector('b').textContent = s.track.name;
 
       const statusEl = $('fetchStatus');
       const listEl = $('fetchList');
+      const searchBar = $('fetchSearchBar');
+      const searchText = $('fetchSearchText');
+      const searchProg = $('fetchSearchProg');
+      const searchToggle = $('fetchSearchToggle');
       const jobEl = $('fetchJob');
       const jobText = $('fetchJobText');
       let toolsOk = false;
+      let activeSearchId = 0;
+      let activeStage = 'idle';
+      let renderedCount = 0;
+      let pollTimer = null;
+
+      function clearPoll() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function stopActiveSearch() {
+        clearPoll();
+        const sid = activeSearchId;
+        activeSearchId = 0;
+        activeStage = 'stopped';
+        if (sid) {
+          fetch('/engine/fetch/search/stop/' + sid, {
+            method: 'POST',
+            headers: { 'X-Phonalyze': '1' }
+          }).catch(() => {});
+        }
+      }
+
+      function appendItems(items) {
+        if (!Array.isArray(items) || items.length <= renderedCount) return;
+        const fresh = items.slice(renderedCount);
+        for (const item of fresh) {
+          const row = document.createElement('div');
+          row.className = 'fetch-item';
+          const info = document.createElement('div');
+          info.className = 'fetch-meta';
+          const title = document.createElement('b');
+          title.textContent = item.title;
+          title.title = item.title;
+          const sub = document.createElement('small');
+          sub.textContent = item.uploader + ' · ' + formatDuration(item.duration);
+          info.append(title, sub);
+          const pick = document.createElement('button');
+          pick.className = 'btn';
+          pick.textContent = '提取分析';
+          pick.disabled = busy;
+          pick.onclick = () => {
+            stopActiveSearch();
+            if (searchBar) searchBar.hidden = true;
+            extract(item.url, item.title);
+          };
+          row.append(info, pick);
+          listEl.append(row);
+        }
+        renderedCount = items.length;
+      }
+
+      function renderSearchState(st) {
+        if (!$('fetchSearchBar')) return;
+        activeStage = st.stage;
+        appendItems(st.items);
+        searchBar.hidden = false;
+        if (st.stage === 'listing') {
+          searchProg.hidden = false;
+          searchProg.removeAttribute('value');
+          searchText.textContent = '正在获取 B站候选列表…';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '停止';
+        } else if (st.stage === 'fetching') {
+          searchProg.hidden = false;
+          searchProg.max = Math.max(1, st.total);
+          searchProg.value = st.done;
+          searchText.textContent = '正在加载候选 ' + st.done + ' / ' + st.total + '…';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '暂停';
+        } else if (st.stage === 'paused') {
+          searchProg.hidden = false;
+          searchProg.max = Math.max(1, st.total);
+          searchProg.value = st.done;
+          searchText.textContent = '已暂停（已加载 ' + st.done + ' / ' + st.total + ' 条）';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '继续';
+        } else if (st.stage === 'done') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = st.items.length
+            ? '搜索完成，共 ' + st.items.length + ' 条'
+            : '没有找到相关结果，试试更完整的歌名和歌手。';
+        } else if (st.stage === 'stopped') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = renderedCount
+            ? '已停止搜索（已显示 ' + renderedCount + ' 条）'
+            : '已停止搜索';
+        } else if (st.stage === 'error') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = st.error || '搜索失败';
+        }
+      }
 
       async function refreshStatus() {
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
@@ -134,8 +253,11 @@
 
       async function extract(url, titleHint) {
         if (busy) return;
+        stopActiveSearch();
         const cleanUrl = String(url || '').trim();
         if (!cleanUrl) return toast('请输入有效的视频链接');
+        const wantPair = !!(canPair && $('fetchPairTake')?.checked && practice?.attachTrackAsTake);
+        const prevTrack = wantPair ? s.track : null;
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
         setBusy(true, '正在提取音轨，请稍候…');
         try {
@@ -151,8 +273,8 @@
           const blob = await res.blob();
           const file = new File([blob], filename, { type: mime });
           if (dialog.open) dialog.close();
-          toast('已获取 ' + filename + '，开始分析…', 3500);
-          studio.enqueue([file]);
+          toast('已获取 ' + filename + (prevTrack ? '，分析后将自动对比…' : '，开始分析…'), 3500);
+          studio.enqueue([file], prevTrack ? { onReady: () => practice.attachTrackAsTake(prevTrack) } : {});
         } catch (err) {
           const msg = err.message || '提取失败';
           if (msg.includes('取消')) toast('已取消提取');
@@ -167,47 +289,69 @@
         const q = $('fetchQuery').value.trim();
         if (!q) return toast('请先输入歌名或关键词');
         if (!toolsOk) return toast('请先安装 yt-dlp 或指定正确路径', 4500);
+        stopActiveSearch();
+        listEl.replaceChildren();
+        renderedCount = 0;
+        searchBar.hidden = false;
+        searchProg.hidden = false;
+        searchProg.removeAttribute('value');
+        searchText.textContent = '正在获取 B站候选列表…';
+        searchToggle.hidden = false;
+        searchToggle.textContent = '停止';
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
-        listEl.textContent = '正在搜索 B站…';
-        $('fetchSearch').disabled = true;
         try {
-          const res = await fetch('/engine/fetch/search', {
+          const res = await fetch('/engine/fetch/search/start', {
             method: 'POST',
             headers: headers(),
-            body: JSON.stringify({ query: q, limit: 5, ytdlp: cur.ytdlp })
+            body: JSON.stringify({ query: q, limit: 20, ytdlp: cur.ytdlp })
           });
           if (!res.ok) throw new Error(await res.text());
           const data = await res.json();
-          const items = Array.isArray(data.items) ? data.items : [];
-          if (!items.length) {
-            listEl.textContent = '没有找到相关结果，试试更完整的歌名和歌手。';
-            return;
-          }
-          listEl.replaceChildren(...items.map(item => {
-            const row = document.createElement('div');
-            row.className = 'fetch-item';
-            const info = document.createElement('div');
-            info.className = 'fetch-meta';
-            const title = document.createElement('b');
-            title.textContent = item.title;
-            title.title = item.title;
-            const sub = document.createElement('small');
-            sub.textContent = item.uploader + ' · ' + formatDuration(item.duration);
-            info.append(title, sub);
-            const pick = document.createElement('button');
-            pick.className = 'btn';
-            pick.textContent = '提取分析';
-            pick.onclick = () => extract(item.url, item.title);
-            row.append(info, pick);
-            return row;
-          }));
+          const sid = Number(data.id) || 0;
+          if (!sid) throw new Error('未能启动搜索任务');
+          activeSearchId = sid;
+          activeStage = 'listing';
+          pollTimer = setInterval(async () => {
+            if (!dialog.open || activeSearchId !== sid) {
+              clearPoll();
+              return;
+            }
+            try {
+              const sr = await fetch('/engine/fetch/search/status/' + sid, {
+                headers: { 'X-Phonalyze': '1' }
+              });
+              if (!sr.ok) return;
+              const st = await sr.json();
+              if (activeSearchId === sid) renderSearchState(st);
+            } catch { /* ignore transient poll failure */ }
+          }, 200);
         } catch (err) {
-          listEl.textContent = '搜索失败：' + (err.message || err);
-        } finally {
-          if ($('fetchSearch')) $('fetchSearch').disabled = busy;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = '搜索失败：' + (err.message || err);
         }
       }
 
+      searchToggle.onclick = async () => {
+        const sid = activeSearchId;
+        if (!sid) return;
+        if (activeStage === 'listing') {
+          stopActiveSearch();
+          renderSearchState({ stage: 'stopped', items: [], done: renderedCount, total: renderedCount });
+          return;
+        }
+        const wantPause = activeStage !== 'paused';
+        try {
+          const res = await fetch('/engine/fetch/search/pause/' + sid, {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ paused: wantPause })
+          });
+          if (res.ok) renderSearchState(await res.json());
+        } catch { /* ignore */ }
+      };
+
+      dialog.addEventListener('close', stopActiveSearch, { once: true });
       $('fetchRecheck').onclick = refreshStatus;
       $('fetchSearch').onclick = search;
       $('fetchQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
