@@ -169,7 +169,7 @@
     parse, activeIndex, exportLrc, distribute, markLine, decode, practice
   };
 
-  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download, onChange}) {
+  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download, onChange, getPrefs}) {
     const $ = id => document.getElementById(id);
     const strip = $('lyricStrip'), button = $('lyrics'), media = $('media');
     const panel = document.createElement('dialog');
@@ -563,16 +563,21 @@
       const q = $('lyOnQuery').value.trim();
       const status = $('lyOnStatus'), rows = $('lyOnList');
       if (!q) { status.hidden = false; status.textContent = '请输入歌名或歌手关键词'; return; }
+      const src = getPrefs?.()?.lyricSource || 'both';
       status.hidden = false;
       status.className = 'fetch-status';
-      status.textContent = '正在并行搜索网易云与 LRCLIB 歌词库…';
+      status.textContent = src === 'netease'
+        ? '正在搜索网易云中文歌词库…'
+        : src === 'lrclib'
+          ? '正在搜索 LRCLIB 国际歌词库…'
+          : '正在并行搜索网易云与 LRCLIB 歌词库…';
       rows.replaceChildren();
       $('lyOnGo').disabled = true;
       try {
         const res = await fetch('/engine/fetch/lyrics', {
           method: 'POST',
           headers: { 'X-Phonalyze': '1', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: q })
+          body: JSON.stringify({ query: q, source: src })
         });
         if (!res.ok) throw new Error(await res.text());
         const data = await res.json();

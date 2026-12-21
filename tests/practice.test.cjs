@@ -88,3 +88,17 @@ test('alignWithKey detects transposed singing and measures shifted accuracy',()=
   assert.equal(shifted.match,100);
   assert.ok(Math.abs(shifted.mean)<1);
 });
+test('Duet.measure respects custom tolerance and ignoreOctave option',()=>{
+  const ref=melody(0);
+  const take=melody(0,.65);
+  take.offset=0;
+  assert.equal(Duet.measure(ref,take).match,0);
+  assert.equal(Duet.measure(ref,take,{tolerance:75}).match,100);
+
+  const oct=melody(0,12);
+  oct.offset=0;
+  assert.equal(Duet.measure(ref,oct).match,0);
+  const ignored=Duet.measure(ref,oct,{tolerance:50,ignoreOctave:true});
+  assert.equal(ignored.match,100);
+  assert.ok(Math.abs(ignored.mean)<1);
+});

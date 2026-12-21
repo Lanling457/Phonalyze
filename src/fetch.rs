@@ -1058,7 +1058,7 @@ fn search_lyrics_netease(query: &str, limit: usize) -> Result<Vec<LrclibItem>, S
     Ok(items.into_iter().flatten().collect())
 }
 
-pub fn search_lyrics_online(query: &str) -> Result<Vec<LrclibItem>, String> {
+pub fn search_lyrics_online(query: &str, source: &str) -> Result<Vec<LrclibItem>, String> {
     let query = query.trim();
     if query.is_empty() {
         return Err("请输入歌名或歌手关键词".into());
@@ -1066,21 +1066,29 @@ pub fn search_lyrics_online(query: &str) -> Result<Vec<LrclibItem>, String> {
     if query.chars().any(char::is_control) {
         return Err("搜索词包含无效字符".into());
     }
-    let (ne_res, lrc_res) = thread::scope(|scope| {
-        let h1 = scope.spawn(|| search_lyrics_netease(query, 5));
-        let h2 = scope.spawn(|| search_lyrics_lrclib(query));
-        (
-            h1.join().unwrap_or_else(|_| Err("网易云查询异常".into())),
-            h2.join().unwrap_or_else(|_| Err("LRCLIB 查询异常".into())),
-        )
-    });
+    let mode = source.trim().to_ascii_lowercase();
+    let (ne_res, lrc_res) = match mode.as_str() {
+        "netease" => (Some(search_lyrics_netease(query, 8)), None),
+        "lrclib" => (None, Some(search_lyrics_lrclib(query))),
+        _ => {
+            let (a, b) = thread::scope(|scope| {
+                let h1 = scope.spawn(|| search_lyrics_netease(query, 5));
+                let h2 = scope.spawn(|| search_lyrics_lrclib(query));
+                (
+                    h1.join().unwrap_or_else(|_| Err("网易云查询异常".into())),
+                    h2.join().unwrap_or_else(|_| Err("LRCLIB 查询异常".into())),
+                )
+            });
+            (Some(a), Some(b))
+        }
+    };
     let mut merged = Vec::new();
     let mut any_ok = false;
-    if let Ok(list) = ne_res {
+    if let Some(Ok(list)) = ne_res {
         any_ok = true;
         merged.extend(list);
     }
-    if let Ok(list) = lrc_res {
+    if let Some(Ok(list)) = lrc_res {
         any_ok = true;
         merged.extend(list);
     }

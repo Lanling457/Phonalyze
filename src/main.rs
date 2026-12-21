@@ -239,7 +239,8 @@ mod desktop {
                             let val: serde_json::Value =
                                 serde_json::from_slice(&body).unwrap_or_default();
                             let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
-                            match crate::fetch::search_lyrics_online(query) {
+                            let source = val.get("source").and_then(|v| v.as_str()).unwrap_or("both");
+                            match crate::fetch::search_lyrics_online(query, source) {
                                 Ok(items) => {
                                     let json = serde_json::to_vec(&serde_json::json!({ "items": items }))
                                         .unwrap_or_else(|_| b"{\"items\":[]}".to_vec());

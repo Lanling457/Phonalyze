@@ -351,13 +351,29 @@
   </dialog>
 
   <template id="preferences">
-    <label class="pref">导入后保存在本地曲库<input type="checkbox" id="remember"></label>
-    <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
-    <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
-    <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
-    <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
-    <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
-    <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
+    <div class="pref-scroll">
+      <h3 class="pref-group">分析与显示</h3>
+      <label class="pref">导入后保存在本地曲库<input type="checkbox" id="remember"></label>
+      <label class="pref">切歌 / 导入时保持当前页<input type="checkbox" id="keepView"></label>
+      <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
+      <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
+      <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
+      <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
+      <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
+      <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
+      <h3 class="pref-group">复盘与歌词</h3>
+      <label class="pref">复盘隐藏作词 / 作曲等非演唱行<input type="checkbox" id="hideLyricCredits"></label>
+      <label class="pref">音准判定容差 <select id="tolerance"><option value="25">严格（±25 ct）</option><option value="50">标准（±50 ct）</option><option value="75">宽松（±75 ct）</option></select></label>
+      <label class="pref">对比时忽略八度差<input type="checkbox" id="ignoreOctave"></label>
+      <label class="pref">歌词音高谱默认标音 <select id="sheetFormat"><option value="note">音名 (G4)</option><option value="jianpu">简谱 (5)</option></select></label>
+      <h3 class="pref-group">KTV 与双轨</h3>
+      <label class="pref">KTV 预设低音过滤 <select id="ktvCutoff"><option value="80">80 Hz</option><option value="100">100 Hz</option><option value="125">125 Hz</option></select></label>
+      <label class="pref">KTV 预设置信度门限 <select id="ktvConfidence"><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option><option value="50">50%</option><option value="60">60%</option></select></label>
+      <label class="pref">双轨导入自动检测升 / 降 Key<input type="checkbox" id="autoKeyShift"></label>
+      <h3 class="pref-group">在线获取</h3>
+      <label class="pref">在线搜歌词源 <select id="lyricSource"><option value="both">网易云 + LRCLIB（推荐）</option><option value="netease">仅网易云中文库</option><option value="lrclib">仅 LRCLIB 国际库</option></select></label>
+      <label class="pref">B站单次搜索上限 <select id="biliLimit"><option value="10">10 条</option><option value="20">20 条</option><option value="30">30 条</option></select></label>
+    </div>
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
   </template>
   <template id="instructions">

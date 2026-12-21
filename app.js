@@ -9,14 +9,15 @@
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,ktvPreset:false,ktvPrev:null};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,ktvPreset:false,ktvPrev:null,
+    keepView:true,hideLyricCredits:true,tolerance:50,ignoreOctave:false,sheetFormat:'note',ktvCutoff:80,ktvConfidence:35,autoKeyShift:true,lyricSource:'both',biliLimit:20};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
@@ -46,6 +47,7 @@
     if(isReview) review.refresh();
     render();
   }
+  function currentView(){ return !$('review').hidden?'review':!$('insights').hidden?'stats':'pitch' }
   function showPitch(){ setView('pitch') }
   $('pitchView').onclick=()=>{videoWorkspace.close();showPitch()};
   $('statsView').onclick=()=>{videoWorkspace.close();setView('stats')};
@@ -171,7 +173,8 @@
       const refVal=f?.value||0;
       const shiftedRef=refVal?refVal+shift:0;
       const myVal=my?.value||0;
-      const delta=myVal&&shiftedRef?Math.round((myVal-shiftedRef)*100):null;
+      const tol=Number(s.prefs.tolerance)||50;
+      const delta=myVal&&shiftedRef?Math.round(Duet.signedErrorCents(myVal,shiftedRef,s.prefs.ignoreOctave)):null;
       const keyTag=shift?'('+(shift>0?'升':'降')+Math.abs(shift)+')':'';
       $('confidence').textContent=refVal?'我的音高 · 原唱'+keyTag+' '+note(shiftedRef,s.prefs):'我的音高';
       $('confidence').classList.remove('rejected');
@@ -180,11 +183,11 @@
       $('hz').textContent=myVal?my.hz.toFixed(1):'—';
       $('midi').textContent=myVal?Math.round(myVal):'—';
       $('cent').textContent=delta==null?'—':(delta>0?'+':'')+delta;
-      const isOff=delta!=null && Math.abs(delta)>50;
+      const isOff=delta!=null && Math.abs(delta)>tol;
       $('cent').classList.toggle('off',isOff);
       needle.classList.toggle('off',isOff);
       needle.hidden=delta==null;
-      needle.style.left=(50+clamp(delta??0,-50,50))+'%';
+      needle.style.left=(50+clamp(delta??0,-tol,tol)/tol*50)+'%';
       return;
     }
     $('confidence').textContent=f?.hz ? confidenceText(f) : '当前音高';
@@ -241,7 +244,7 @@
     practice.load(track);
     metronome.load(track);
     overview(false);
-    showPitch();
+    setView(s.prefs.keepView?currentView():'pitch');
     describe();
     videoWorkspace.load();
     render();
@@ -538,7 +541,8 @@
     if(!p.keys && s.take) {
       const voice=at(s.take,p.t-s.take.offset);
       if(voice?.value){
-        const diff=n?Math.round((voice.value-n)*100):null;
+        const shift=s.take.shift||0;
+        const diff=n?Math.round(Duet.signedErrorCents(voice.value,n+shift,s.prefs.ignoreOctave)):null;
         tip.innerHTML+='<br><span class="take-tip">演唱 '+note(voice.value,s.prefs)+' · '+voice.hz.toFixed(1)+' Hz'+
           (diff==null?'':' · 相差 '+(diff>0?'+':'')+diff+' ct')+'</span>';
       }
@@ -671,17 +675,22 @@
     $('threshold').textContent=s.prefs.minConfidence+'%';
     $('showConfidence').setAttribute('aria-pressed',s.prefs.showConfidence);
     $('ktvPreset').setAttribute('aria-pressed',!!s.prefs.ktvPreset);
+    const ktvCut=Number(s.prefs.ktvCutoff)||80;
+    const ktvConf=Number(s.prefs.ktvConfidence)||35;
+    $('ktvPreset').title=`KTV 预设：${ktvCut} Hz 低音过滤 + ${ktvConf}% 置信度`;
   }
   function applyKtvPreset(on) {
     let promptModel=false;
+    const ktvCut=Number(s.prefs.ktvCutoff)||80;
+    const ktvConf=Number(s.prefs.ktvConfidence)||35;
     if(on) {
       const prev={cutoff:s.prefs.cutoff,minConfidence:s.prefs.minConfidence};
-      s.prefs={...s.prefs,ktvPreset:true,ktvPrev:prev,cutoff:80,minConfidence:35};
+      s.prefs={...s.prefs,ktvPreset:true,ktvPrev:prev,cutoff:ktvCut,minConfidence:ktvConf};
       if(window.phonalyzeDesktop) {
         if(studio.modelReady()) studio.choose('mdx');
         else promptModel=true;
       }
-      toast(promptModel?'已开启 KTV 过滤预设（80 Hz / 35%），请按提示启用 AI 人声分离':'已开启 KTV 预设：AI 人声分离 + 80 Hz 低音过滤 + 35% 置信度',3800);
+      toast(promptModel?`已开启 KTV 过滤预设（${ktvCut} Hz / ${ktvConf}%），请按提示启用 AI 人声分离`:`已开启 KTV 预设：AI 人声分离 + ${ktvCut} Hz 低音过滤 + ${ktvConf}% 置信度`,3800);
     } else {
       const prev=s.prefs.ktvPrev||{cutoff:0,minConfidence:0};
       s.prefs={...s.prefs,ktvPreset:false,ktvPrev:null,cutoff:prev.cutoff,minConfidence:prev.minConfidence};
@@ -693,7 +702,8 @@
       prepareSong(s.track);
       practice.refresh();
       s.camera=null;
-      if(editor.hidden) insights.load(s.track,s.prefs);
+      if(!$('insights').hidden) insights.load(s.track,s.prefs);
+      if(!$('review').hidden) review.refresh();
       describe();render();videoWorkspace.refresh();
     }
     if(promptModel) studio.offerDownload();
@@ -727,21 +737,49 @@
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
+      $('keepView').checked=p.keepView!==false;
+      $('hideLyricCredits').checked=p.hideLyricCredits!==false;
+      $('tolerance').value=String(Number(p.tolerance)||50);
+      $('ignoreOctave').checked=!!p.ignoreOctave;
+      $('sheetFormat').value=p.sheetFormat==='jianpu'?'jianpu':'note';
+      $('ktvCutoff').value=String(Number(p.ktvCutoff)||80);
+      $('ktvConfidence').value=String(Number(p.ktvConfidence)||35);
+      $('autoKeyShift').checked=p.autoKeyShift!==false;
+      $('lyricSource').value=['netease','lrclib'].includes(p.lyricSource)?p.lyricSource:'both';
+      $('biliLimit').value=String(Number(p.biliLimit)||20);
     }
     fill(s.prefs);
     $('reset').onclick=()=>fill(defaults);
     $('apply').onclick=()=>{
-      const nextCutoff=+$('cutoff').value;
-      s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
-               smoothing:+$('smoothing').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:nextCutoff,remember:$('remember').checked,
-               ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&s.prefs.minConfidence>0};
+      const prevCut=s.prefs.cutoff;
+      const prevKtvCut=Number(s.prefs.ktvCutoff)||80;
+      const prevKtvConf=Number(s.prefs.ktvConfidence)||35;
+      let nextCutoff=+$('cutoff').value;
+      const nextKtvCut=+$('ktvCutoff').value;
+      const nextKtvConf=+$('ktvConfidence').value;
+      let nextMinConf=s.prefs.minConfidence;
+      if(s.prefs.ktvPreset && (nextKtvCut!==prevKtvCut || nextKtvConf!==prevKtvConf) && nextCutoff===prevCut){
+        nextCutoff=nextKtvCut;
+        nextMinConf=nextKtvConf;
+      }
+      s.prefs={...s.prefs,
+        tuning:parseInt($('tuning').value),notation:$('notation').value,
+        smoothing:+$('smoothing').value,labels:$('labels').checked,
+        energy:$('energy').checked,cutoff:nextCutoff,minConfidence:nextMinConf,remember:$('remember').checked,
+        keepView:$('keepView').checked,hideLyricCredits:$('hideLyricCredits').checked,
+        tolerance:+$('tolerance').value,ignoreOctave:$('ignoreOctave').checked,
+        sheetFormat:$('sheetFormat').value,ktvCutoff:nextKtvCut,ktvConfidence:nextKtvConf,
+        autoKeyShift:$('autoKeyShift').checked,lyricSource:$('lyricSource').value,
+        biliLimit:+$('biliLimit').value,
+        ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&nextMinConf>0};
       savePrefs();
       filterControls();
       prepareSong(s.track);
+      review.syncPrefs();
       practice.refresh();
       s.camera=null;
-      if(editor.hidden) insights.load(s.track,s.prefs);
+      if(!$('insights').hidden) insights.load(s.track,s.prefs);
+      if(!$('review').hidden) review.refresh();
       describe();render();videoWorkspace.refresh();dialog.close();
     };
   };

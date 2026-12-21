@@ -86,3 +86,59 @@ test('buildLyricSheet aligns enhanced word LRC and estimated line LRC with key s
   const blob = ReviewEngine.sheetToText(s1, { notation: 'sharp' }, 'note', true);
   assert.ok(blob.size > 40);
 });
+
+test('filters lyric credit lines in UI while preserving them in TXT export', async () => {
+  assert.equal(ReviewEngine.isCreditLine('作词：周杰伦'), true);
+  assert.equal(ReviewEngine.isCreditLine('词/曲：林俊杰'), true);
+  assert.equal(ReviewEngine.isCreditLine('编曲：钟兴民'), true);
+  assert.equal(ReviewEngine.isCreditLine('Mixed by John'), true);
+  assert.equal(ReviewEngine.isCreditLine('（间奏）'), true);
+  assert.equal(ReviewEngine.isCreditLine('故事的小黄花'), false);
+
+  const ref = makeTrack(8, () => 64);
+  const lines = [
+    { start: 0, end: 1000, text: '晴天 - 周杰伦' },
+    { start: 1000, end: 2000, text: '作词：周杰伦' },
+    { start: 2000, end: 3000, text: '作曲：周杰伦' },
+    { start: 3000, end: 5500, text: '故事的小黄花', words: [] },
+    { start: 5500, end: 8000, text: '从出生那年就飘着', words: [] }
+  ];
+  const resHidden = ReviewEngine.analyze({ ref, lyricLines: lines, prefs: { hideLyricCredits: true } });
+  assert.equal(resHidden.phrases.length, 2);
+  assert.equal(resHidden.phrases[0].text, '故事的小黄花');
+
+  const resShown = ReviewEngine.analyze({ ref, lyricLines: lines, prefs: { hideLyricCredits: false } });
+  assert.equal(resShown.phrases.length, 5);
+
+  const sheet = ReviewEngine.buildLyricSheet({ ref, lyricLines: lines, prefs: { hideLyricCredits: true } });
+  assert.equal(sheet.rows.length, 2);
+  assert.equal(sheet.rows[0].text, '故事的小黄花');
+  assert.deepEqual(sheet.credits, ['晴天 - 周杰伦', '作词：周杰伦', '作曲：周杰伦']);
+  const txt = await ReviewEngine.sheetToText(sheet, { notation: 'sharp' }, 'note', true).text();
+  assert.ok(txt.includes('曲目信息：'));
+  assert.ok(txt.includes('作词：周杰伦'));
+});
+
+test('review analyze and lyric sheet respect tolerance and ignoreOctave', () => {
+  const ref = makeTrack(4, () => 64);
+  const take = makeTrack(4, t => (t < 2 ? 64.65 : 76)); // +65 ct first half, +12 st second half
+  take.offset = 0;
+  take.shift = 0;
+  const lines = [
+    { start: 0, end: 2000, text: '第一句', words: [] },
+    { start: 2000, end: 4000, text: '第二句', words: [] }
+  ];
+  const strict = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 50, ignoreOctave: false } });
+  assert.equal(strict.overall.match, 0);
+  assert.ok(strict.phrases[1].tags.includes('疑似八度跳变'));
+
+  const relaxed = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 75, ignoreOctave: true } });
+  assert.equal(relaxed.tolerance, 75);
+  assert.equal(relaxed.overall.match, 100);
+  assert.ok(!relaxed.phrases[1].tags.includes('疑似八度跳变'));
+
+  const sheet = ReviewEngine.buildLyricSheet({ ref, take, lyricLines: lines, prefs: { tolerance: 75, ignoreOctave: true } });
+  assert.equal(sheet.warnTol, 150);
+  assert.equal(sheet.rows[0].match, 100);
+  assert.equal(sheet.rows[1].match, 100);
+});

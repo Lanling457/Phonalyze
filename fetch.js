@@ -51,6 +51,7 @@
     function open() {
       if (s.live) return toast('请先结束当前实时测音');
       const paths = loadPaths();
+      const limit = Number(s.prefs?.biliLimit) || 20;
       const guessed = guessSongQuery(s.track?.name);
       const canPair = !!(s.track && !s.track.demo && !s.track.builtin && !s.take);
       const pairBox = canPair
@@ -67,7 +68,7 @@
           <div class="dialog-buttons"><button class="btn" id="fetchRecheck">保存并重新检测</button></div>
         </details>
         <section class="fetch-section">
-          <h3>搜 B站原唱候选（逐条加载，最多 20 条）</h3>
+          <h3>搜 B站原唱候选（逐条加载，最多 ${limit} 条）</h3>
           <div class="fetch-row">
             <input id="fetchQuery" placeholder="输入歌名（如：爱我还是他 陶喆）" autocomplete="off">
             <button class="btn primary" id="fetchSearch">搜索</button>
@@ -298,12 +299,13 @@
         searchText.textContent = '正在获取 B站候选列表…';
         searchToggle.hidden = false;
         searchToggle.textContent = '停止';
+        const limit = Number(s.prefs?.biliLimit) || 20;
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
         try {
           const res = await fetch('/engine/fetch/search/start', {
             method: 'POST',
             headers: headers(),
-            body: JSON.stringify({ query: q, limit: 20, ytdlp: cur.ytdlp })
+            body: JSON.stringify({ query: q, limit, ytdlp: cur.ytdlp })
           });
           if (!res.ok) throw new Error(await res.text());
           const data = await res.json();

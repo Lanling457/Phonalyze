@@ -72,29 +72,67 @@
     return vals.length ? median(vals) : 0;
   }
 
+  function signedErrorCents(myVal, targetVal, ignoreOctave = false) {
+    let diff = myVal - targetVal;
+    if (ignoreOctave) diff = ((diff + 6) % 12 + 12) % 12 - 6;
+    return diff * 100;
+  }
+  const CREDIT_RE = /^(?:(?:作词|词|作曲|曲|编曲|制作人?|监制|混音|母带|录音|和声|合声|吉他|贝斯|鼓|弦乐|钢琴|键盘|笛|二胡|古筝|琵琶|萨克斯|小提琴|大提琴|管弦乐|出品|发行|策划|统筹|文案|封面|设计|视觉|推广|营销|宣发|版权|录音室|混音室|母带室|人声编辑|音频编辑|音乐总监|演唱|原唱|翻唱|主唱|歌手|词曲|词\s*[/／&]\s*曲|编曲\s*[/／&]\s*混音|OP|SP|TI|AR|AL|BY|LRC|Vocal|Lyrics?|Composed?|Composer|Arranged?|Arranger|Produced?|Producer|Mixed|Mix|Mastered?|Master|Recorded|Guitar|Bass|Drums?|Piano|Keys|Strings)(?:\s*[/／&,，、]\s*(?:作词|词|作曲|曲|编曲|制作人?|监制|混音|母带|录音|和声|吉他|贝斯|鼓|弦乐|钢琴|键盘|出品|发行|策划|统筹|文案|封面|演唱|原唱|翻唱|主唱|歌手|OP|SP|Vocal|Lyrics?|Composed?|Arranged?|Produced?|Mixed|Mastered?))*(?:\s*[:：]|\s+by\s+\S))/i;
+  const INSTRUMENTAL_RE = /^(?:[([【（]\s*(?:间奏|前奏|尾奏|纯音乐|音乐|伴奏|solos?|inst\.?|instrumental)\s*[)\]】）]|(?:纯音乐，?请欣赏|纯音乐|间奏|前奏|尾奏))$/i;
+  const COPYRIGHT_RE = /(?:未经著作权人许可|不得翻唱|翻录必究|版权所有|本作品经.+授权)/;
+
+  function isCreditLine(text) {
+    const t = String(text || '').trim();
+    if (!t) return true;
+    return CREDIT_RE.test(t) || INSTRUMENTAL_RE.test(t) || COPYRIGHT_RE.test(t);
+  }
+  function filterLyricLines(lyricLines, hideCredits = true) {
+    if (!Array.isArray(lyricLines) || !lyricLines.length) return { lines: [], credits: [] };
+    if (!hideCredits) return { lines: lyricLines, credits: [] };
+    const lines = [];
+    const credits = [];
+    for (let i = 0; i < lyricLines.length; i++) {
+      const line = lyricLines[i];
+      const t = String(line?.text || '').trim();
+      const isLeadingTitle = i === 0 && (line?.start ?? 0) <= 2000 && /^[^，。！？,.!?]{1,28}\s+-\s+[^，。！？,.!?]{1,28}$/.test(t);
+      if (isCreditLine(t) || isLeadingTitle) {
+        if (t) credits.push(t);
+      } else {
+        lines.push(line);
+      }
+    }
+    if (!lines.length) return { lines: lyricLines, credits: [] };
+    return { lines, credits };
+  }
+
   function buildLyricSheet({ ref, take = null, prefs = {}, lyricLines = [], lyricDelayMs = 0 }) {
     const dual = !!take;
     const shift = dual ? (take.shift || 0) : 0;
+    const tol = Number(prefs?.tolerance) || 50;
+    const warnTol = tol * 2;
+    const ignoreOctave = !!prefs?.ignoreOctave;
+    const hideCredits = prefs?.hideLyricCredits !== false;
+    const { lines: activeLines, credits } = filterLyricLines(lyricLines, hideCredits);
     const seg = ref?.keys?.[0] || null;
     const keyId = seg ? seg.key : 0;
     const keyName = seg ? seg.name : 'C 大调 (默认)';
     const refRange = trackRange(ref);
     const highThreshold = refRange ? refRange.high - 0.5 : Infinity;
 
-    if (!ref?.frames?.length || !Array.isArray(lyricLines) || !lyricLines.length) {
-      return { mode: dual ? 'dual' : 'single', shift, hasLyrics: false, estimated: false, keyId, keyName, highThreshold, rows: [] };
+    if (!ref?.frames?.length || !activeLines.length) {
+      return { mode: dual ? 'dual' : 'single', shift, tolerance: tol, warnTol, ignoreOctave, credits, hasLyrics: false, estimated: false, keyId, keyName, highThreshold, rows: [] };
     }
 
     const dur = ref.duration || Infinity;
     let anyEstimated = false;
     const rows = [];
 
-    for (let i = 0; i < lyricLines.length; i++) {
-      const line = lyricLines[i];
+    for (let i = 0; i < activeLines.length; i++) {
+      const line = activeLines[i];
       const start = clamp((line.start + lyricDelayMs) / 1000, 0, dur);
       const rawEnd = Number.isFinite(line.end)
         ? (line.end + lyricDelayMs) / 1000
-        : (lyricLines[i + 1] ? (lyricLines[i + 1].start + lyricDelayMs) / 1000 : dur);
+        : (activeLines[i + 1] ? (activeLines[i + 1].start + lyricDelayMs) / 1000 : dur);
       const end = clamp(Math.min(rawEnd, start + 16), start, dur);
       if (end - start < 0.15) continue;
 
@@ -124,8 +162,8 @@
             si++;
             const refMidi = medianMidiInWindow(ref, ts, te, shift);
             const takeMidi = dual ? medianMidiInWindow(take, ts, te, 0) : 0;
-            const delta = dual && refMidi > 0 && takeMidi > 0 ? Math.round((takeMidi - refMidi) * 100) : null;
-            const level = delta == null ? 'none' : Math.abs(delta) <= 50 ? 'good' : Math.abs(delta) <= 100 ? 'warn' : 'bad';
+            const delta = dual && refMidi > 0 && takeMidi > 0 ? Math.round(signedErrorCents(takeMidi, refMidi, ignoreOctave)) : null;
+            const level = delta == null ? 'none' : Math.abs(delta) <= tol ? 'good' : Math.abs(delta) <= warnTol ? 'warn' : 'bad';
             const isHigh = refMidi > 0 && refMidi >= highThreshold;
             tokenItems.push({ text: part.text, singable: true, refMidi, takeMidi, delta, level, isHigh });
           }
@@ -159,15 +197,15 @@
           si++;
           const refMidi = medianMidiInWindow(ref, ts, te, shift);
           const takeMidi = dual ? medianMidiInWindow(take, ts, te, 0) : 0;
-          const delta = dual && refMidi > 0 && takeMidi > 0 ? Math.round((takeMidi - refMidi) * 100) : null;
-          const level = delta == null ? 'none' : Math.abs(delta) <= 50 ? 'good' : Math.abs(delta) <= 100 ? 'warn' : 'bad';
+          const delta = dual && refMidi > 0 && takeMidi > 0 ? Math.round(signedErrorCents(takeMidi, refMidi, ignoreOctave)) : null;
+          const level = delta == null ? 'none' : Math.abs(delta) <= tol ? 'good' : Math.abs(delta) <= warnTol ? 'warn' : 'bad';
           const isHigh = refMidi > 0 && refMidi >= highThreshold;
           tokenItems.push({ text: part.text, singable: true, refMidi, takeMidi, delta, level, isHigh });
         }
       }
 
       const compared = tokenItems.filter(t => t.delta != null);
-      const hits = compared.filter(t => Math.abs(t.delta) <= 50).length;
+      const hits = compared.filter(t => Math.abs(t.delta) <= tol).length;
       const match = compared.length ? 100 * hits / compared.length : null;
       const hasIssue = compared.some(t => t.level === 'bad' || t.level === 'warn');
 
@@ -187,6 +225,10 @@
     return {
       mode: dual ? 'dual' : 'single',
       shift,
+      tolerance: tol,
+      warnTol,
+      ignoreOctave,
+      credits,
       hasLyrics: rows.length > 0,
       estimated: anyEstimated,
       keyId,
@@ -201,6 +243,11 @@
     const shiftTxt = sheet.shift ? (sheet.shift > 0 ? `升 ${sheet.shift}` : `降 ${Math.abs(sheet.shift)}`) : '原调';
     out.push(`歌词音高对照谱（${sheet.mode === 'dual' ? '双轨对比 · ' + shiftTxt : '单轨模式'} · 标音：${format === 'jianpu' ? '简谱(' + sheet.keyName + ')' : '音名'}）`);
     if (sheet.estimated) out.push('注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配。');
+    if (sheet.credits?.length) {
+      out.push('');
+      out.push('曲目信息：');
+      for (const c of sheet.credits) out.push('  ' + c);
+    }
     out.push('');
     for (const row of sheet.rows) {
       const head = `[${time(row.start, false)}]${row.match != null ? ` 命中 ${Math.round(row.match)}%` : ''}`;
@@ -251,16 +298,17 @@
     return phrases;
   }
 
-  function segmentPhrases(ref, take, lyricLines, lyricDelayMs = 0) {
-    if (Array.isArray(lyricLines) && lyricLines.length) {
+  function segmentPhrases(ref, take, lyricLines, lyricDelayMs = 0, hideCredits = true) {
+    const { lines: filtered } = filterLyricLines(lyricLines, hideCredits);
+    if (filtered.length) {
       const dur = ref.duration || Infinity;
       const out = [];
-      for (let i = 0; i < lyricLines.length; i++) {
-        const line = lyricLines[i];
+      for (let i = 0; i < filtered.length; i++) {
+        const line = filtered[i];
         const s = clamp((line.start + lyricDelayMs) / 1000, 0, dur);
         const rawEnd = Number.isFinite(line.end)
           ? (line.end + lyricDelayMs) / 1000
-          : (lyricLines[i + 1] ? (lyricLines[i + 1].start + lyricDelayMs) / 1000 : dur);
+          : (filtered[i + 1] ? (filtered[i + 1].start + lyricDelayMs) / 1000 : dur);
         const e = clamp(Math.min(rawEnd, s + 16), s, dur);
         if (e - s < 0.25) continue;
         out.push({ start: s, end: e, text: line.text || ('第 ' + (out.length + 1) + ' 句'), auto: false });
@@ -285,12 +333,12 @@
     };
   }
 
-  function diagnoseDual(errors, refVals, tailErrors, userHigh) {
+  function diagnoseDual(errors, refVals, tailErrors, userHigh, ignoreOctave = false) {
     const tags = [];
     const med = median(errors);
     const absErrs = errors.map(Math.abs);
     const octaves = absErrs.filter(e => Math.abs(e - 1200) <= 120).length;
-    if (errors.length >= 6 && octaves / errors.length >= 0.35) {
+    if (!ignoreOctave && errors.length >= 6 && octaves / errors.length >= 0.35) {
       tags.push('疑似八度跳变');
     }
     if (med > 45) tags.push('整体偏高');
@@ -323,15 +371,19 @@
     return tags;
   }
 
-  function analyze({ ref, take = null, lyricLines = [], lyricDelayMs = 0 }) {
-    if (!ref?.frames?.length) {
-      return { mode: take ? 'dual' : 'single', shift: 0, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], hasLyrics: false };
-    }
+  function analyze({ ref, take = null, lyricLines = [], lyricDelayMs = 0, prefs = {} }) {
     const dual = !!take;
+    const dualTol = Number(prefs?.tolerance) || 50;
+    const ignoreOctave = !!prefs?.ignoreOctave;
+    const hideCredits = prefs?.hideLyricCredits !== false;
+    const activeTol = dual ? dualTol : 25;
+    if (!ref?.frames?.length) {
+      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], hasLyrics: false };
+    }
     const shift = dual ? (take.shift || 0) : 0;
     const refRange = trackRange(ref);
     const takeRange = dual ? trackRange(take) : null;
-    const rawPhrases = segmentPhrases(ref, take, lyricLines, lyricDelayMs);
+    const rawPhrases = segmentPhrases(ref, take, lyricLines, lyricDelayMs, hideCredits);
     const hasLyrics = rawPhrases.some(p => !p.auto);
 
     let gCount = 0, gHits = 0, gAbsSum = 0, gSharp = 0, gFlat = 0;
@@ -351,14 +403,14 @@
           const rf = at(ref, t);
           if (!mf?.value || !rf?.value) continue;
           const target = rf.value + shift;
-          const err = (mf.value - target) * 100;
+          const err = signedErrorCents(mf.value, target, ignoreOctave);
           errors.push(err);
           refVals.push(target);
           if (t >= tailStart) tailErrors.push(err);
           gCount++;
           gAbsSum += Math.abs(err);
-          if (Math.abs(err) <= 50) gHits++;
-          else if (err > 50) gSharp++;
+          if (Math.abs(err) <= dualTol) gHits++;
+          else if (err > dualTol) gSharp++;
           else gFlat++;
         }
       } else {
@@ -378,13 +430,12 @@
       }
 
       if (errors.length < 4) continue;
-      const tolerance = dual ? 50 : 25;
-      const hits = errors.filter(e => Math.abs(e) <= tolerance).length;
+      const hits = errors.filter(e => Math.abs(e) <= activeTol).length;
       const match = 100 * hits / errors.length;
       const meanAbs = errors.reduce((a, b) => a + Math.abs(b), 0) / errors.length;
       const bias = median(errors);
       const tags = dual
-        ? diagnoseDual(errors, refVals, tailErrors, takeRange?.high ?? null)
+        ? diagnoseDual(errors, refVals, tailErrors, takeRange?.high ?? null, ignoreOctave)
         : diagnoseSingle(errors);
       const severity = (100 - match) + Math.min(meanAbs, 180) * 0.35;
 
@@ -418,7 +469,7 @@
       .sort((a, b) => b.severity - a.severity)
       .slice(0, 5);
 
-    return { mode: dual ? 'dual' : 'single', shift, overall, refRange, takeRange, phrases, topIssues, hasLyrics };
+    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, hasLyrics };
   }
 
   function toCsv(result) {
@@ -438,7 +489,7 @@
     return new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
   }
 
-  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, KEY_NAMES };
+  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, signedErrorCents, KEY_NAMES };
 
   globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, play, showPitch, setSpeed, download, toast }) {
     const $ = id => document.getElementById(id);
@@ -450,9 +501,12 @@
     let sortMode = 'time';
     let slowMode = false;
     let viewTab = 'diag'; // 'diag' | 'sheet'
-    let pitchFormat = 'note'; // 'note' | 'jianpu'
+    let pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note'; // 'note' | 'jianpu'
     let showCents = true;
     let onlyIssues = false;
+    function syncPrefs() {
+      pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note';
+    }
 
     const shiftLabel = n => n === 0 ? '原调' : (n > 0 ? '升 ' : '降 ') + Math.abs(n);
 
@@ -783,7 +837,7 @@
             ${sheet.mode === 'dual' ? `<button class="rv-chip" id="rvToggleCents" aria-pressed="${showCents}">显示音分偏差</button><button class="rv-chip" id="rvOnlyBad" aria-pressed="${onlyIssues}">只看含跑调句</button>` : ''}
             <span class="rv-legend">
               <i class="lg-ref"></i>${sheet.mode === 'dual' ? '原唱音高' : '音高'}
-              ${sheet.mode === 'dual' ? '<i class="lg-take"></i>我的音高 <i class="lg-bad"></i>跑调 &gt;100ct' : '<i class="lg-high"></i>高音区'}
+              ${sheet.mode === 'dual' ? `<i class="lg-take"></i>我的音高 <i class="lg-bad"></i>跑调 &gt;${sheet.warnTol}ct` : '<i class="lg-high"></i>高音区'}
             </span>
           </div>
           ${sheet.estimated ? '<div class="rv-note">注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配；带逐字时间戳的增强 LRC 会精确对齐每个字。点击任意一句可循环试听核对。</div>' : ''}
@@ -921,7 +975,8 @@
         ref: s.track,
         take: s.take || null,
         lyricLines: snap.lines,
-        lyricDelayMs: snap.delay
+        lyricDelayMs: snap.delay,
+        prefs: s.prefs
       });
       lastResult = res;
       if (viewTab === 'sheet') {
@@ -960,7 +1015,7 @@
         ${renderHeader(res.mode, res.shift)}
         ${hint}
         <div class="rv-summary">
-          <div class="rv-card"><span>${res.mode === 'dual' ? '±50 ct 命中率' : '±25 ct 稳定率'}</span><strong class="${levelClass}">${o ? Math.round(o.match) + '%' : '—'}</strong><small>${o ? '有效时长 ' + o.seconds.toFixed(1) + ' 秒' : '暂无有效重合音高'}</small></div>
+          <div class="rv-card"><span>${res.mode === 'dual' ? `±${res.tolerance} ct 命中率` : '±25 ct 稳定率'}</span><strong class="${levelClass}">${o ? Math.round(o.match) + '%' : '—'}</strong><small>${o ? '有效时长 ' + o.seconds.toFixed(1) + ' 秒' + (res.mode === 'dual' && res.ignoreOctave ? '（忽略八度）' : '') : '暂无有效重合音高'}</small></div>
           <div class="rv-card"><span>平均绝对偏差</span><strong>${o ? Math.round(o.meanAbs) + ' ct' : '—'}</strong><small>${res.mode === 'dual' ? '相对移调后原唱' : '相对最近半音'}</small></div>
           <div class="rv-card"><span>偏高 / 偏低占比</span><strong>${o ? Math.round(o.sharpPct) + '% / ' + Math.round(o.flatPct) + '%' : '—'}</strong><small>超出容差帧分布</small></div>
           <div class="rv-card"><span>需重点练习</span><strong class="${res.topIssues.length ? 'warn' : 'good'}">${res.topIssues.length} 句</strong><small>共切分 ${res.phrases.length} 句</small></div>
@@ -1046,6 +1101,6 @@
       if (selected) drawPhraseCanvas($('rvCanvas'), selected);
     }
 
-    return { refresh, tick };
+    return { refresh, tick, syncPrefs };
   };
 })();
