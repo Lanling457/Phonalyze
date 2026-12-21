@@ -637,7 +637,7 @@ mod tests {
     fn genuine_octave_change_survives_a_weak_intervening_peak() {
         let stem = render(44100, 1., |t| {
             let a = TAU * 312. * t;
-            let n = if t < 0.25 || t > 0.75 { 1. } else { 2. };
+            let n = if (0.25..=0.75).contains(&t) { 2. } else { 1. };
             0.45 * (n * a).sin() + 0.12 * (2. * n * a).sin() + 0.023 * (3. * a).sin()
         });
         let f = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
