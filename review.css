@@ -273,17 +273,17 @@
   background:linear-gradient(90deg,#1a2d33 0%,#1c2032 65%);
 }
 .rv-sheet-side {
-  width:72px;
+  width:78px;
   flex:none;
   display:flex;
   flex-direction:column;
   align-items:flex-start;
   gap:4px;
 }
-.rv-mini-loop {
+.rv-mini-loop,.rv-mini-sync {
   margin-top:2px;
   height:22px;
-  padding:0 8px;
+  padding:0 7px;
   font-size:11px;
   border-radius:5px;
   border:1px solid #3f4054;
@@ -291,6 +291,8 @@
   background:#ffffff08;
 }
 .rv-mini-loop:hover { background:#b59bff30; border-color:#b59bff; color:#fff }
+.rv-mini-sync:hover { background:#5cead728; border-color:#5cead7; color:#e6fffb }
+.rv-mini-sync { color:#9edcd3; border-color:#3a5256 }
 .rv-mini-loop[aria-pressed=true] {
   background:#b59bff33;
   border-color:#b59bff;

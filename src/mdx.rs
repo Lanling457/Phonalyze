@@ -7,8 +7,75 @@ use std::{
     f32::consts::TAU,
     fs,
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, AtomicU8, Ordering},
+        Mutex, OnceLock,
+    },
     thread,
 };
+
+static GPU_ENABLED: AtomicBool = AtomicBool::new(true);
+static LAST_BACKEND: AtomicU8 = AtomicU8::new(0);
+static ORT_INIT: OnceLock<Result<(), String>> = OnceLock::new();
+static SESSION_CACHE: OnceLock<Mutex<Option<CachedSession>>> = OnceLock::new();
+
+struct CachedSession {
+    path: PathBuf,
+    len: u64,
+    use_gpu: bool,
+    backend: &'static str,
+    session: Session,
+}
+
+pub fn set_gpu_enabled(on: bool) {
+    GPU_ENABLED.store(on, Ordering::Relaxed);
+}
+
+pub fn last_backend() -> &'static str {
+    match LAST_BACKEND.load(Ordering::Relaxed) {
+        1 => "DirectML GPU",
+        2 => "CPU",
+        _ => "",
+    }
+}
+
+fn ensure_ort_init(dll: &Path) -> Result<(), String> {
+    let key = dll.to_string_lossy().into_owned();
+    ORT_INIT
+        .get_or_init(|| ort::init_from(key).commit().map(|_| ()).map_err(ort_error))
+        .clone()
+}
+
+fn build_session(path: &Path, use_gpu: bool) -> Result<(Session, &'static str), String> {
+    #[cfg(windows)]
+    if use_gpu {
+        let ep = ort::execution_providers::DirectMLExecutionProvider::default()
+            .build()
+            .error_on_failure();
+        if let Ok(builder) = Session::builder() {
+            if let Ok(session) = builder
+                .with_execution_providers([ep])
+                .and_then(|b| b.with_memory_pattern(false))
+                .and_then(|b| b.with_parallel_execution(false))
+                .and_then(|b| b.with_intra_threads(1))
+                .and_then(|b| b.commit_from_file(path))
+            {
+                return Ok((session, "DirectML GPU"));
+            }
+        }
+    }
+    let threads = thread::available_parallelism()
+        .map_or(2, usize::from)
+        .saturating_sub(1)
+        .clamp(1, 12);
+    let session = Session::builder()
+        .map_err(ort_error)?
+        .with_intra_threads(threads)
+        .map_err(ort_error)?
+        .commit_from_file(path)
+        .map_err(ort_error)?;
+    Ok((session, "CPU"))
+}
 
 const FFT: usize = 7680;
 const HOP: usize = 1024;
@@ -221,29 +288,12 @@ fn ort_error(e: ort::Error) -> String {
     format!("ONNX Runtime 错误：{e}")
 }
 
-/// Fixed guard bands avoid using the most context-starved network predictions.
-/// Within each overlapping zone, complementary linear weights sum to one.
-pub fn separate(
-    home: &Path,
+fn run_separation(
+    session: &mut Session,
     left: &[f32],
     right: &[f32],
     progress: &mut dyn FnMut(f32) -> bool,
 ) -> Result<Vec<f32>, String> {
-    let dll = runtime_path(home)?;
-    let path = checked_model(home)?;
-    ort::init_from(dll.to_string_lossy())
-        .commit()
-        .map_err(ort_error)?;
-    let threads = thread::available_parallelism()
-        .map_or(2, usize::from)
-        .saturating_sub(1)
-        .clamp(1, 6);
-    let mut session = Session::builder()
-        .map_err(ort_error)?
-        .with_intra_threads(threads)
-        .map_err(ort_error)?
-        .commit_from_file(path)
-        .map_err(ort_error)?;
     let mut planner = FftPlanner::<f32>::new();
     let fft = planner.plan_fft_forward(FFT);
     let inv = planner.plan_fft_inverse(FFT);
@@ -331,6 +381,71 @@ pub fn separate(
     Ok(voice)
 }
 
+/// Fixed guard bands avoid using the most context-starved network predictions.
+/// Within each overlapping zone, complementary linear weights sum to one.
+/// Uses DirectML GPU acceleration on Windows when available and falls back to CPU.
+pub fn separate(
+    home: &Path,
+    left: &[f32],
+    right: &[f32],
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<f32>, String> {
+    let dll = runtime_path(home)?;
+    let path = home.join("models").join(MODEL);
+    let len = fs::metadata(&path)
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => {
+                "找不到人声模型。请重启后选择「AI 人声分离」下载模型，或使用快速分离。".to_owned()
+            }
+            _ => format!("无法读取 models\\{MODEL}，请检查文件权限。"),
+        })?
+        .len();
+    ensure_ort_init(&dll)?;
+    let want_gpu = GPU_ENABLED.load(Ordering::Relaxed);
+    let cache = SESSION_CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    let reuse = guard
+        .as_ref()
+        .is_some_and(|c| c.path == path && c.len == len && c.use_gpu == want_gpu);
+    if !reuse {
+        let verified = checked_model(home)?;
+        let (session, backend) = build_session(&verified, want_gpu)?;
+        *guard = Some(CachedSession {
+            path: verified,
+            len,
+            use_gpu: want_gpu,
+            backend,
+            session,
+        });
+    }
+    let cached = guard.as_mut().unwrap();
+    let active_backend = cached.backend;
+    let first = run_separation(&mut cached.session, left, right, progress);
+    match first {
+        Ok(voice) => {
+            LAST_BACKEND.store(if active_backend == "DirectML GPU" { 1 } else { 2 }, Ordering::Relaxed);
+            Ok(voice)
+        }
+        Err(err) if active_backend == "DirectML GPU" && err != "已取消" => {
+            // DirectML execution failed at runtime; rebuild on CPU and retry cleanly.
+            let verified = guard.take().map(|c| c.path).unwrap_or(path);
+            let (session, _) = build_session(&verified, false)?;
+            *guard = Some(CachedSession {
+                path: verified,
+                len,
+                use_gpu: false,
+                backend: "CPU",
+                session,
+            });
+            let cached = guard.as_mut().unwrap();
+            let voice = run_separation(&mut cached.session, left, right, progress)?;
+            LAST_BACKEND.store(2, Ordering::Relaxed);
+            Ok(voice)
+        }
+        Err(err) => Err(err),
+    }
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
@@ -345,5 +460,43 @@ mod tests {
 
         let split = "    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    http=127.0.0.1:8080;https=127.0.0.1:8443\n";
         assert_eq!(parse_windows_proxy(split).as_deref(), Some("http://127.0.0.1:8443"));
+    }
+
+    #[test]
+    #[ignore = "requires local UVR-MDX-NET-Voc_FT.onnx and DirectML onnxruntime.dll"]
+    fn bench_mdx_gpu_vs_cpu() {
+        let home = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/release");
+        if !available(&home) {
+            panic!("model or dll missing at {}", home.display());
+        }
+        // 30 seconds of stereo 44.1 kHz test audio (same ~6-8 chunk cost shape).
+        let n = 44100 * 30;
+        let left: Vec<f32> = (0..n).map(|i| (i as f32 * 440.0 * TAU / 44100.0).sin() * 0.2).collect();
+        let right = left.clone();
+
+        set_gpu_enabled(true);
+        let t0 = std::time::Instant::now();
+        let out_gpu = separate(&home, &left, &right, &mut |_| true).expect("gpu first run");
+        let gpu_cold = t0.elapsed();
+        let backend_gpu = last_backend();
+        let t1 = std::time::Instant::now();
+        let _ = separate(&home, &left, &right, &mut |_| true).expect("gpu cached run");
+        let gpu_warm = t1.elapsed();
+
+        set_gpu_enabled(false);
+        let t2 = std::time::Instant::now();
+        let out_cpu = separate(&home, &left, &right, &mut |_| true).expect("cpu run");
+        let cpu_time = t2.elapsed();
+        let backend_cpu = last_backend();
+
+        assert_eq!(out_gpu.len(), n);
+        assert_eq!(out_cpu.len(), n);
+        assert!(out_gpu.iter().all(|v| v.is_finite()));
+        println!(
+            "BENCH_30S: gpu_backend={backend_gpu} cold={:.2}s warm={:.2}s | cpu_backend={backend_cpu} time={:.2}s",
+            gpu_cold.as_secs_f64(),
+            gpu_warm.as_secs_f64(),
+            cpu_time.as_secs_f64()
+        );
     }
 }

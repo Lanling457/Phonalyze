@@ -88,7 +88,7 @@
   }
   function filterLyricLines(lyricLines, hideCredits = true) {
     if (!Array.isArray(lyricLines) || !lyricLines.length) return { lines: [], credits: [] };
-    if (!hideCredits) return { lines: lyricLines, credits: [] };
+    if (!hideCredits) return { lines: lyricLines.map((l, i) => ({ ...l, origIndex: i })), credits: [] };
     const lines = [];
     const credits = [];
     for (let i = 0; i < lyricLines.length; i++) {
@@ -98,11 +98,116 @@
       if (isCreditLine(t) || isLeadingTitle) {
         if (t) credits.push(t);
       } else {
-        lines.push(line);
+        lines.push({ ...line, origIndex: i });
       }
     }
-    if (!lines.length) return { lines: lyricLines, credits: [] };
+    if (!lines.length) return { lines: lyricLines.map((l, i) => ({ ...l, origIndex: i })), credits: [] };
     return { lines, credits };
+  }
+
+  function autoAlignLyrics(ref, lyricLines, lyricDelayMs = 0) {
+    if (!ref?.frames?.length || !Array.isArray(lyricLines) || lyricLines.length < 2) return null;
+    const { lines: filtered } = filterLyricLines(lyricLines, true);
+    if (filtered.length < 2) return null;
+    const dt = 0.1;
+    const dur = ref.duration || 0;
+    const nBins = Math.ceil(dur / dt) + 1;
+    if (nBins < 10) return null;
+    const voiced = new Uint8Array(nBins);
+    for (let k = 0; k < nBins; k++) {
+      if ((at(ref, k * dt)?.value || 0) > 0) voiced[k] = 1;
+    }
+    const onset = new Uint8Array(nBins);
+    let firstVoicedIdx = -1;
+    for (let k = 0; k < nBins; k++) {
+      if (voiced[k]) {
+        if (firstVoicedIdx < 0) firstVoicedIdx = k;
+        if (k < 2 || (!voiced[k - 1] && !voiced[k - 2])) onset[k] = 1;
+      }
+    }
+    if (firstVoicedIdx < 0) return null;
+    const firstVoicedSec = firstVoicedIdx * dt;
+    const starts = filtered.map(l => (l.start + lyricDelayMs) / 1000);
+    const ends = filtered.map((l, i) => {
+      const rawEnd = Number.isFinite(l.end) ? (l.end + lyricDelayMs) / 1000 : (filtered[i + 1] ? (filtered[i + 1].start + lyricDelayMs) / 1000 : dur);
+      return Math.min(rawEnd, starts[i] + 10);
+    });
+    const firstLyricSec = starts[0];
+
+    function score(rate, offsetSec) {
+      let total = 0, used = 0;
+      for (let i = 0; i < starts.length; i++) {
+        const s = starts[i] * rate + offsetSec;
+        const e = ends[i] * rate + offsetSec;
+        if (e < 0 || s > dur) continue;
+        used++;
+        // Check onset proximity (within +-0.5s) and overall voiced coverage inside [s, e].
+        const si = Math.round(s / dt);
+        let hitOnset = 0;
+        for (let k = Math.max(0, si - 5); k <= Math.min(nBins - 1, si + 5); k++) {
+          if (onset[k]) { hitOnset = 1; break; }
+        }
+        const a = Math.max(0, si);
+        const b = Math.min(nBins - 1, Math.round(e / dt));
+        let vCount = 0, span = 0;
+        for (let k = a; k <= b; k++) {
+          span++;
+          if (voiced[k]) vCount++;
+        }
+        const cov = span ? vCount / span : 0;
+        // Slight penalty for starting mid-silence before a vocal onset.
+        total += hitOnset * 0.45 + cov * 0.55;
+      }
+      if (used < Math.min(2, starts.length)) return -1;
+      const usedWeight = Math.min(1, used / Math.min(starts.length, Math.max(3, Math.floor(starts.length * 0.5))));
+      return (total / used) * usedWeight;
+    }
+
+    const baseScore = score(1, 0);
+    const introShift = firstVoicedSec - firstLyricSec;
+    const offsets = [];
+    for (let o = -18; o <= 18; o += 0.4) offsets.push(o);
+    if (Math.abs(introShift) > 12) {
+      for (let o = introShift - 6; o <= introShift + 6; o += 0.4) offsets.push(o);
+    }
+
+    let bestRate = 1, bestOffset = 0, bestAdj = -Infinity, bestRaw = -Infinity;
+    for (let r = 0.95; r <= 1.051; r += 0.01) {
+      const rateBonus = Math.abs(r - 1) < 1e-4 ? 0.025 : 0;
+      for (const o of offsets) {
+        const sc = score(r, o);
+        if (sc + rateBonus > bestAdj) {
+          bestAdj = sc + rateBonus;
+          bestRaw = sc;
+          bestRate = r;
+          bestOffset = o;
+        }
+      }
+    }
+    // Fine search around best (rate, offset).
+    const r0 = bestRate, o0 = bestOffset;
+    for (let r = Math.max(0.94, r0 - 0.012); r <= Math.min(1.06, r0 + 0.0121); r += 0.002) {
+      const rateBonus = Math.abs(r - 1) < 1e-4 ? 0.025 : 0;
+      for (let o = o0 - 0.6; o <= o0 + 0.61; o += 0.05) {
+        const sc = score(r, o);
+        if (sc + rateBonus > bestAdj) {
+          bestAdj = sc + rateBonus;
+          bestRaw = sc;
+          bestRate = r;
+          bestOffset = o;
+        }
+      }
+    }
+    if (bestRaw < 0) return null;
+    const cleanRate = Math.abs(bestRate - 1) < 0.004 ? 1 : Math.round(bestRate * 1000) / 1000;
+    const cleanOffsetMs = Math.round(bestOffset * 1000);
+    return {
+      offsetMs: cleanOffsetMs,
+      rate: cleanRate,
+      matchBefore: Math.max(0, Math.round(baseScore * 100)),
+      matchAfter: Math.max(0, Math.round(bestRaw * 100)),
+      improved: bestRaw > baseScore + 0.03
+    };
   }
 
   function buildLyricSheet({ ref, take = null, prefs = {}, lyricLines = [], lyricDelayMs = 0 }) {
@@ -222,6 +327,7 @@
 
       rows.push({
         index: rows.length,
+        origIndex: typeof line.origIndex === 'number' ? line.origIndex : i,
         start,
         end,
         text: line.text,
@@ -500,7 +606,7 @@
     return new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
   }
 
-  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, signedErrorCents, KEY_NAMES };
+  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, autoAlignLyrics, signedErrorCents, KEY_NAMES };
 
   globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, resetAB, play, showPitch, setSpeed, download, toast }) {
     const $ = id => document.getElementById(id);
@@ -858,6 +964,8 @@
               <button id="rvOffP1">+0.1s</button>
               <button id="rvOffP5">+0.5s</button>
             </div>
+            <button class="rv-chip" id="rvAutoAlign" title="按当前人声有声区间自动搜索最优偏移与微速（0.95×–1.05×）">自动对齐</button>
+            ${lyrics.canUndoAlign?.() ? '<button class="rv-chip" id="rvUndoAlign" title="撤销上次自动或锚点对齐">撤销对齐</button>' : ''}
             <span class="rv-legend">
               <i class="lg-ref"></i>${sheet.mode === 'dual' ? '原唱音高' : '音高'}
               ${sheet.mode === 'dual' ? `<i class="lg-take"></i>我的音高 <i class="lg-bad"></i>跑调 &gt;${sheet.warnTol}ct` : '<i class="lg-high"></i>高音区'}
@@ -888,6 +996,20 @@
       if ($('rvOffZero')) $('rvOffZero').onclick = () => lyrics.resetDelay?.();
       if ($('rvOffP1')) $('rvOffP1').onclick = () => lyrics.shiftBy?.(100);
       if ($('rvOffP5')) $('rvOffP5').onclick = () => lyrics.shiftBy?.(500);
+      if ($('rvAutoAlign')) $('rvAutoAlign').onclick = () => {
+        const res = autoAlignLyrics(s.track, snap.lines, snap.delay);
+        if (!res) return toast('未检测到足够的人声或歌词，无法自动对齐');
+        if (!res.improved && Math.abs(res.offsetMs) < 150 && res.rate === 1) {
+          return toast('当前歌词与人声已经基本对齐（' + res.matchAfter + '%）');
+        }
+        lyrics.applyTimeTransform?.(res.rate, res.offsetMs);
+        const shiftSec = (res.offsetMs / 1000).toFixed(2);
+        const rateTxt = res.rate === 1 ? '原速' : res.rate.toFixed(3) + '×';
+        toast(`已自动对齐歌词：偏移 ${res.offsetMs > 0 ? '+' : ''}${shiftSec}s · ${rateTxt}（匹配度 ${res.matchBefore}% → ${res.matchAfter}%）`, 5000);
+      };
+      if ($('rvUndoAlign')) $('rvUndoAlign').onclick = () => {
+        if (lyrics.undoAlign?.()) toast('已撤销上次歌词对齐');
+      };
 
       const listEl = $('rvSheetList');
       for (const type of ['wheel', 'pointerdown', 'touchmove']) {
@@ -934,6 +1056,18 @@
             highlightPlaying(true);
           };
           side.append(loopBtn);
+          const syncBtn = document.createElement('button');
+          syncBtn.className = 'rv-mini-sync';
+          syncBtn.textContent = '对齐到此';
+          syncBtn.title = '从本句起，将本句及后续所有歌词对齐到当前播放时间（前面不变）';
+          syncBtn.onclick = e => {
+            e.stopPropagation();
+            const targetMs = Math.round(s.t * 1000);
+            const r = lyrics.alignFromLine?.(row.origIndex, targetMs);
+            if (!r) return;
+            toast(`已将本句及后续歌词${r.deltaMs >= 0 ? '延后 ' : '提前 '}${Math.abs(r.deltaMs / 1000).toFixed(2)}s 对齐到 ${time(s.t, false)}`, 4200);
+          };
+          side.append(syncBtn);
 
           const grid = document.createElement('div');
           grid.className = 'rv-tokens';

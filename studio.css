@@ -95,7 +95,7 @@ body.listening #library,body.listening .brand-line { display:none }
 :root {
   --bg:#0e0f16; --card:#191a24; --border:#2e303e; --line:#363847;
   --fg:#f2f2fa; --muted:#a7a9bf; --lav:#bda3ff; --cyan:#66f8dc;
-  --inset:clamp(20px,3.2vw,72px)
+  --inset:clamp(14px,1.5vw,28px)
 }
 body { background:radial-gradient(ellipse at 17% 0,#241b373d,transparent 58%),var(--bg) }
 .site-bar { background:#14151e; border-color:#2a2a38 }

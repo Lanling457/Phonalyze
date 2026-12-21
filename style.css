@@ -3,7 +3,7 @@
   --bg:#101116; --card:#18191f; --border:#2c2d36; --line:#34353e;
   --fg:#f2f2f8; --muted:#a0a1b1; --lav:#b59bff; --cyan:#5cead7;
   --num:"Segoe UI",Arial,sans-serif;
-  --inset:clamp(24px,4vw,76px);
+  --inset:clamp(14px,1.5vw,28px);
 }
 * { box-sizing:border-box }
 [hidden] { display:none!important }
@@ -21,7 +21,7 @@ button { display:inline-flex; align-items:center; justify-content:center; gap:8p
 button:disabled { cursor:default; opacity:.4 }
 button:active:not(:disabled) { transform:scale(.96) }
 button:focus-visible,canvas:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-visible { outline:2px solid var(--lav); outline-offset:3px }
-.shell { width:min(100% - 2 * var(--inset),1740px); margin:auto }
+.shell { width:calc(100% - 2 * var(--inset)); margin:auto }
 .site-bar { border-bottom:1px solid #282930; background:#14151a }
 .header-row,.brand,.actions,.summary,.track,.track-name,.metadata,.metrics,.toolbar,.legend,.tools,.zoom,.transport,.time,.controls,.sound,#monitor,.recording,.dialog-title,.pref,.dialog-buttons { display:flex; align-items:center }
 .header-row { height:clamp(64px,8vh,82px); justify-content:space-between }

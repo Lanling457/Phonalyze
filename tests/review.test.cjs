@@ -159,3 +159,38 @@ test('ordinary line LRC truncates trailing interlude and maps onto voiced frames
   const mids = sheet.rows[0].tokens.filter(t => t.singable).map(t => Math.round(t.refMidi));
   assert.deepEqual(mids, [60, 62, 64, 67]);
 });
+
+test('autoAlignLyrics recovers shifted offset, slight tempo drift, and intro-less KTV skip', () => {
+  // Phrase windows in LRC: [2,5], [6,9], [10,13], [14,17]
+  const lyricLines = [
+    { start: 2000, end: 5000, text: '第一句' },
+    { start: 6000, end: 9000, text: '第二句' },
+    { start: 10000, end: 13000, text: '第三句' },
+    { start: 14000, end: 17000, text: '第四句' }
+  ];
+  // Case 1: delayed by +3.0s and stretched by 1.03x
+  const ref1 = makeTrack(24, t => {
+    const windows = lyricLines.map(l => [l.start / 1000 * 1.03 + 3.0, l.end / 1000 * 1.03 + 3.0]);
+    return windows.some(([a, b]) => t >= a && t <= b) ? 64 : 0;
+  }, 0.05);
+  const res1 = ReviewEngine.autoAlignLyrics(ref1, lyricLines, 0);
+  assert.ok(res1);
+  assert.ok(res1.improved);
+  assert.ok(res1.matchAfter > res1.matchBefore);
+  assert.ok(Math.abs(res1.offsetMs - 3000) <= 600, 'offsetMs=' + res1.offsetMs);
+
+  // Case 2: intro-less KTV recording (LRC starts at 25s, singing starts at 2s => ~-23s offset)
+  const ktvLines = [
+    { start: 25000, end: 28000, text: '第一句' },
+    { start: 29000, end: 32000, text: '第二句' },
+    { start: 33000, end: 36000, text: '第三句' }
+  ];
+  const ref2 = makeTrack(20, t => {
+    const windows = [[2, 5], [6, 9], [10, 13]];
+    return windows.some(([a, b]) => t >= a && t <= b) ? 64 : 0;
+  }, 0.05);
+  const res2 = ReviewEngine.autoAlignLyrics(ref2, ktvLines, 0);
+  assert.ok(res2);
+  assert.ok(res2.improved);
+  assert.ok(Math.abs(res2.offsetMs + 23000) <= 700, 'offsetMs=' + res2.offsetMs);
+});

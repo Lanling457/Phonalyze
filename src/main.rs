@@ -332,6 +332,13 @@ mod desktop {
                     Err(err) => reply(resp, 422, plain, err),
                 });
             }
+            Some("mdx") if req.method() == "POST" && parts.get(3).copied() == Some("config") => {
+                let body = req.into_body();
+                let val: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+                let gpu = val.get("gpu").and_then(|v| v.as_bool()).unwrap_or(true);
+                phonalyze::mdx::set_gpu_enabled(gpu);
+                reply(resp, 200, plain, "ok");
+            }
             Some("install") => {
                 static BUSY: AtomicBool = AtomicBool::new(false);
                 static INSTALL_STAGE: AtomicU32 = AtomicU32::new(0);
