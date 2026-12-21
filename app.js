@@ -90,6 +90,7 @@
     const body=dialog.querySelector('.dialog-body');
     body.innerHTML = content;
     drawIcons(body);
+    dialog.classList.toggle('wide', title === '使用帮助');
     if (!dialog.open) dialog.showModal();
   }
   $('close').onclick = () => dialog.close();

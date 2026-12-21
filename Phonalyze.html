@@ -431,6 +431,9 @@ html[data-font-size=xlarge] .rv-tok .t-ref,
 html[data-font-size=xlarge] .rv-tok .t-take { font-size:13.5px }
 html[data-font-size=xlarge] .rv-tok .t-ct { font-size:11.5px }
 html[data-font-size=xlarge] #lyList button { font-size:20px }
+#dialog.wide { width:min(680px,94vw) }
+#dialog.wide .dialog-body h3 { color:var(--lav); font-size:14px; margin-top:16px }
+#dialog.wide .dialog-body p { margin:6px 0 }
 
 </style>
   <style>
@@ -1648,7 +1651,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze<small id="version">v1.4.4</small>
+        Phonalyze<small id="version">v1.4.5</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
@@ -1984,19 +1987,29 @@ body.film-expanded .film-stage { background:black; padding:0 }
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
   </template>
   <template id="instructions">
-    <p>点击调性可查看预估转调位置。导入演唱可与当前歌曲对比，正偏移表示延后。点击演唱名跳转到起点，开启「合听」可同步试听。实时跟唱建议使用耳机，停止后可保存干声。</p>
-    <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认将导入文件和结果保存在本地曲库，可在设置中关闭，录音需自行导出保存。删除曲库记录不会删除原文件。</p>
-    <p>桌面版可在顶部选择分离模式。切换试听音轨不改变音高图的分析来源。和声、伴奏和混响仍可能干扰判断。</p>
-    <p>在「视频制作」中预览成片，切换横竖屏、音轨和字幕，点击「一键生成视频」保存 MP4。按空格播放预览，I 和 O 设置片段起点和终点，F 放大，Esc 返回。也可从「导出」直接生成默认的全曲横屏视频。</p>
-    <p>分离后点「导出」可分别保存人声、伴奏 WAV，或选择「全部分轨」打包为 ZIP。便携版优先保存在程序旁的 Exports 文件夹，安装版优先保存在 Downloads\Phonalyze。目录不可写时会自动换用备用目录，请查看保存提示中的完整路径。</p>
+    <h3>快速上手 · KTV 复盘</h3>
+    <p>① 点顶部引擎按钮或「KTV 预设」启用 AI 人声分离（有独显时自动 GPU 加速，只需下载一次模型）；② 导入自己的 KTV 录音并开启「KTV 预设」；③ 点「在线原唱」搜 B站或粘贴视频链接，勾选「作为参考原唱」自动开启双轨对比并匹配升降 Key；④ 切到「演唱复盘」，点「在线搜歌词」挂载 LRC，看跑调诊断与歌词音高谱。</p>
+    <h3>在线原唱与歌词</h3>
+    <p>搜 B站最多 10 / 20 / 30 条（设置可改），逐条加载可暂停，选中即停止；下载音轨需本机 yt-dlp（推荐同时安装 ffmpeg）。在线搜词支持网易云 + LRCLIB（设置可选来源）。</p>
+    <h3>双轨对比与升降 Key</h3>
+    <p>自动对齐时间与 −6 ~ +6 半音移调，可手动 ±1 或点「自动调Key」；顶部指标卡显示「我的音高」与「较原唱偏差」，超出容差标红；容差与是否忽略八度可在设置调整。点击演唱名跳到起点，开启「合听」可同步试听。实时跟唱建议使用耳机，停止后可保存干声。</p>
+    <h3>演唱复盘</h3>
+    <p>「跑调诊断」看命中率、Top 5 跑调句与错误标签，点句子放大曲线并 A–B 循环、0.75× 慢听；「歌词音高谱」逐字对照原唱（青）与我的音高（橙），可切音名 / 简谱。点击歌词行从该句顺序播放并自动跟随滚动；左侧「循环」开关单句循环。作词 / 作曲等非演唱行默认隐藏，导出 TXT / LRC 仍保留。</p>
+    <h3>歌词对不准时</h3>
+    <p>「歌词偏移」±0.1 / ±0.5 秒整体微调；「自动对齐」按人声自动找偏移和轻微快慢（兼容没有前奏的 KTV 录音）；某句开始错位时，播放到这句刚开口处点该句的「对齐到此」，本句及之后全部对齐、前面不变；「撤销对齐」可还原。</p>
+    <h3>界面与设置</h3>
+    <p>设置分「分析与显示 / 复盘与歌词 / KTV 与双轨 / 在线获取」四组；界面缩放（自动适配 / 75%–120%，也可按 Ctrl + - / Ctrl + + / Ctrl + 0 恢复自动）与文字大小可调；默认切歌后保持当前页面；AI 分离 GPU 加速可在设置中关闭（无独显时自动用 CPU）。</p>
+    <h3>导入、分离与导出</h3>
+    <p>可批量导入音频和带音轨的 MP4、WebM。只在本机分析。默认保存在本地曲库（可在设置关闭），录音需自行导出，删记录不删原文件。桌面版可在顶部选择分离模式，AI 人声分离模型只需下载一次并支持 GPU（DirectML）加速。切换试听音轨不改变音高图分析来源；和声、伴奏和混响仍可能干扰判断。</p>
+    <p>在「视频制作」中预览成片，切换横竖屏、音轨和字幕，点击「一键生成视频」保存 MP4（空格预览，I / O 设起止点，F 放大，Esc 返回），也可从「导出」直接生成全曲横屏视频。分离后点「导出」可保存人声、伴奏 WAV 或全部分轨 ZIP。便携版优先存程序旁 Exports，安装版优先存 Downloads\Phonalyze，不可写时自动切换备用目录。</p>
     <p>导入 MP3 时自动读取内嵌封面和歌词。无时间戳的歌词可点击「词」查看、标记时间。</p>
     <h3>同步歌词</h3>
     <p>按 L 或点击「词」显示或隐藏歌词，点击歌词栏可编辑时间、逐句跳转。可单独导入 LRC、SRT、TXT，也可与同名歌曲一起拖入。未存入曲库的录音和歌曲请在切换前导出歌词。</p>
     <h3>读图与试听</h3>
-    <p>青色曲线表示连续音高，紫色音符块表示最接近的半音。正音分表示偏高，负音分表示偏低。频谱的亮色表示该频率能量较强。若伴奏低音过多，可在设置里开启低音过滤。它会同时影响曲线、统计和音高导出，原音保持不变。</p>
-    <p>点击时间轴定位，拖动曲线区浏览，滚轮缩放时间，点击左侧琴键试听。按住 Shift 在图上拖动，或依次点击 A–B 标记循环的起点和终点。</p>
-    <p>纵轴固定为全曲音域。拖动「最低置信度」按平均置信度实时过滤整块音符，0% 恢复全部轨迹，点击「% 标注」显示音符平均置信度。「全曲」可查看整首歌的旋律起伏。在「音域统计」中点击一个音高，跳转到该音持续最久的片段。</p>
-    <div class="shortcuts"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd> <kbd>→</kbd> 跳转 5 秒</span><span><kbd>F</kbd> 专注模式</span><span><kbd>R</kbd> 单曲循环</span><span><kbd>M</kbd> 静音</span><span><kbd>?</kbd> 使用帮助</span></div>
+    <p>青色曲线表示连续音高，紫色音符块表示最接近的半音。正音分偏高，负音分偏低。频谱亮色表示该频率能量较强。若伴奏低音过多，可在设置里开启低音过滤（同时影响曲线、统计和导出，原音不变）。</p>
+    <p>点击时间轴定位，拖动曲线区浏览，滚轮缩放时间，点击左侧琴键试听。按住 Shift 在图上拖动，或依次点击 A–B 标记循环起点和终点。</p>
+    <p>纵轴固定为全曲音域。拖动「最低置信度」实时过滤音符块，0% 恢复全部轨迹，点「% 标注」显示平均置信度。「全曲」看整首旋律起伏。在「音域统计」点一个音高可跳到持续最久的片段。</p>
+    <div class="shortcuts"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd> <kbd>→</kbd> 跳转 5 秒</span><span><kbd>F</kbd> 专注模式</span><span><kbd>R</kbd> 单曲循环</span><span><kbd>M</kbd> 静音</span><span><kbd>L</kbd> 歌词</span><span><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> 界面缩放</span><span><kbd>?</kbd> 使用帮助</span></div>
     <div class="dialog-buttons"><button class="btn" id="loadDemo"><i data-i="music"></i>载入示例音频</button><button class="btn primary" id="ok">知道了</button></div>
   </template>
 <script>
@@ -8995,6 +9008,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
     const body=dialog.querySelector('.dialog-body');
     body.innerHTML = content;
     drawIcons(body);
+    dialog.classList.toggle('wide', title === '使用帮助');
     if (!dialog.open) dialog.showModal();
   }
   $('close').onclick = () => dialog.close();
