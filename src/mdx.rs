@@ -72,7 +72,7 @@ fn parse_windows_proxy(reg_output: &str) -> Option<String> {
 }
 
 #[cfg(windows)]
-fn detect_windows_proxy() -> Option<String> {
+pub fn detect_windows_proxy() -> Option<String> {
     use std::{env, os::windows::process::CommandExt, process::Command};
     if ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
         .iter()

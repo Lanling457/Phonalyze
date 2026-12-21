@@ -178,6 +178,7 @@
     panel.innerHTML = `
       <header class="ly-head">
         <div class="ly-name"><h2 id="lyTitle">歌词</h2><div id="lyName"></div></div>
+        <button class="btn" id="lyOnline" hidden title="从 LRCLIB 在线搜索并匹配同步歌词"><i data-i="search"></i>在线搜词</button>
         <button class="btn" id="lyImport"><i data-i="upload"></i>导入</button>
         <input id="lyFile" type="file" accept=".lrc,.srt,.txt" hidden>
         <button class="btn" id="lyEdit">编辑</button>
@@ -513,7 +514,124 @@
       const r = panel.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
-    return {load, tick, importFile, attachFile, toggle, hide,
+    function applyLrc(raw) {
+      if (!track || !raw) return false;
+      const parsed = parse(raw);
+      if (parsed.lines.length) {
+        apply(parsed);
+        return true;
+      }
+      open(raw);
+      notify('该歌词暂无时间戳，请逐行标记或点击「均分时间」');
+      return false;
+    }
+    const onlineDialog = document.createElement('dialog');
+    onlineDialog.id = 'lyOnlineDialog';
+    onlineDialog.innerHTML = `
+      <div class="dialog-title"><h2>在线搜同步歌词（网易云 + LRCLIB）</h2><button class="icon-btn" id="lyOnClose" title="关闭"><i data-i="close"></i></button></div>
+      <div class="dialog-body">
+        <div class="fetch-row">
+          <input id="lyOnQuery" placeholder="输入歌名和歌手（如：晴天 周杰伦）" autocomplete="off">
+          <button class="btn primary" id="lyOnGo">搜索</button>
+        </div>
+        <div id="lyOnStatus" class="fetch-status" hidden style="margin-top:10px"></div>
+        <div id="lyOnList" class="fetch-list"></div>
+      </div>`;
+    drawIcons(onlineDialog);
+    document.body.append(onlineDialog);
+    if (window.phonalyzeDesktop) $('lyOnline').hidden = false;
+
+    function guessLyricQuery(name) {
+      if (!name || name === '暮色回声' || name === '麦克风录音' || name === '实时测音') return '';
+      const str = String(name);
+      const book = str.match(/《([^》]+)》/);
+      if (book && book[1].trim()) return book[1].trim();
+      return str
+        .split(/\s*[|｜]\s*/)[0]
+        .replace(/【[^】]*】/g, ' ')
+        .replace(/\s*[-_]\s*(ktv|翻唱|录音|现场|伴奏|cover|live|demo)\s*$/i, '')
+        .replace(/\s*[([（](ktv|翻唱|录音|现场|伴奏|cover|live|demo|纯享|hi-res|4k|无损|官方mv|mv)[)\]）]\s*/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    function fmtDur(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '';
+      const t = Math.round(sec);
+      return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    }
+    async function runOnlineSearch() {
+      const q = $('lyOnQuery').value.trim();
+      const status = $('lyOnStatus'), rows = $('lyOnList');
+      if (!q) { status.hidden = false; status.textContent = '请输入歌名或歌手关键词'; return; }
+      status.hidden = false;
+      status.className = 'fetch-status';
+      status.textContent = '正在并行搜索网易云与 LRCLIB 歌词库…';
+      rows.replaceChildren();
+      $('lyOnGo').disabled = true;
+      try {
+        const res = await fetch('/engine/fetch/lyrics', {
+          method: 'POST',
+          headers: { 'X-Phonalyze': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          status.textContent = '未找到匹配歌词，可尝试精简关键词（只填歌名）或手动导入 LRC。';
+          return;
+        }
+        status.hidden = true;
+        rows.replaceChildren(...items.map(item => {
+          const synced = !!item.synced_lyrics;
+          const card = document.createElement('div');
+          card.className = 'fetch-item';
+          const info = document.createElement('div');
+          info.className = 'fetch-meta';
+          const title = document.createElement('b');
+          title.textContent = item.track_name + (item.artist_name ? ' - ' + item.artist_name : '');
+          const sub = document.createElement('small');
+          sub.textContent = [item.source || '歌词库', synced ? '✓ 同步时间戳 LRC' : '纯文本（需打点）', fmtDur(item.duration), item.album_name].filter(Boolean).join(' · ');
+          info.append(title, sub);
+          const btn = document.createElement('button');
+          btn.className = 'btn' + (synced ? ' primary' : '');
+          btn.textContent = synced ? '挂载歌词' : '载入编辑';
+          btn.onclick = () => {
+            onlineDialog.close();
+            applyLrc(synced ? item.synced_lyrics : item.plain_lyrics);
+          };
+          card.append(info, btn);
+          return card;
+        }));
+      } catch (err) {
+        status.className = 'fetch-status warn';
+        status.textContent = '搜索失败：' + (err.message || err);
+      } finally {
+        $('lyOnGo').disabled = false;
+      }
+    }
+    function searchOnline(initialQuery) {
+      if (!track) return;
+      if (!window.phonalyzeDesktop) return toast('在线搜词仅在 Windows 桌面版可用');
+      const q = initialQuery || guessLyricQuery(track.title ? [track.title, track.artist].filter(Boolean).join(' ') : track.name);
+      $('lyOnQuery').value = q;
+      $('lyOnList').replaceChildren();
+      $('lyOnStatus').hidden = true;
+      if (!onlineDialog.open) onlineDialog.showModal();
+      $('lyOnQuery').focus();
+      if (q) runOnlineSearch();
+    }
+    $('lyOnline').onclick = () => searchOnline();
+    $('lyOnClose').onclick = () => onlineDialog.close();
+    $('lyOnGo').onclick = runOnlineSearch;
+    $('lyOnQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runOnlineSearch(); } };
+    onlineDialog.onclick = e => {
+      if (e.target !== onlineDialog) return;
+      const r = onlineDialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onlineDialog.close();
+    };
+
+    return {load, tick, importFile, attachFile, applyLrc, searchOnline, toggle, hide,
       snapshot:()=>({lines,delay,visible})};
   };
 })();

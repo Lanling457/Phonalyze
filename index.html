@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="insights.css">
   <link rel="stylesheet" href="practice.css">
+  <link rel="stylesheet" href="review.css">
   <link rel="stylesheet" href="video.css">
   <script defer src="icons.js"></script>
   <script defer src="demo.js"></script>
@@ -25,6 +26,7 @@
   <script defer src="insights.js"></script>
   <script defer src="tonality.js"></script>
   <script defer src="duet.js"></script>
+  <script defer src="review.js"></script>
   <script defer src="tempo.js"></script>
   <script defer src="mp4.js"></script>
   <script defer src="video-scene.js"></script>
@@ -48,6 +50,7 @@
       <nav aria-label="工作区">
         <button id="pitchView" aria-pressed="true" title="音高分析"><i data-i="wave"></i>音高分析</button>
         <button id="statsView" aria-pressed="false" title="音域统计"><i data-i="stats"></i>音域统计</button>
+        <button id="reviewView" aria-pressed="false" title="演唱复盘 · 逐句定位跑调与错误归因"><i data-i="review"></i>演唱复盘</button>
         <button id="videoView" aria-pressed="false" title="视频制作 · 一键生成音乐分析视频"><i data-i="film"></i>视频制作</button>
         <button id="library" title="本地曲库与任务"><i data-i="library"></i>曲库</button>
       </nav>
@@ -138,6 +141,13 @@
               <button id="later" title="演唱延后 50 ms">+</button>
               <button id="realign" title="恢复初始对齐">复位</button>
             </div>
+            <div class="take-key">
+              <button id="keyDown" title="降 1 个半音">−</button>
+              <span id="duetKey">原调</span>
+              <button id="keyUp" title="升 1 个半音">+</button>
+              <button id="autoKey" title="自动匹配升/降 Key 与时间">自动调Key</button>
+            </div>
+            <button id="openReview" title="打开演唱复盘，逐句定位跑调">演唱复盘</button>
             <div class="take-actions">
               <button id="saveTake" title="保存本次录音 WAV"><i data-i="download"></i></button>
               <button id="closeTake" title="清除演唱并退出对比"><i data-i="close"></i></button>
@@ -179,6 +189,7 @@
       </div>
     </section>
     <section id="insights" hidden></section>
+    <section id="review" hidden aria-label="演唱复盘工作区"></section>
     <div id="lyricStrip" hidden></div>
 
     <section class="player" aria-label="播放控制">

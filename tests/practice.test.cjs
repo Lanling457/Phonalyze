@@ -73,3 +73,18 @@ test('vocal preview lifts quiet material with headroom and preserves the capture
     assert.ok(Math.abs(output-(peak===.01 ? .06 : peak))<.001);
   }
 });
+test('alignWithKey detects transposed singing and measures shifted accuracy',()=>{
+  const ref=melody(0);
+  const take=melody(.45,-2);
+  const matched=Duet.alignWithKey(ref,take,6);
+  assert.ok(matched);
+  assert.equal(matched.shift,-2);
+  assert.ok(Math.abs(matched.offset+.45)<.03);
+  take.offset=matched.offset;
+  take.shift=0;
+  assert.equal(Duet.measure(ref,take).match,0);
+  take.shift=matched.shift;
+  const shifted=Duet.measure(ref,take);
+  assert.equal(shifted.match,100);
+  assert.ok(Math.abs(shifted.mean)<1);
+});

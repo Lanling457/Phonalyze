@@ -256,6 +256,7 @@
         stopActiveSearch();
         const cleanUrl = String(url || '').trim();
         if (!cleanUrl) return toast('请输入有效的视频链接');
+        if (!toolsOk) return toast('提取音轨需要 yt-dlp，请先安装或在上方指定路径', 5000);
         const wantPair = !!(canPair && $('fetchPairTake')?.checked && practice?.attachTrackAsTake);
         const prevTrack = wantPair ? s.track : null;
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
@@ -288,7 +289,6 @@
         if (busy) return;
         const q = $('fetchQuery').value.trim();
         if (!q) return toast('请先输入歌名或关键词');
-        if (!toolsOk) return toast('请先安装 yt-dlp 或指定正确路径', 4500);
         stopActiveSearch();
         listEl.replaceChildren();
         renderedCount = 0;

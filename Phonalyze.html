@@ -320,7 +320,15 @@ progress { width:100%; height:9px }
 #ktvPreset:hover { color:#fff; border-color:#5a5b6e }
 #ktvPreset[aria-pressed=true] { color:#201638; background:var(--lav); border-color:transparent; font-weight:600 }
 #engine.need-model span { background:#ffbe55; box-shadow:0 0 8px #ffbe5566 }
-#onlineImport { gap:6px; padding:0 12px }
+/* Keep header clean with extra nav tab + online import button */
+.site-bar .header-row { gap:8px }
+.site-bar .brand-line { margin:0 12px 0 14px }
+.site-bar nav { gap:clamp(2px,.6vw,12px) }
+.site-bar nav button, .site-bar nav #library { padding:0 7px; font-size:13px }
+.site-bar .actions { gap:8px }
+.site-bar .actions .btn { padding:0 12px; font-size:13px }
+.site-bar .actions .divider { margin:0 2px }
+#onlineImport { gap:6px; padding:0 10px }
 .fetch-status { padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:#14151d; font-size:13px; color:var(--muted); margin-bottom:12px; line-height:1.5 }
 .fetch-status.ok { border-color:#5cead755; color:#9ef7e8 }
 .fetch-status.warn { border-color:#ffb85c66; color:#ffd08a }
@@ -992,6 +1000,9 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 #mixLevel { font-size:12px; gap:8px; margin-right:auto; white-space:nowrap }
 #refVolume { width:clamp(72px,8vw,135px); --fill:var(--cyan); --percent:25% }
 #refPercent { width:34px; color:var(--cyan); font:600 12px var(--num) }
+.take-key { display:flex; align-items:center; gap:4px; padding-left:8px; border-left:1px solid #ffffff1c }
+#duetKey { min-width:44px; text-align:center; font:600 12px var(--num); color:#ffd89e }
+#practice #openReview { color:#e2d6ff; background:#b59bff1c; border-color:#b59bff55 }
 .take-actions { padding-left:10px; border-left:1px solid #ffffff20 }
 #duetOffset { font:13px var(--num); background:#10121c; border:1px solid #404051; border-radius:6px; width:84px; padding:5px; text-align:right }
 #practice #endSing { display:none; color:#ffaab2; background:#f45e7215; border-color:#ee81964d }
@@ -1029,6 +1040,325 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 @media(max-width:1180px){#tempoLabel {display:none} #metro {padding:0 3px}}
 @media(max-width:940px){.sound #volume {display:none} #metroPanel {right:-90px}}
 @media(max-width:760px){.sound .divider {display:none} #metroPanel {right:-112px}}
+
+</style>
+  <style>
+#review {
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  padding:18px clamp(16px,2vw,28px) 22px;
+  border:1px solid #333543;
+  border-radius:15px;
+  background:linear-gradient(120deg,#1b1c29,var(--card) 56%);
+  color:var(--muted);
+  font-size:13px;
+  overflow:auto;
+}
+.rv-head {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.rv-head h2 { color:var(--fg); font-size:18px; margin-right:4px }
+.rv-badge {
+  padding:3px 9px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  border:1px solid #5cead744;
+  background:#5cead714;
+  color:#8ff8e6;
+}
+.rv-badge.single {
+  border-color:#ffbe5555;
+  background:#ffbe5516;
+  color:#ffd58f;
+}
+.rv-spacer { margin-left:auto }
+.rv-key {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:3px 6px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:#14151f;
+}
+.rv-key button { height:26px; padding:0 8px; font-size:12px; background:#ffffff08 }
+.rv-key button:hover { background:#ffffff16; color:#fff }
+.rv-key b { min-width:44px; text-align:center; color:#ffd89e; font:600 12px var(--num) }
+.rv-head .btn { height:32px; padding:0 12px; font-size:12px }
+.rv-note {
+  padding:9px 12px;
+  border-radius:9px;
+  border:1px solid #ffbe5540;
+  background:#ffbe5510;
+  color:#ffda9c;
+  font-size:12px;
+  line-height:1.5;
+}
+.rv-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+}
+.rv-card {
+  padding:14px 16px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#151621;
+}
+.rv-card span { display:block; font-size:12px; color:#a4a6ba }
+.rv-card strong {
+  display:block;
+  margin-top:6px;
+  font:700 clamp(20px,1.7vw,26px)/1.2 var(--num);
+  color:var(--fg);
+}
+.rv-card strong.good { color:#66f8dc }
+.rv-card strong.warn { color:#ffd384 }
+.rv-card strong.bad { color:#ff8e99 }
+.rv-card small { display:block; margin-top:4px; font-size:12px; color:#9698ae }
+
+.rv-range-wrap {
+  padding:12px 16px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#151621;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.rv-range-head { display:flex; justify-content:space-between; font-size:12px; color:#b7b9cd }
+.rv-range-track { position:relative; height:16px; border-radius:999px; background:#232433; overflow:hidden }
+.rv-bar { position:absolute; top:3px; height:10px; border-radius:999px }
+.rv-bar.ref { background:#5cead755; border:1px solid #5cead7 }
+.rv-bar.take { background:#ffab6b88; border:1px solid #ffbc85; top:5px; height:6px }
+
+.rv-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  gap:14px;
+  min-height:0;
+}
+.rv-panel {
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#151621;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  min-width:0;
+}
+.rv-panel-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.rv-panel-head h3 { font-size:14px; font-weight:600; color:var(--fg); margin-right:auto }
+.rv-chip {
+  height:25px;
+  padding:0 10px;
+  font-size:12px;
+  border-radius:999px;
+  border:1px solid #3c3d4f;
+  color:#c0c2d4;
+  background:#ffffff06;
+}
+.rv-chip[aria-pressed=true] { background:#b59bff28; border-color:#b59bff88; color:#e5daff }
+
+.rv-top-list,.rv-all-list {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  overflow:auto;
+  max-height:270px;
+}
+.rv-all-list { max-height:310px }
+.rv-row {
+  width:100%;
+  text-align:left;
+  justify-content:flex-start;
+  align-items:flex-start;
+  gap:10px;
+  padding:9px 11px;
+  border-radius:10px;
+  border:1px solid #2b2c3b;
+  background:#1b1c28;
+  white-space:normal;
+}
+.rv-row:hover { border-color:#56507a; background:#222335 }
+.rv-row[aria-current=true] { border-color:#b59bff; background:#b59bff18 }
+.rv-dot {
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  margin-top:5px;
+  flex:none;
+}
+.rv-dot.green { background:#5cead7; box-shadow:0 0 8px #5cead766 }
+.rv-dot.yellow { background:#ffcb6b; box-shadow:0 0 8px #ffcb6b66 }
+.rv-dot.red { background:#ff6b7a; box-shadow:0 0 8px #ff6b7a66 }
+.rv-row-main { flex:1; min-width:0 }
+.rv-row-title { display:flex; align-items:center; gap:8px; color:var(--fg); font-size:13px; font-weight:500 }
+.rv-row-time { color:#9ca0b8; font:12px Consolas,monospace; flex:none }
+.rv-row-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.rv-row-meta { margin-top:4px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:#a6a8be }
+.rv-score { font:700 13px var(--num); flex:none; min-width:44px; text-align:right }
+.rv-score.green { color:#66f8dc }
+.rv-score.yellow { color:#ffd384 }
+.rv-score.red { color:#ff8e99 }
+.rv-tag {
+  padding:1px 6px;
+  border-radius:5px;
+  font-size:11px;
+  background:#ffffff0d;
+  color:#d9daea;
+}
+.rv-tag.bad { background:#ff6b7a22; color:#ffb0b8 }
+.rv-tag.warn { background:#ffcb6b22; color:#ffe0a3 }
+
+.rv-canvas-box {
+  position:relative;
+  height:210px;
+  border-radius:10px;
+  border:1px solid #2b2c3b;
+  background:#11121a;
+  overflow:hidden;
+}
+.rv-canvas-box canvas { position:absolute; inset:0; width:100%; height:100% }
+.rv-practice-bar {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.rv-practice-bar .btn { height:30px; padding:0 11px; font-size:12px }
+.rv-practice-bar .btn[aria-pressed=true] { background:#b59bff28; border-color:#b59bff88; color:#e5daff }
+.rv-empty { padding:26px 12px; text-align:center; color:#8f92a8 }
+
+@media(max-width:980px) {
+  .rv-summary { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .rv-grid { grid-template-columns:1fr }
+}
+
+/* Mode tabs & full-song lyric pitch sheet */
+.rv-tabs {
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:3px;
+  border:1px solid #3c3c50;
+  border-radius:9px;
+  background:#13141f;
+}
+.rv-tabs button {
+  height:26px;
+  padding:0 11px;
+  font-size:12px;
+  font-weight:500;
+  border-radius:6px;
+  color:#b6b8cc;
+}
+.rv-tabs button:hover { color:#fff; background:#ffffff0c }
+.rv-tabs button[aria-selected=true],
+.rv-tabs button[aria-pressed=true] {
+  background:#3b3158;
+  color:#eadfff;
+  font-weight:600;
+}
+.rv-sheet-tools {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.rv-legend {
+  margin-left:auto;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  color:#a8abc0;
+}
+.rv-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-left:4px }
+.rv-legend .lg-ref { background:#5cead7 }
+.rv-legend .lg-take { background:#ffbc85 }
+.rv-legend .lg-bad { background:#ff6b7a }
+.rv-legend .lg-high { background:#ffbe55 }
+.rv-sheet-list {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  max-height:62vh;
+  overflow:auto;
+  padding-right:4px;
+}
+.rv-sheet-line {
+  display:flex;
+  align-items:flex-start;
+  gap:14px;
+  padding:11px 14px;
+  border-radius:11px;
+  border:1px solid #2b2c3b;
+  border-left:4px solid #4a4d66;
+  background:#161724;
+  cursor:pointer;
+  transition:border-color .14s, background .14s;
+}
+.rv-sheet-line.green { border-left-color:#5cead7 }
+.rv-sheet-line.yellow { border-left-color:#ffcb6b }
+.rv-sheet-line.red { border-left-color:#ff6b7a }
+.rv-sheet-line:hover { background:#1d1f30; border-color:#4b476b }
+.rv-sheet-line[aria-current=true] { background:#231f37; border-color:#b59bff }
+.rv-sheet-line.playing { box-shadow:inset 0 0 0 1px #5cead770; background:#19232c }
+.rv-sheet-side {
+  width:72px;
+  flex:none;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:4px;
+}
+.rv-mini-loop {
+  margin-top:2px;
+  height:22px;
+  padding:0 8px;
+  font-size:11px;
+  border-radius:5px;
+  border:1px solid #3f4054;
+  color:#d2d3e6;
+  background:#ffffff08;
+}
+.rv-mini-loop:hover { background:#b59bff30; border-color:#b59bff; color:#fff }
+.rv-tokens {
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 4px;
+}
+.rv-tok {
+  min-width:34px;
+  padding:2px 3px 3px;
+  border-radius:6px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1px;
+  text-align:center;
+}
+.rv-tok.punct { min-width:10px; padding-inline:1px }
+.rv-tok .t-word { font-size:16px; font-weight:600; color:var(--fg); line-height:1.3 }
+.rv-tok .t-ref { font:600 11px/1.25 Consolas,monospace; color:#66f8dc }
+.rv-tok .t-take { font:600 11px/1.25 Consolas,monospace; color:#ffbc85 }
+.rv-tok .t-ct { font:10px/1.2 Consolas,monospace; color:#8f92a8 }
+.rv-tok.warn { background:#ffcb6b1c }
+.rv-tok.warn .t-take,.rv-tok.warn .t-ct { color:#ffd98e }
+.rv-tok.bad { background:#ff6b7a29; box-shadow:inset 0 0 0 1px #ff6b7a55 }
+.rv-tok.bad .t-take,.rv-tok.bad .t-ct { color:#ffa4ad }
+.rv-tok.high .t-ref { color:#ffbe55 }
 
 </style>
   <style>
@@ -1214,6 +1544,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
       <nav aria-label="工作区">
         <button id="pitchView" aria-pressed="true" title="音高分析"><i data-i="wave"></i>音高分析</button>
         <button id="statsView" aria-pressed="false" title="音域统计"><i data-i="stats"></i>音域统计</button>
+        <button id="reviewView" aria-pressed="false" title="演唱复盘 · 逐句定位跑调与错误归因"><i data-i="review"></i>演唱复盘</button>
         <button id="videoView" aria-pressed="false" title="视频制作 · 一键生成音乐分析视频"><i data-i="film"></i>视频制作</button>
         <button id="library" title="本地曲库与任务"><i data-i="library"></i>曲库</button>
       </nav>
@@ -1304,6 +1635,13 @@ body.film-expanded .film-stage { background:black; padding:0 }
               <button id="later" title="演唱延后 50 ms">+</button>
               <button id="realign" title="恢复初始对齐">复位</button>
             </div>
+            <div class="take-key">
+              <button id="keyDown" title="降 1 个半音">−</button>
+              <span id="duetKey">原调</span>
+              <button id="keyUp" title="升 1 个半音">+</button>
+              <button id="autoKey" title="自动匹配升/降 Key 与时间">自动调Key</button>
+            </div>
+            <button id="openReview" title="打开演唱复盘，逐句定位跑调">演唱复盘</button>
             <div class="take-actions">
               <button id="saveTake" title="保存本次录音 WAV"><i data-i="download"></i></button>
               <button id="closeTake" title="清除演唱并退出对比"><i data-i="close"></i></button>
@@ -1345,6 +1683,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
       </div>
     </section>
     <section id="insights" hidden></section>
+    <section id="review" hidden aria-label="演唱复盘工作区"></section>
     <div id="lyricStrip" hidden></div>
 
     <section class="player" aria-label="播放控制">
@@ -1543,6 +1882,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
     tall:'<rect x="5.5" y="2" width="13" height="20" rx="2"/>',
     film:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM10 9l5 3-5 3Z',
     stats:'M4 20v-6m5.3 6V8m5.4 12V4M20 20v-9',
+    review:'M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5h6M8 12l2.5 2.5L16 9',
     fit:'M4 4v16M20 4v16M8 12h8m-6-3-3 3 3 3m4-6 3 3-3 3',
     library:'M3.5 5v14M8 5v14m4.5-14v14m3-14 5 14',
     trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
@@ -3244,6 +3584,7 @@ initMusic();
     panel.innerHTML = `
       <header class="ly-head">
         <div class="ly-name"><h2 id="lyTitle">歌词</h2><div id="lyName"></div></div>
+        <button class="btn" id="lyOnline" hidden title="从 LRCLIB 在线搜索并匹配同步歌词"><i data-i="search"></i>在线搜词</button>
         <button class="btn" id="lyImport"><i data-i="upload"></i>导入</button>
         <input id="lyFile" type="file" accept=".lrc,.srt,.txt" hidden>
         <button class="btn" id="lyEdit">编辑</button>
@@ -3579,7 +3920,124 @@ initMusic();
       const r = panel.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
-    return {load, tick, importFile, attachFile, toggle, hide,
+    function applyLrc(raw) {
+      if (!track || !raw) return false;
+      const parsed = parse(raw);
+      if (parsed.lines.length) {
+        apply(parsed);
+        return true;
+      }
+      open(raw);
+      notify('该歌词暂无时间戳，请逐行标记或点击「均分时间」');
+      return false;
+    }
+    const onlineDialog = document.createElement('dialog');
+    onlineDialog.id = 'lyOnlineDialog';
+    onlineDialog.innerHTML = `
+      <div class="dialog-title"><h2>在线搜同步歌词（网易云 + LRCLIB）</h2><button class="icon-btn" id="lyOnClose" title="关闭"><i data-i="close"></i></button></div>
+      <div class="dialog-body">
+        <div class="fetch-row">
+          <input id="lyOnQuery" placeholder="输入歌名和歌手（如：晴天 周杰伦）" autocomplete="off">
+          <button class="btn primary" id="lyOnGo">搜索</button>
+        </div>
+        <div id="lyOnStatus" class="fetch-status" hidden style="margin-top:10px"></div>
+        <div id="lyOnList" class="fetch-list"></div>
+      </div>`;
+    drawIcons(onlineDialog);
+    document.body.append(onlineDialog);
+    if (window.phonalyzeDesktop) $('lyOnline').hidden = false;
+
+    function guessLyricQuery(name) {
+      if (!name || name === '暮色回声' || name === '麦克风录音' || name === '实时测音') return '';
+      const str = String(name);
+      const book = str.match(/《([^》]+)》/);
+      if (book && book[1].trim()) return book[1].trim();
+      return str
+        .split(/\s*[|｜]\s*/)[0]
+        .replace(/【[^】]*】/g, ' ')
+        .replace(/\s*[-_]\s*(ktv|翻唱|录音|现场|伴奏|cover|live|demo)\s*$/i, '')
+        .replace(/\s*[([（](ktv|翻唱|录音|现场|伴奏|cover|live|demo|纯享|hi-res|4k|无损|官方mv|mv)[)\]）]\s*/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    function fmtDur(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '';
+      const t = Math.round(sec);
+      return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    }
+    async function runOnlineSearch() {
+      const q = $('lyOnQuery').value.trim();
+      const status = $('lyOnStatus'), rows = $('lyOnList');
+      if (!q) { status.hidden = false; status.textContent = '请输入歌名或歌手关键词'; return; }
+      status.hidden = false;
+      status.className = 'fetch-status';
+      status.textContent = '正在并行搜索网易云与 LRCLIB 歌词库…';
+      rows.replaceChildren();
+      $('lyOnGo').disabled = true;
+      try {
+        const res = await fetch('/engine/fetch/lyrics', {
+          method: 'POST',
+          headers: { 'X-Phonalyze': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          status.textContent = '未找到匹配歌词，可尝试精简关键词（只填歌名）或手动导入 LRC。';
+          return;
+        }
+        status.hidden = true;
+        rows.replaceChildren(...items.map(item => {
+          const synced = !!item.synced_lyrics;
+          const card = document.createElement('div');
+          card.className = 'fetch-item';
+          const info = document.createElement('div');
+          info.className = 'fetch-meta';
+          const title = document.createElement('b');
+          title.textContent = item.track_name + (item.artist_name ? ' - ' + item.artist_name : '');
+          const sub = document.createElement('small');
+          sub.textContent = [item.source || '歌词库', synced ? '✓ 同步时间戳 LRC' : '纯文本（需打点）', fmtDur(item.duration), item.album_name].filter(Boolean).join(' · ');
+          info.append(title, sub);
+          const btn = document.createElement('button');
+          btn.className = 'btn' + (synced ? ' primary' : '');
+          btn.textContent = synced ? '挂载歌词' : '载入编辑';
+          btn.onclick = () => {
+            onlineDialog.close();
+            applyLrc(synced ? item.synced_lyrics : item.plain_lyrics);
+          };
+          card.append(info, btn);
+          return card;
+        }));
+      } catch (err) {
+        status.className = 'fetch-status warn';
+        status.textContent = '搜索失败：' + (err.message || err);
+      } finally {
+        $('lyOnGo').disabled = false;
+      }
+    }
+    function searchOnline(initialQuery) {
+      if (!track) return;
+      if (!window.phonalyzeDesktop) return toast('在线搜词仅在 Windows 桌面版可用');
+      const q = initialQuery || guessLyricQuery(track.title ? [track.title, track.artist].filter(Boolean).join(' ') : track.name);
+      $('lyOnQuery').value = q;
+      $('lyOnList').replaceChildren();
+      $('lyOnStatus').hidden = true;
+      if (!onlineDialog.open) onlineDialog.showModal();
+      $('lyOnQuery').focus();
+      if (q) runOnlineSearch();
+    }
+    $('lyOnline').onclick = () => searchOnline();
+    $('lyOnClose').onclick = () => onlineDialog.close();
+    $('lyOnGo').onclick = runOnlineSearch;
+    $('lyOnQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runOnlineSearch(); } };
+    onlineDialog.onclick = e => {
+      if (e.target !== onlineDialog) return;
+      const r = onlineDialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onlineDialog.close();
+    };
+
+    return {load, tick, importFile, attachFile, applyLrc, searchOnline, toggle, hide,
       snapshot:()=>({lines,delay,visible})};
   };
 })();
@@ -4572,7 +5030,7 @@ initMusic();
   const {at,clamp,note,time,midi}=Music;
   // Positive offsets move the take right on the reference timeline.
   // Score coarse shifts, then refine around the best one without stretching notes.
-  function align(ref,take) {
+  function alignShift(ref,take,shift=0) {
     const step=Math.max(.08,Math.max(ref.duration,take.duration)/3500);
     function sample(t,hop) {
       return Float32Array.from({length:Math.ceil(t.duration/hop)},(_,i)=>at(t,i*hop)?.value||0);
@@ -4587,7 +5045,7 @@ initMusic();
         const end=Math.min(a.length-d,b.length);
         for(let i=Math.max(0,-d);i<end;i++){
           if(!b[i]||!a[i+d])continue;
-          const delta=Math.abs(a[i+d]-b[i]);
+          const delta=Math.abs((a[i+d]+shift)-b[i]);
           const err=Math.min(delta,Math.abs(delta-12)+.3);
           score+=1/(1+err*err)-.24;
           overlap++;
@@ -4602,20 +5060,50 @@ initMusic();
     const base=search(step,-Math.ceil(take.duration/step),Math.ceil(ref.duration/step));
     if(!base)return null;
     const fine=Math.max(.01,step/12);
-    return (search(fine,Math.floor((base.offset-step*2)/fine),Math.ceil((base.offset+step*2)/fine))||base).offset;
+    return search(fine,Math.floor((base.offset-step*2)/fine),Math.ceil((base.offset+step*2)/fine))||base;
+  }
+  function align(ref,take) {
+    return alignShift(ref,take,0)?.offset??null;
+  }
+  function alignWithKey(ref,take,maxShift=6) {
+    let best=null, zeroQuality=-Infinity;
+    for(let shift=-maxShift;shift<=maxShift;shift++){
+      const res=alignShift(ref,take,shift);
+      if(!res)continue;
+      if(shift===0) zeroQuality=res.quality;
+      const adjusted=res.quality+(shift===0?.03:0);
+      if(!best || adjusted>best.adjusted) best={offset:res.offset,shift,quality:res.quality,adjusted};
+    }
+    if(!best)return null;
+    if(best.shift!==0 && zeroQuality>-Infinity && best.quality<zeroQuality+.08){
+      const z=alignShift(ref,take,0);
+      if(z)return {offset:z.offset,shift:0,quality:z.quality};
+    }
+    return {offset:best.offset,shift:best.shift,quality:best.quality};
   }
   function measure(ref,take) {
-    let sum=0,hits=0,count=0;
+    const shift=take.shift||0;
+    let sum=0,signedSum=0,hits=0,sharp=0,flat=0,count=0;
     for(const f of take.frames) {
       if(!f.value)continue;
       const target=at(ref,take.offset+f.time)?.value;
       if(!target)continue;
-      const err=Math.abs(f.value-target)*100;
-      sum+=err;
+      const signed=(f.value-(target+shift))*100;
+      const err=Math.abs(signed);
+      sum+=err; signedSum+=signed;
       if(err<=50)hits++;
+      else if(signed>50)sharp++;
+      else flat++;
       count++;
     }
-    return {count,seconds:count*take.hop,mean:count?sum/count:null,match:count?100*hits/count:null};
+    return {
+      count,seconds:count*take.hop,
+      mean:count?sum/count:null,
+      match:count?100*hits/count:null,
+      bias:count?signedSum/count:null,
+      sharpPct:count?100*sharp/count:0,
+      flatPct:count?100*flat/count:0
+    };
   }
   // Boost only the listening copy of a quiet vocal. Keep original WAV exports
   // untouched, leave headroom and cap gain to avoid amplifying background noise.
@@ -4625,9 +5113,9 @@ initMusic();
     const gain=peak>.001?clamp(.92/peak,1,6):1;
     return gain===1 && original?original:Music.wave(samples,rate,null,null,gain);
   }
-  globalThis.Duet={align,measure,vocalPreview};
+  globalThis.Duet={align,alignWithKey,measure,vocalPreview};
 
-  globalThis.createPractice=function({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download}){
+  globalThis.createPractice=function({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,onChange,onReview}){
     const $=id=>document.getElementById(id), dialog=$('dialog'), player=$('takeAudio');
     let keyWorker=null, mic=null, url=null, ctl=null, recordingRate=1, anchor=null, autoOffset=null;
     let listening='ref', keys=null, lastKey;
@@ -4738,12 +5226,32 @@ initMusic();
       $('live').disabled=false;
       $('statsView').disabled=false;
     }
+    function shiftText(n){ return n===0?'原调':(n>0?'升 ':'降 ')+Math.abs(n); }
     function report(){
       const take=s.take;
       if(!take || mic)return;
       const stats=measure(s.track,take);
-      $('duetStats').textContent=stats.count?'±50 ct 内 '+Math.round(stats.match)+'% · 平均偏差 '+Math.round(stats.mean)+' ct':'暂无重合音高';
+      const shift=take.shift||0;
+      if($('duetKey')) $('duetKey').textContent=shiftText(shift);
+      $('duetStats').textContent=stats.count?'±50 ct 内 '+Math.round(stats.match)+'% · 平均偏差 '+Math.round(stats.mean)+' ct'+(shift?' · '+shiftText(shift):''):'暂无重合音高';
       $('duetStats').title='仅统计两轨同时有音高的片段 · '+stats.seconds.toFixed(1)+' 秒';
+      onChange?.();
+    }
+    function setShift(next){
+      const take=s.take;
+      if(!take || mic)return;
+      take.shift=clamp(Math.round(next),-6,6);
+      report();render();
+    }
+    function autoKey(){
+      const take=s.take;
+      if(!take || mic || !s.track)return;
+      const res=alignWithKey(s.track,take,6);
+      if(!res)return toast('未找到可靠的移调匹配');
+      autoOffset=res.offset;
+      take.shift=res.shift;
+      move(res.offset);
+      toast(res.shift?'已自动匹配：'+shiftText(res.shift)+' 半音并对齐时间':'当前与原唱同调，已重新对齐时间');
     }
     function move(offset){
       const take=s.take;
@@ -4781,7 +5289,8 @@ initMusic();
       if(!take)return;
       const f=mic?take.frames.at(-1):at(take,s.t-take.offset);
       const target=at(s.track,mic&&f?take.offset+f.time:s.t);
-      const delta=f?.value && target?.value?Math.round((f.value-target.value)*100):null;
+      const shift=take.shift||0;
+      const delta=f?.value && target?.value?Math.round((f.value-(target.value+shift))*100):null;
       $('takePitch').textContent=f?.value?'我 '+note(f.value,s.prefs):'我 —';
       $('takeDelta').textContent=delta==null?'较原唱 —':'较原唱 '+(delta>0?'+':'')+delta+' ct';
       $('takeDelta').classList.toggle('off',delta!=null && Math.abs(delta)>50);
@@ -4817,17 +5326,21 @@ initMusic();
           dialog.querySelector('progress').value=p;
         });
         if(job.signal.aborted||ref!==s.track||!dialog.open||!$('takeProgress'))return;
-        const take={name:file.name,duration:data.duration,frames:info.frames,hop:info.hop,rate:1};
+        const take={name:file.name,duration:data.duration,frames:info.frames,hop:info.hop,rate:1,shift:0};
         Music.prepare(take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
         const pitched=take.frames.some(f=>f.value);
         if(!pitched && !info.voice)throw Error('未检测到演唱音高，请检查录音或更换分析方式');
-        autoOffset=pitched?align(ref,take):null;
+        const matched=pitched?alignWithKey(ref,take,6):null;
+        autoOffset=matched?.offset??null;
         take.offset=autoOffset??0;
+        take.shift=matched?.shift??0;
         const source=info.voice?vocalPreview(info.voice,data.sampleRate):file;
         dialog.close();panel(take);review(source,info.voice?file:null);
         cueTake();
         if(!pitched)toast('分离后未识别出稳定音高，可切换到「导入原音」试听',5000);
-        else toast(autoOffset==null?'未找到可靠匹配，请手动调整偏移':'已按旋律对齐，可微调偏移');
+        else if(!matched)toast('未找到可靠匹配，请手动调整偏移');
+        else if(matched.shift)toast('检测到约 '+shiftText(matched.shift)+' 半音，已自动移调并对齐时间',4800);
+        else toast('已按旋律对齐，可微调偏移或移调');
       }catch(err){
         if(!job.signal.aborted)showDialog('无法导入录音','<p id="takeError"></p>');
         if($('takeError'))$('takeError').textContent=err.message;
@@ -4923,11 +5436,15 @@ initMusic();
       $('refPercent').textContent=value;
       listen(listening);
     };
-    $('closeTake').onclick=()=>{clear();render()};
+    $('closeTake').onclick=()=>{clear();onChange?.();render()};
     $('duetOffset').onchange=e=>move(+e.target.value||0);
     $('earlier').onclick=()=>move(s.take.offset-.05);
     $('later').onclick=()=>move(s.take.offset+.05);
     $('realign').onclick=()=>move(autoOffset);
+    if($('keyDown')) $('keyDown').onclick=()=>setShift((s.take?.shift||0)-1);
+    if($('keyUp')) $('keyUp').onclick=()=>setShift((s.take?.shift||0)+1);
+    if($('autoKey')) $('autoKey').onclick=autoKey;
+    if($('openReview')) $('openReview').onclick=()=>onReview?.();
     $('takeName').onclick=()=>seek(s.take.offset);
     for(const event of ['pause','seeking','ratechange','ended','waiting']){
       audio.addEventListener(event,()=>{
@@ -4948,11 +5465,13 @@ initMusic();
     function attachTrackAsTake(prevTrack){
       if(!prevTrack || !s.track || prevTrack===s.track)return;
       const frames=prevTrack.frames.map(f=>({time:f.time,hz:f.hz,confidence:f.confidence}));
-      const take={name:prevTrack.name,duration:prevTrack.duration,frames,hop:prevTrack.hop,rate:1};
+      const take={name:prevTrack.name,duration:prevTrack.duration,frames,hop:prevTrack.hop,rate:1,shift:0};
       Music.prepare(take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
       const pitched=take.frames.some(f=>f.value);
-      autoOffset=pitched?align(s.track,take):null;
+      const matched=pitched?alignWithKey(s.track,take,6):null;
+      autoOffset=matched?.offset??null;
       take.offset=autoOffset??0;
+      take.shift=matched?.shift??0;
       const origBlob=prevTrack.original||Music.wave(prevTrack.samples,prevTrack.sampleRate);
       const source=prevTrack.voice?vocalPreview(prevTrack.voice,prevTrack.sampleRate,origBlob):origBlob;
       panel(take);
@@ -4960,15 +5479,1071 @@ initMusic();
       cueTake();
       toast(autoOffset==null
         ?'已将「'+prevTrack.name+'」设为你的演唱，未找到自动对齐，请手动微调偏移'
-        :'已将「'+prevTrack.name+'」设为你的演唱，并自动与原唱开启双轨对比',4500);
+        :matched.shift
+          ?'已开启双轨对比，检测到约 '+shiftText(matched.shift)+' 半音并自动移调对齐'
+          :'已将「'+prevTrack.name+'」设为你的演唱，并自动与原唱开启双轨对比',4800);
     }
-    return {load,tick,finish,attachTrackAsTake,listening:()=>listening,isRecording:()=>!!mic,beforePlay(){if(listening==='take')cueTake()},refresh(){
+    return {load,tick,finish,attachTrackAsTake,setShift,autoKey,listen,listening:()=>listening,isRecording:()=>!!mic,beforePlay(){if(listening==='take')cueTake()},refresh(){
       if(!s.take||mic)return;
       if(s.take.recorded){
         for(const f of s.take.frames)f.value=f.y=midi(f.hz,s.prefs.tuning);
       } else Music.prepare(s.take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
       report();
     }};
+  };
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+  const { at, clamp, note, time } = Music;
+
+  function median(values) {
+    if (!values.length) return 0;
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) * 0.5;
+  }
+  function percentile(values, p) {
+    if (!values.length) return null;
+    const sorted = values.slice().sort((a, b) => a - b);
+    const idx = clamp(Math.floor((sorted.length - 1) * p), 0, sorted.length - 1);
+    return sorted[idx];
+  }
+  function stddev(values) {
+    if (values.length < 2) return 0;
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length;
+    return Math.sqrt(variance);
+  }
+  function rateLevel(match) {
+    return match >= 75 ? 'green' : match >= 50 ? 'yellow' : 'red';
+  }
+
+  // Convert keyId (0..11 major, 12..23 minor) to movable-Do tonic pitch class.
+  function majorTonic(keyId) {
+    if (typeof keyId !== 'number' || !Number.isFinite(keyId)) return 0;
+    const k = ((Math.round(keyId) % 24) + 24) % 24;
+    return k >= 12 ? (k - 12 + 3) % 12 : k;
+  }
+  const JIANPU_SHARP = ['1', '♯1', '2', '♯2', '3', '4', '♯4', '5', '♯5', '6', '♯6', '7'];
+  const JIANPU_FLAT = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
+  const KEY_NAMES = 'C D♭ D E♭ E F F♯ G A♭ A B♭ B'.split(' ');
+
+  function formatPitch(midiVal, prefs, format = 'note', keyId = 0) {
+    if (!midiVal || !Number.isFinite(midiVal)) return '—';
+    const rounded = Math.round(midiVal);
+    if (format !== 'jianpu') return note(rounded, prefs);
+    const tonic = majorTonic(keyId);
+    const baseMidi = 60 + tonic; // C4..B4 relative tonic octave
+    const rel = rounded - baseMidi;
+    const oct = Math.floor(rel / 12);
+    const deg = ((rel % 12) + 12) % 12;
+    const names = prefs?.notation === 'flat' ? JIANPU_FLAT : JIANPU_SHARP;
+    const mark = oct > 0 ? "'".repeat(Math.min(oct, 3)) : oct < 0 ? ','.repeat(Math.min(-oct, 3)) : '';
+    return names[deg] + mark;
+  }
+
+  function tokenizeLyric(text) {
+    const tokens = [];
+    const re = /[A-Za-z0-9]+(?:'[A-Za-z]+)?|[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u30ff\uac00-\ud7af]|[^\s]/g;
+    let m;
+    while ((m = re.exec(String(text || ''))) !== null) {
+      const ch = m[0];
+      const singable = /[A-Za-z0-9\u4e00-\u9fff\u3400-\u4dbf\u3040-\u30ff\uac00-\ud7af]/.test(ch);
+      tokens.push({ text: ch, singable });
+    }
+    return tokens;
+  }
+
+  function medianMidiInWindow(track, start, end, shift = 0) {
+    if (!track?.frames?.length || end <= start) return 0;
+    const vals = [];
+    const step = Math.max(0.016, track.hop || 0.016);
+    const off = track.offset || 0;
+    for (let t = start; t <= end; t += step) {
+      const f = at(track, t - off);
+      if (f?.value > 0) vals.push(f.value + shift);
+    }
+    return vals.length ? median(vals) : 0;
+  }
+
+  function buildLyricSheet({ ref, take = null, prefs = {}, lyricLines = [], lyricDelayMs = 0 }) {
+    const dual = !!take;
+    const shift = dual ? (take.shift || 0) : 0;
+    const seg = ref?.keys?.[0] || null;
+    const keyId = seg ? seg.key : 0;
+    const keyName = seg ? seg.name : 'C 大调 (默认)';
+    const refRange = trackRange(ref);
+    const highThreshold = refRange ? refRange.high - 0.5 : Infinity;
+
+    if (!ref?.frames?.length || !Array.isArray(lyricLines) || !lyricLines.length) {
+      return { mode: dual ? 'dual' : 'single', shift, hasLyrics: false, estimated: false, keyId, keyName, highThreshold, rows: [] };
+    }
+
+    const dur = ref.duration || Infinity;
+    let anyEstimated = false;
+    const rows = [];
+
+    for (let i = 0; i < lyricLines.length; i++) {
+      const line = lyricLines[i];
+      const start = clamp((line.start + lyricDelayMs) / 1000, 0, dur);
+      const rawEnd = Number.isFinite(line.end)
+        ? (line.end + lyricDelayMs) / 1000
+        : (lyricLines[i + 1] ? (lyricLines[i + 1].start + lyricDelayMs) / 1000 : dur);
+      const end = clamp(Math.min(rawEnd, start + 16), start, dur);
+      if (end - start < 0.15) continue;
+
+      const hasWords = Array.isArray(line.words) && line.words.length > 0;
+      let tokenItems = [];
+      let estimated = false;
+
+      if (hasWords) {
+        for (let w = 0; w < line.words.length; w++) {
+          const word = line.words[w];
+          const ws = clamp((word.start + lyricDelayMs) / 1000, start, end);
+          const we = w + 1 < line.words.length
+            ? clamp((line.words[w + 1].start + lyricDelayMs) / 1000, ws + 0.08, end)
+            : end;
+          const parts = tokenizeLyric(word.text);
+          const singables = parts.filter(p => p.singable);
+          let si = 0;
+          for (const part of parts) {
+            if (!part.singable) {
+              tokenItems.push({ text: part.text, singable: false, refMidi: 0, takeMidi: 0, delta: null, level: 'none', isHigh: false });
+              continue;
+            }
+            const frac0 = si / Math.max(1, singables.length);
+            const frac1 = (si + 1) / Math.max(1, singables.length);
+            const ts = ws + (we - ws) * frac0;
+            const te = ws + (we - ws) * frac1;
+            si++;
+            const refMidi = medianMidiInWindow(ref, ts, te, shift);
+            const takeMidi = dual ? medianMidiInWindow(take, ts, te, 0) : 0;
+            const delta = dual && refMidi > 0 && takeMidi > 0 ? Math.round((takeMidi - refMidi) * 100) : null;
+            const level = delta == null ? 'none' : Math.abs(delta) <= 50 ? 'good' : Math.abs(delta) <= 100 ? 'warn' : 'bad';
+            const isHigh = refMidi > 0 && refMidi >= highThreshold;
+            tokenItems.push({ text: part.text, singable: true, refMidi, takeMidi, delta, level, isHigh });
+          }
+        }
+      } else {
+        estimated = true;
+        anyEstimated = true;
+        const parts = tokenizeLyric(line.text);
+        const singables = parts.filter(p => p.singable);
+        // Narrow to actual voiced span inside this lyric line when available.
+        let vStart = null, vEnd = null;
+        const step = Math.max(0.03, ref.hop || 0.03);
+        for (let t = start; t <= end; t += step) {
+          const voiced = (at(ref, t)?.value || 0) > 0 || (dual && (at(take, t - (take.offset || 0))?.value || 0) > 0);
+          if (voiced) {
+            if (vStart == null) vStart = t;
+            vEnd = t + step;
+          }
+        }
+        const spanStart = vStart ?? start;
+        const spanEnd = vEnd != null ? Math.min(end, Math.max(vStart + 0.12, vEnd)) : end;
+        const spanDur = Math.max(0.12, spanEnd - spanStart);
+        let si = 0;
+        for (const part of parts) {
+          if (!part.singable) {
+            tokenItems.push({ text: part.text, singable: false, refMidi: 0, takeMidi: 0, delta: null, level: 'none', isHigh: false });
+            continue;
+          }
+          const ts = spanStart + spanDur * (si / Math.max(1, singables.length));
+          const te = spanStart + spanDur * ((si + 1) / Math.max(1, singables.length));
+          si++;
+          const refMidi = medianMidiInWindow(ref, ts, te, shift);
+          const takeMidi = dual ? medianMidiInWindow(take, ts, te, 0) : 0;
+          const delta = dual && refMidi > 0 && takeMidi > 0 ? Math.round((takeMidi - refMidi) * 100) : null;
+          const level = delta == null ? 'none' : Math.abs(delta) <= 50 ? 'good' : Math.abs(delta) <= 100 ? 'warn' : 'bad';
+          const isHigh = refMidi > 0 && refMidi >= highThreshold;
+          tokenItems.push({ text: part.text, singable: true, refMidi, takeMidi, delta, level, isHigh });
+        }
+      }
+
+      const compared = tokenItems.filter(t => t.delta != null);
+      const hits = compared.filter(t => Math.abs(t.delta) <= 50).length;
+      const match = compared.length ? 100 * hits / compared.length : null;
+      const hasIssue = compared.some(t => t.level === 'bad' || t.level === 'warn');
+
+      rows.push({
+        index: rows.length,
+        start,
+        end,
+        text: line.text,
+        estimated,
+        match,
+        hasIssue,
+        level: match == null ? 'none' : rateLevel(match),
+        tokens: tokenItems
+      });
+    }
+
+    return {
+      mode: dual ? 'dual' : 'single',
+      shift,
+      hasLyrics: rows.length > 0,
+      estimated: anyEstimated,
+      keyId,
+      keyName,
+      highThreshold,
+      rows
+    };
+  }
+
+  function sheetToText(sheet, prefs, format = 'note', showCents = true) {
+    const out = [];
+    const shiftTxt = sheet.shift ? (sheet.shift > 0 ? `升 ${sheet.shift}` : `降 ${Math.abs(sheet.shift)}`) : '原调';
+    out.push(`歌词音高对照谱（${sheet.mode === 'dual' ? '双轨对比 · ' + shiftTxt : '单轨模式'} · 标音：${format === 'jianpu' ? '简谱(' + sheet.keyName + ')' : '音名'}）`);
+    if (sheet.estimated) out.push('注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配。');
+    out.push('');
+    for (const row of sheet.rows) {
+      const head = `[${time(row.start, false)}]${row.match != null ? ` 命中 ${Math.round(row.match)}%` : ''}`;
+      const lyricsLine = row.tokens.map(t => t.text.padEnd(5, ' ')).join(' ');
+      const refLine = row.tokens.map(t => (t.singable ? formatPitch(t.refMidi, prefs, format, sheet.keyId) : '').padEnd(5, ' ')).join(' ');
+      out.push(head);
+      out.push('歌词  ' + lyricsLine);
+      out.push((sheet.mode === 'dual' ? '原唱  ' : '音高  ') + refLine);
+      if (sheet.mode === 'dual') {
+        const takeLine = row.tokens.map(t => (t.singable ? formatPitch(t.takeMidi, prefs, format, sheet.keyId) : '').padEnd(5, ' ')).join(' ');
+        out.push('我的  ' + takeLine);
+        if (showCents) {
+          const centLine = row.tokens.map(t => (t.delta == null ? '' : (t.delta > 0 ? '+' : '') + t.delta).padEnd(5, ' ')).join(' ');
+          out.push('偏差  ' + centLine);
+        }
+      }
+      out.push('');
+    }
+    return new Blob(['\uFEFF' + out.join('\n')], { type: 'text/plain;charset=utf-8' });
+  }
+
+  function autoSegment(ref, take) {
+    const duration = ref.duration || 0;
+    const hop = 0.08;
+    const phrases = [];
+    let start = null, lastVoiced = 0;
+    for (let t = 0; t <= duration; t += hop) {
+      const refVal = at(ref, t)?.value || 0;
+      const takeVal = take ? at(take, t - (take.offset || 0))?.value || 0 : 0;
+      const voiced = refVal > 0 || takeVal > 0;
+      if (voiced) {
+        if (start == null) start = t;
+        lastVoiced = t;
+        if (t - start >= 10) {
+          phrases.push({ start, end: t, text: '第 ' + (phrases.length + 1) + ' 句', auto: true });
+          start = null;
+        }
+      } else if (start != null && t - lastVoiced >= 0.7) {
+        if (lastVoiced - start >= 0.6) {
+          phrases.push({ start, end: Math.min(duration, lastVoiced + 0.15), text: '第 ' + (phrases.length + 1) + ' 句', auto: true });
+        }
+        start = null;
+      }
+    }
+    if (start != null && lastVoiced - start >= 0.6) {
+      phrases.push({ start, end: Math.min(duration, lastVoiced + 0.15), text: '第 ' + (phrases.length + 1) + ' 句', auto: true });
+    }
+    return phrases;
+  }
+
+  function segmentPhrases(ref, take, lyricLines, lyricDelayMs = 0) {
+    if (Array.isArray(lyricLines) && lyricLines.length) {
+      const dur = ref.duration || Infinity;
+      const out = [];
+      for (let i = 0; i < lyricLines.length; i++) {
+        const line = lyricLines[i];
+        const s = clamp((line.start + lyricDelayMs) / 1000, 0, dur);
+        const rawEnd = Number.isFinite(line.end)
+          ? (line.end + lyricDelayMs) / 1000
+          : (lyricLines[i + 1] ? (lyricLines[i + 1].start + lyricDelayMs) / 1000 : dur);
+        const e = clamp(Math.min(rawEnd, s + 16), s, dur);
+        if (e - s < 0.25) continue;
+        out.push({ start: s, end: e, text: line.text || ('第 ' + (out.length + 1) + ' 句'), auto: false });
+      }
+      if (out.length) return out;
+    }
+    return autoSegment(ref, take);
+  }
+
+  function trackRange(track) {
+    if (!track?.frames?.length) return null;
+    const vals = [];
+    for (const f of track.frames) {
+      if (f.value > 0) vals.push(f.value);
+    }
+    if (vals.length < 4) return null;
+    return {
+      low: percentile(vals, 0.05),
+      high: percentile(vals, 0.95),
+      min: Math.min(...vals),
+      max: Math.max(...vals)
+    };
+  }
+
+  function diagnoseDual(errors, refVals, tailErrors, userHigh) {
+    const tags = [];
+    const med = median(errors);
+    const absErrs = errors.map(Math.abs);
+    const octaves = absErrs.filter(e => Math.abs(e - 1200) <= 120).length;
+    if (errors.length >= 6 && octaves / errors.length >= 0.35) {
+      tags.push('疑似八度跳变');
+    }
+    if (med > 45) tags.push('整体偏高');
+    else if (med < -45) tags.push('整体偏低');
+
+    if (tailErrors.length >= 4 && errors.length >= 8) {
+      const midSlice = errors.slice(Math.floor(errors.length * 0.25), Math.floor(errors.length * 0.7));
+      const midMean = midSlice.length ? midSlice.reduce((a, b) => a + b, 0) / midSlice.length : 0;
+      const tailMean = tailErrors.reduce((a, b) => a + b, 0) / tailErrors.length;
+      if (midMean - tailMean >= 35 && tailMean <= -40) tags.push('尾音掉音');
+    }
+    if (userHigh != null && refVals.length) {
+      const refTop = percentile(refVals, 0.9);
+      const meanErr = errors.reduce((a, b) => a + b, 0) / errors.length;
+      if (refTop != null && refTop > userHigh + 0.5 && meanErr < -35) tags.push('高音吃力');
+    }
+    const residual = errors.map(e => e - med);
+    if (errors.length >= 6 && stddev(residual) > 45) {
+      tags.push('音高抖动');
+    }
+    return tags;
+  }
+
+  function diagnoseSingle(errors) {
+    const tags = [];
+    if (errors.length < 4) return tags;
+    const med = median(errors);
+    if (Math.abs(med) >= 25) tags.push(med > 0 ? '偏高倾向' : '偏低倾向');
+    if (stddev(errors) >= 26) tags.push('音高抖动');
+    return tags;
+  }
+
+  function analyze({ ref, take = null, lyricLines = [], lyricDelayMs = 0 }) {
+    if (!ref?.frames?.length) {
+      return { mode: take ? 'dual' : 'single', shift: 0, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], hasLyrics: false };
+    }
+    const dual = !!take;
+    const shift = dual ? (take.shift || 0) : 0;
+    const refRange = trackRange(ref);
+    const takeRange = dual ? trackRange(take) : null;
+    const rawPhrases = segmentPhrases(ref, take, lyricLines, lyricDelayMs);
+    const hasLyrics = rawPhrases.some(p => !p.auto);
+
+    let gCount = 0, gHits = 0, gAbsSum = 0, gSharp = 0, gFlat = 0;
+    const phrases = [];
+
+    for (let i = 0; i < rawPhrases.length; i++) {
+      const seg = rawPhrases[i];
+      const errors = [];
+      const tailErrors = [];
+      const refVals = [];
+      const tailStart = seg.start + (seg.end - seg.start) * 0.7;
+
+      if (dual) {
+        const step = Math.max(0.016, take.hop || 0.016);
+        for (let t = seg.start; t <= seg.end; t += step) {
+          const mf = at(take, t - (take.offset || 0));
+          const rf = at(ref, t);
+          if (!mf?.value || !rf?.value) continue;
+          const target = rf.value + shift;
+          const err = (mf.value - target) * 100;
+          errors.push(err);
+          refVals.push(target);
+          if (t >= tailStart) tailErrors.push(err);
+          gCount++;
+          gAbsSum += Math.abs(err);
+          if (Math.abs(err) <= 50) gHits++;
+          else if (err > 50) gSharp++;
+          else gFlat++;
+        }
+      } else {
+        const step = Math.max(0.016, ref.hop || 0.016);
+        for (let t = seg.start; t <= seg.end; t += step) {
+          const rf = at(ref, t);
+          if (!rf?.value) continue;
+          const err = (rf.value - Math.round(rf.value)) * 100;
+          errors.push(err);
+          refVals.push(rf.value);
+          gCount++;
+          gAbsSum += Math.abs(err);
+          if (Math.abs(err) <= 25) gHits++;
+          else if (err > 25) gSharp++;
+          else gFlat++;
+        }
+      }
+
+      if (errors.length < 4) continue;
+      const tolerance = dual ? 50 : 25;
+      const hits = errors.filter(e => Math.abs(e) <= tolerance).length;
+      const match = 100 * hits / errors.length;
+      const meanAbs = errors.reduce((a, b) => a + Math.abs(b), 0) / errors.length;
+      const bias = median(errors);
+      const tags = dual
+        ? diagnoseDual(errors, refVals, tailErrors, takeRange?.high ?? null)
+        : diagnoseSingle(errors);
+      const severity = (100 - match) + Math.min(meanAbs, 180) * 0.35;
+
+      phrases.push({
+        index: phrases.length,
+        start: seg.start,
+        end: seg.end,
+        text: seg.text,
+        auto: seg.auto,
+        count: errors.length,
+        match,
+        meanAbs,
+        bias,
+        tags,
+        level: rateLevel(match),
+        severity
+      });
+    }
+
+    const overall = gCount ? {
+      count: gCount,
+      seconds: gCount * ((dual ? take.hop : ref.hop) || 0.016),
+      match: 100 * gHits / gCount,
+      meanAbs: gAbsSum / gCount,
+      sharpPct: 100 * gSharp / gCount,
+      flatPct: 100 * gFlat / gCount
+    } : null;
+
+    const topIssues = phrases
+      .filter(p => p.level !== 'green' || p.tags.length > 0)
+      .sort((a, b) => b.severity - a.severity)
+      .slice(0, 5);
+
+    return { mode: dual ? 'dual' : 'single', shift, overall, refRange, takeRange, phrases, topIssues, hasLyrics };
+  }
+
+  function toCsv(result) {
+    const header = 'index,start_sec,end_sec,lyric,match_pct,mean_abs_cents,bias_cents,level,tags';
+    const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = result.phrases.map((p, i) => [
+      i + 1,
+      p.start.toFixed(2),
+      p.end.toFixed(2),
+      esc(p.text),
+      p.match.toFixed(1),
+      p.meanAbs.toFixed(1),
+      p.bias.toFixed(1),
+      p.level,
+      esc(p.tags.join('/'))
+    ].join(','));
+    return new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+  }
+
+  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, KEY_NAMES };
+
+  globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, play, showPitch, setSpeed, download, toast }) {
+    const $ = id => document.getElementById(id);
+    const root = $('review');
+    let lastResult = null;
+    let lastSheet = null;
+    let selectedIdx = 0;
+    let filterMode = 'all';
+    let sortMode = 'time';
+    let slowMode = false;
+    let viewTab = 'diag'; // 'diag' | 'sheet'
+    let pitchFormat = 'note'; // 'note' | 'jianpu'
+    let showCents = true;
+    let onlyIssues = false;
+
+    const shiftLabel = n => n === 0 ? '原调' : (n > 0 ? '升 ' : '降 ') + Math.abs(n);
+
+    function drawPhraseCanvas(canvas, phrase) {
+      if (!canvas || !phrase || !s.track) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 500;
+      const h = canvas.clientHeight || 210;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const c = canvas.getContext('2d');
+      c.scale(dpr, dpr);
+      c.clearRect(0, 0, w, h);
+
+      const padL = 44, padR = 28, padT = 16, padB = 24;
+      const pw = Math.max(10, w - padL - padR);
+      const ph = Math.max(10, h - padT - padB);
+      const start = phrase.start, end = phrase.end, dur = Math.max(0.2, end - start);
+      const take = s.take;
+      const shift = take ? (take.shift || 0) : 0;
+
+      const ptsRef = [], ptsTake = [];
+      let lo = Infinity, hi = -Infinity;
+      const step = Math.max(0.016, dur / 240);
+      for (let t = start; t <= end; t += step) {
+        const rf = at(s.track, t);
+        if (rf?.value > 0) {
+          const rv = rf.value + shift;
+          ptsRef.push({ t, v: rv });
+          lo = Math.min(lo, rv); hi = Math.max(hi, rv);
+        }
+        if (take) {
+          const mf = at(take, t - (take.offset || 0));
+          if (mf?.value > 0) {
+            ptsTake.push({ t, v: mf.value });
+            lo = Math.min(lo, mf.value); hi = Math.max(hi, mf.value);
+          }
+        }
+      }
+      if (!isFinite(lo)) { lo = 55; hi = 67; }
+      lo = Math.floor(lo) - 2;
+      hi = Math.ceil(hi) + 2;
+      const x = t => padL + (t - start) / dur * pw;
+      const y = v => padT + (hi - v) / Math.max(1, hi - lo) * ph;
+
+      c.font = '11px Consolas, sans-serif';
+      c.textAlign = 'right';
+      c.textBaseline = 'middle';
+      for (let m = lo; m <= hi; m++) {
+        const yy = y(m);
+        c.strokeStyle = m % 12 === 0 ? '#ffffff26' : '#ffffff10';
+        c.beginPath(); c.moveTo(padL, yy); c.lineTo(w - padR, yy); c.stroke();
+        if ((hi - lo <= 16) || m % 2 === 0) {
+          c.fillStyle = '#9ea1b8';
+          c.fillText(note(m, s.prefs), padL - 6, yy);
+        }
+      }
+      c.textAlign = 'center'; c.textBaseline = 'top'; c.fillStyle = '#8d90a8';
+      for (let k = 0; k <= 4; k++) {
+        const t = start + dur * k / 4;
+        c.fillText(time(t), x(t), h - padB + 6);
+      }
+
+      const drawCurve = (pts, color, glow, width) => {
+        if (!pts.length) return;
+        c.save();
+        c.lineCap = 'round'; c.lineJoin = 'round';
+        for (const [stroke, lw] of [[glow, width + 3], [color, width]]) {
+          c.beginPath();
+          let prev = null;
+          for (const p of pts) {
+            const xx = x(p.t), yy = y(p.v);
+            if (!prev || p.t - prev.t > 0.14 || Math.abs(p.v - prev.v) > 3) c.moveTo(xx, yy);
+            else c.lineTo(xx, yy);
+            prev = p;
+          }
+          c.strokeStyle = stroke; c.lineWidth = lw; c.stroke();
+        }
+        c.restore();
+      };
+      drawCurve(ptsRef, '#5cead7', '#5cead738', 2.2);
+      if (take) drawCurve(ptsTake, '#ffbc85', '#ffbc8540', 2.4);
+
+      if (s.t >= start && s.t <= end) {
+        const px = x(s.t);
+        c.strokeStyle = '#ffffffaa'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(px, padT); c.lineTo(px, h - padB); c.stroke();
+      }
+    }
+
+    function exportPng(res) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      const top = res.topIssues.length ? res.topIssues : res.phrases.slice(0, 5);
+      canvas.height = 380 + top.length * 76;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#12131d';
+      c.fillRect(0, 0, canvas.width, canvas.height);
+
+      c.fillStyle = '#f2f2fa';
+      c.font = 'bold 34px "Microsoft YaHei UI", sans-serif';
+      c.fillText('演唱复盘报告 · ' + (s.track?.name || ''), 56, 76);
+
+      c.fillStyle = '#a7a9bf';
+      c.font = '18px "Microsoft YaHei UI", sans-serif';
+      const sub = res.mode === 'dual'
+        ? `双轨对比（与原唱 ${s.take?.name || ''} · ${shiftLabel(res.shift)}）`
+        : '单轨自检模式（未载入参考原唱）';
+      c.fillText(sub, 56, 114);
+
+      const cards = [
+        ['命中率', res.overall ? Math.round(res.overall.match) + '%' : '—'],
+        ['平均偏差', res.overall ? Math.round(res.overall.meanAbs) + ' ct' : '—'],
+        ['偏高比例', res.overall ? Math.round(res.overall.sharpPct) + '%' : '—'],
+        ['偏低比例', res.overall ? Math.round(res.overall.flatPct) + '%' : '—']
+      ];
+      cards.forEach(([k, v], i) => {
+        const cx = 56 + i * 246;
+        c.fillStyle = '#1c1e2c';
+        c.fillRect(cx, 152, 224, 110);
+        c.fillStyle = '#a7a9bf';
+        c.font = '17px "Microsoft YaHei UI", sans-serif';
+        c.fillText(k, cx + 22, 190);
+        c.fillStyle = '#66f8dc';
+        c.font = 'bold 34px "Segoe UI", sans-serif';
+        c.fillText(v, cx + 22, 238);
+      });
+
+      c.fillStyle = '#e6e7f5';
+      c.font = 'bold 22px "Microsoft YaHei UI", sans-serif';
+      c.fillText('重点练习 Top ' + top.length, 56, 318);
+
+      top.forEach((p, i) => {
+        const ry = 342 + i * 76;
+        c.fillStyle = '#1b1d2a';
+        c.fillRect(56, ry, 968, 62);
+        c.fillStyle = p.level === 'green' ? '#5cead7' : p.level === 'yellow' ? '#ffcb6b' : '#ff6b7a';
+        c.fillRect(56, ry, 6, 62);
+        c.fillStyle = '#f2f2fa';
+        c.font = 'bold 18px "Microsoft YaHei UI", sans-serif';
+        c.fillText(`${time(p.start, false)}  ${p.text.slice(0, 26)}`, 78, ry + 28);
+        c.fillStyle = '#a9abc0';
+        c.font = '15px "Microsoft YaHei UI", sans-serif';
+        const tags = p.tags.length ? ' · ' + p.tags.join(' / ') : '';
+        c.fillText(`偏离 ${Math.round(p.bias)} ct · 平均误差 ${Math.round(p.meanAbs)} ct${tags}`, 78, ry + 50);
+        c.fillStyle = p.level === 'green' ? '#66f8dc' : p.level === 'yellow' ? '#ffd384' : '#ff8e99';
+        c.font = 'bold 22px "Segoe UI", sans-serif';
+        c.textAlign = 'right';
+        c.fillText(Math.round(p.match) + '%', 1002, ry + 39);
+        c.textAlign = 'left';
+      });
+      canvas.toBlob(blob => { if (blob) download(blob, 'png', '复盘报告 - ' + (s.track?.name || 'song')); });
+    }
+
+    function exportSheetPng(sheet) {
+      const rows = onlyIssues ? sheet.rows.filter(r => r.hasIssue) : sheet.rows;
+      if (!rows.length) return toast('当前没有可导出的歌词行');
+      const W = 1200, padX = 48, lineW = W - padX * 2;
+      const cellW = 54, maxCols = Math.floor((lineW - 110) / cellW);
+      const blocks = [];
+      let y = 136;
+      const rowStep = sheet.mode === 'dual' ? (showCents ? 88 : 70) : 52;
+      for (const r of rows) {
+        const chunks = [];
+        for (let i = 0; i < r.tokens.length; i += maxCols) chunks.push(r.tokens.slice(i, i + maxCols));
+        if (!chunks.length) continue;
+        blocks.push({ row: r, chunks, y });
+        y += chunks.length * rowStep + 26;
+      }
+      const H = Math.min(12000, y + 40);
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#12131d'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#f2f2fa'; c.font = 'bold 30px "Microsoft YaHei UI", sans-serif';
+      c.fillText('歌词音高对照谱 · ' + (s.track?.name || ''), padX, 58);
+      c.fillStyle = '#a7a9bf'; c.font = '15px "Microsoft YaHei UI", sans-serif';
+      const meta = `${sheet.mode === 'dual' ? '双轨对比 · ' + shiftLabel(sheet.shift) : '单轨模式'} · 标音：${pitchFormat === 'jianpu' ? '简谱(' + sheet.keyName + ')' : '音名'}${sheet.estimated ? ' · 逐行歌词按句内有声区间估算' : ''}`;
+      c.fillText(meta, padX, 92);
+
+      for (const b of blocks) {
+        if (b.y > H - 40) break;
+        const r = b.row;
+        c.fillStyle = '#1a1c28';
+        c.fillRect(padX, b.y - 12, lineW, b.chunks.length * rowStep + 14);
+        c.fillStyle = r.level === 'green' ? '#5cead7' : r.level === 'yellow' ? '#ffcb6b' : r.level === 'red' ? '#ff6b7a' : '#4a4d66';
+        c.fillRect(padX, b.y - 12, 5, b.chunks.length * rowStep + 14);
+        c.fillStyle = '#9ea1b8'; c.font = '13px Consolas, sans-serif';
+        c.fillText(time(r.start, false), padX + 14, b.y + 12);
+        if (r.match != null) {
+          c.fillStyle = r.level === 'green' ? '#66f8dc' : r.level === 'yellow' ? '#ffd384' : '#ff8e99';
+          c.fillText(Math.round(r.match) + '%', padX + 14, b.y + 32);
+        }
+        b.chunks.forEach((chunk, ci) => {
+          const cy = b.y + ci * rowStep;
+          chunk.forEach((tok, ti) => {
+            const tx = padX + 102 + ti * cellW + cellW / 2;
+            c.textAlign = 'center';
+            c.fillStyle = '#f2f2fa'; c.font = '600 18px "Microsoft YaHei UI", sans-serif';
+            c.fillText(tok.text, tx, cy + 16);
+            if (tok.singable) {
+              c.fillStyle = tok.isHigh && sheet.mode === 'single' ? '#ffbe55' : '#66f8dc';
+              c.font = '600 12px Consolas, sans-serif';
+              c.fillText(formatPitch(tok.refMidi, s.prefs, pitchFormat, sheet.keyId), tx, cy + 36);
+              if (sheet.mode === 'dual') {
+                if (tok.level === 'bad' || tok.level === 'warn') {
+                  c.fillStyle = tok.level === 'bad' ? '#ff6b7a38' : '#ffcb6b30';
+                  c.fillRect(tx - 23, cy + 43, 46, 17);
+                }
+                c.fillStyle = tok.level === 'bad' ? '#ff9ea7' : tok.level === 'warn' ? '#ffe0a3' : '#ffbc85';
+                c.fillText(formatPitch(tok.takeMidi, s.prefs, pitchFormat, sheet.keyId), tx, cy + 56);
+                if (showCents && tok.delta != null) {
+                  c.fillStyle = tok.level === 'bad' ? '#ff9ea7' : tok.level === 'warn' ? '#ffd384' : '#8d90a8';
+                  c.font = '11px Consolas, sans-serif';
+                  c.fillText((tok.delta > 0 ? '+' : '') + tok.delta, tx, cy + 73);
+                }
+              }
+            }
+          });
+        });
+        c.textAlign = 'left';
+      }
+      canvas.toBlob(blob => { if (blob) download(blob, 'png', '歌词音高谱 - ' + (s.track?.name || 'song')); });
+    }
+
+    function makeRow(p, selected) {
+      const btn = document.createElement('button');
+      btn.className = 'rv-row';
+      btn.setAttribute('aria-current', selected);
+      const dot = document.createElement('i');
+      dot.className = 'rv-dot ' + p.level;
+      const main = document.createElement('div');
+      main.className = 'rv-row-main';
+      const title = document.createElement('div');
+      title.className = 'rv-row-title';
+      const tm = document.createElement('span');
+      tm.className = 'rv-row-time';
+      tm.textContent = time(p.start, false);
+      const txt = document.createElement('span');
+      txt.className = 'rv-row-text';
+      txt.textContent = p.text;
+      title.append(tm, txt);
+      const meta = document.createElement('div');
+      meta.className = 'rv-row-meta';
+      const dir = p.bias > 0 ? '偏高 +' : '偏低 ';
+      meta.append(document.createTextNode(dir + Math.round(p.bias) + ' ct · 平均误差 ' + Math.round(p.meanAbs) + ' ct'));
+      for (const tg of p.tags) {
+        const chip = document.createElement('span');
+        chip.className = 'rv-tag ' + (p.level === 'red' ? 'bad' : 'warn');
+        chip.textContent = tg;
+        meta.append(chip);
+      }
+      main.append(title, meta);
+      const score = document.createElement('span');
+      score.className = 'rv-score ' + p.level;
+      score.textContent = Math.round(p.match) + '%';
+      btn.append(dot, main, score);
+      btn.onclick = () => {
+        selectedIdx = p.index;
+        selectAB(p.start, p.end);
+        refresh();
+      };
+      return btn;
+    }
+
+    function renderHeader(mode, shift) {
+      const keyControls = mode === 'dual'
+        ? `<div class="rv-key">
+            <button id="rvKeyDown" title="降 1 个半音">−</button>
+            <b>${shiftLabel(shift)}</b>
+            <button id="rvKeyUp" title="升 1 个半音">+</button>
+            <button id="rvAutoKey">自动调Key</button>
+          </div>`
+        : '';
+      const exportsHtml = viewTab === 'sheet'
+        ? `<button class="btn" id="rvSheetTxt"><i data-i="table"></i>导出 TXT</button>
+           <button class="btn primary" id="rvSheetPng"><i data-i="image"></i>歌词谱 PNG</button>`
+        : `<button class="btn" id="rvCsv"><i data-i="table"></i>导出 CSV</button>
+           <button class="btn primary" id="rvPng"><i data-i="image"></i>复盘报告 PNG</button>`;
+      return `<div class="rv-head">
+        <h2>演唱复盘</h2>
+        <div class="rv-tabs" role="tablist" aria-label="复盘视图">
+          <button id="rvTabDiag" role="tab" aria-selected="${viewTab === 'diag'}">跑调诊断</button>
+          <button id="rvTabSheet" role="tab" aria-selected="${viewTab === 'sheet'}">歌词音高谱</button>
+        </div>
+        <span class="rv-badge ${mode === 'single' ? 'single' : ''}">${mode === 'dual' ? '双轨对比' : '单轨自检'}</span>
+        ${keyControls}
+        <span class="rv-spacer"></span>
+        <button class="btn" id="rvLyrics"><i data-i="search"></i>在线搜歌词</button>
+        ${exportsHtml}
+      </div>`;
+    }
+
+    function bindHeader(res, sheet) {
+      $('rvTabDiag').onclick = () => { viewTab = 'diag'; refresh(); };
+      $('rvTabSheet').onclick = () => { viewTab = 'sheet'; refresh(); };
+      if ($('rvKeyDown')) $('rvKeyDown').onclick = () => practice.setShift((s.take?.shift || 0) - 1);
+      if ($('rvKeyUp')) $('rvKeyUp').onclick = () => practice.setShift((s.take?.shift || 0) + 1);
+      if ($('rvAutoKey')) $('rvAutoKey').onclick = () => practice.autoKey();
+      $('rvLyrics').onclick = () => lyrics.searchOnline();
+      if ($('rvCsv')) $('rvCsv').onclick = () => download(toCsv(res), 'csv', '复盘逐句 - ' + (s.track?.name || 'song'));
+      if ($('rvPng')) $('rvPng').onclick = () => exportPng(res);
+      if ($('rvSheetTxt')) $('rvSheetTxt').onclick = () => download(sheetToText(sheet, s.prefs, pitchFormat, showCents), 'txt', '歌词音高谱 - ' + (s.track?.name || 'song'));
+      if ($('rvSheetPng')) $('rvSheetPng').onclick = () => exportSheetPng(sheet);
+    }
+
+    function renderSheet(snap) {
+      const sheet = buildLyricSheet({
+        ref: s.track,
+        take: s.take || null,
+        prefs: s.prefs,
+        lyricLines: snap.lines,
+        lyricDelayMs: snap.delay
+      });
+      lastSheet = sheet;
+      const rows = onlyIssues ? sheet.rows.filter(r => r.hasIssue) : sheet.rows;
+
+      const body = !sheet.hasLyrics
+        ? `<div class="rv-panel rv-empty">
+            <p style="margin-bottom:12px">当前歌曲还没有同步歌词，挂载歌词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
+            <button class="btn primary" id="rvEmptySearch"><i data-i="search"></i>在线搜歌词（网易云 + LRCLIB）</button>
+          </div>`
+        : `<div class="rv-sheet-tools">
+            <div class="rv-tabs" role="group" aria-label="标音格式">
+              <button id="rvFmtNote" aria-pressed="${pitchFormat === 'note'}">音名 (G4)</button>
+              <button id="rvFmtJp" aria-pressed="${pitchFormat === 'jianpu'}">简谱 (5 · ${sheet.keyName})</button>
+            </div>
+            ${sheet.mode === 'dual' ? `<button class="rv-chip" id="rvToggleCents" aria-pressed="${showCents}">显示音分偏差</button><button class="rv-chip" id="rvOnlyBad" aria-pressed="${onlyIssues}">只看含跑调句</button>` : ''}
+            <span class="rv-legend">
+              <i class="lg-ref"></i>${sheet.mode === 'dual' ? '原唱音高' : '音高'}
+              ${sheet.mode === 'dual' ? '<i class="lg-take"></i>我的音高 <i class="lg-bad"></i>跑调 &gt;100ct' : '<i class="lg-high"></i>高音区'}
+            </span>
+          </div>
+          ${sheet.estimated ? '<div class="rv-note">注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配；带逐字时间戳的增强 LRC 会精确对齐每个字。点击任意一句可循环试听核对。</div>' : ''}
+          <div id="rvSheetList" class="rv-sheet-list"></div>
+          <div class="rv-practice-bar">
+            <button class="btn primary" id="rvSheetPlay"><i data-i="play"></i>循环练选中句</button>
+            ${sheet.mode === 'dual' ? '<button class="btn" id="rvSheetRef">只听原曲</button><button class="btn" id="rvSheetTake">只听自己</button><button class="btn" id="rvSheetBoth">合听</button>' : ''}
+            <button class="btn" id="rvSheetSlow" aria-pressed="${slowMode}">0.75× 慢听</button>
+            <button class="btn" id="rvSheetCurve">切到跑调诊断看曲线</button>
+          </div>`;
+
+      root.innerHTML = renderHeader(sheet.mode, sheet.shift) + body;
+      drawIcons(root);
+      bindHeader(lastResult, sheet);
+
+      if ($('rvEmptySearch')) $('rvEmptySearch').onclick = () => lyrics.searchOnline();
+      if (!sheet.hasLyrics) return;
+
+      $('rvFmtNote').onclick = () => { pitchFormat = 'note'; refresh(); };
+      $('rvFmtJp').onclick = () => { pitchFormat = 'jianpu'; refresh(); };
+      if ($('rvToggleCents')) $('rvToggleCents').onclick = () => { showCents = !showCents; refresh(); };
+      if ($('rvOnlyBad')) $('rvOnlyBad').onclick = () => { onlyIssues = !onlyIssues; refresh(); };
+
+      const listEl = $('rvSheetList');
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="rv-empty">太棒了，当前筛选下没有跑调句</div>';
+      } else {
+        listEl.replaceChildren(...rows.map(row => {
+          const card = document.createElement('div');
+          card.className = 'rv-sheet-line ' + row.level;
+          card.dataset.start = String(row.start);
+          card.dataset.end = String(row.end);
+          card.setAttribute('aria-current', row.index === selectedIdx);
+
+          const side = document.createElement('div');
+          side.className = 'rv-sheet-side';
+          const tm = document.createElement('span');
+          tm.className = 'rv-row-time';
+          tm.textContent = time(row.start, false);
+          side.append(tm);
+          if (row.match != null) {
+            const sc = document.createElement('strong');
+            sc.className = 'rv-score ' + row.level;
+            sc.textContent = Math.round(row.match) + '%';
+            side.append(sc);
+          }
+          const loopBtn = document.createElement('button');
+          loopBtn.className = 'rv-mini-loop';
+          loopBtn.textContent = '循环';
+          loopBtn.onclick = e => {
+            e.stopPropagation();
+            selectedIdx = row.index;
+            selectAB(row.start, row.end);
+            if (audio.paused) play();
+            highlightPlaying();
+          };
+          side.append(loopBtn);
+
+          const grid = document.createElement('div');
+          grid.className = 'rv-tokens';
+          for (const tok of row.tokens) {
+            const cell = document.createElement('div');
+            cell.className = 'rv-tok' + (tok.singable ? '' : ' punct') + (tok.level !== 'none' ? ' ' + tok.level : '') + (tok.isHigh ? ' high' : '');
+            const word = document.createElement('span');
+            word.className = 't-word';
+            word.textContent = tok.text;
+            cell.append(word);
+            if (tok.singable) {
+              const refEl = document.createElement('span');
+              refEl.className = 't-ref';
+              refEl.textContent = formatPitch(tok.refMidi, s.prefs, pitchFormat, sheet.keyId);
+              cell.append(refEl);
+              if (sheet.mode === 'dual') {
+                const takeEl = document.createElement('span');
+                takeEl.className = 't-take';
+                takeEl.textContent = formatPitch(tok.takeMidi, s.prefs, pitchFormat, sheet.keyId);
+                cell.append(takeEl);
+                if (showCents) {
+                  const ctEl = document.createElement('span');
+                  ctEl.className = 't-ct';
+                  ctEl.textContent = tok.delta == null ? '—' : (tok.delta > 0 ? '+' : '') + tok.delta;
+                  cell.append(ctEl);
+                }
+              }
+            }
+            grid.append(cell);
+          }
+
+          card.append(side, grid);
+          card.onclick = () => {
+            selectedIdx = row.index;
+            selectAB(row.start, row.end);
+            for (const el of listEl.children) el.setAttribute('aria-current', el === card);
+          };
+          return card;
+        }));
+      }
+
+      const activeRow = () => sheet.rows[selectedIdx] || rows[0] || null;
+      $('rvSheetPlay').onclick = () => {
+        const r = activeRow();
+        if (!r) return;
+        selectAB(r.start, r.end);
+        if (audio.paused) play();
+      };
+      if ($('rvSheetRef')) $('rvSheetRef').onclick = () => { practice.listen('ref'); const r = activeRow(); if (r) seek(r.start); };
+      if ($('rvSheetTake')) $('rvSheetTake').onclick = () => { practice.listen('take'); const r = activeRow(); if (r) seek(r.start); };
+      if ($('rvSheetBoth')) $('rvSheetBoth').onclick = () => { practice.listen('both'); const r = activeRow(); if (r) seek(r.start); };
+      $('rvSheetSlow').onclick = () => {
+        slowMode = !slowMode;
+        setSpeed(slowMode ? 0.75 : 1);
+        $('rvSheetSlow').setAttribute('aria-pressed', slowMode);
+        toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
+      };
+      $('rvSheetCurve').onclick = () => { viewTab = 'diag'; refresh(); };
+      highlightPlaying();
+    }
+
+    function highlightPlaying() {
+      const listEl = $('rvSheetList');
+      if (!listEl) return;
+      for (const el of listEl.children) {
+        const st = Number(el.dataset.start), en = Number(el.dataset.end);
+        el.classList.toggle('playing', Number.isFinite(st) && s.t >= st && s.t <= en);
+      }
+    }
+
+    function refresh() {
+      if (!s.track) {
+        root.innerHTML = '<div class="rv-empty">请先导入歌曲或录音</div>';
+        return;
+      }
+      const snap = lyrics.snapshot();
+      const res = ReviewEngine.analyze({
+        ref: s.track,
+        take: s.take || null,
+        lyricLines: snap.lines,
+        lyricDelayMs: snap.delay
+      });
+      lastResult = res;
+      if (viewTab === 'sheet') {
+        renderSheet(snap);
+        return;
+      }
+      if (selectedIdx >= res.phrases.length) selectedIdx = 0;
+      const selected = res.phrases[selectedIdx] || null;
+      const o = res.overall;
+      const levelClass = o ? (o.match >= 75 ? 'good' : o.match >= 50 ? 'warn' : 'bad') : '';
+
+      const hint = res.mode === 'single'
+        ? '<div class="rv-note">当前为「单轨自检模式」（仅评估相对最近半音的稳定度）。如果整句唱错了音但刚好踩在另一个半音上，需要配合参考原唱做「双轨对比」才能抓出来。</div>'
+        : (!res.hasLyrics ? '<div class="rv-note">当前暂无同步歌词，已按停顿自动切句。点击「在线搜歌词」挂载 LRC 后即可精确把跑调定位到具体哪一句歌词。</div>' : '');
+
+      let rangeHtml = '';
+      if (res.refRange) {
+        const minAll = Math.min(res.refRange.low, res.takeRange?.low ?? Infinity) - 1;
+        const maxAll = Math.max(res.refRange.high, res.takeRange?.high ?? -Infinity) + 1;
+        const span = Math.max(1, maxAll - minAll);
+        const pct = v => clamp((v - minAll) / span * 100, 0, 100).toFixed(2) + '%';
+        const refLeft = pct(res.refRange.low), refW = clamp((res.refRange.high - res.refRange.low) / span * 100, 3, 100).toFixed(2) + '%';
+        const takeBar = res.takeRange
+          ? `<div class="rv-bar take" style="left:${pct(res.takeRange.low)};width:${clamp((res.takeRange.high - res.takeRange.low) / span * 100, 3, 100).toFixed(2)}%"></div>`
+          : '';
+        rangeHtml = `<div class="rv-range-wrap">
+          <div class="rv-range-head">
+            <span>主音域对照（5%–95%）：${res.mode === 'dual' ? '原唱（青）' : '本曲（青）'} ${note(Math.round(res.refRange.low), s.prefs)}–${note(Math.round(res.refRange.high), s.prefs)}</span>
+            ${res.takeRange ? `<span>我的演唱（橙） ${note(Math.round(res.takeRange.low), s.prefs)}–${note(Math.round(res.takeRange.high), s.prefs)}</span>` : ''}
+          </div>
+          <div class="rv-range-track"><div class="rv-bar ref" style="left:${refLeft};width:${refW}"></div>${takeBar}</div>
+        </div>`;
+      }
+
+      root.innerHTML = `
+        ${renderHeader(res.mode, res.shift)}
+        ${hint}
+        <div class="rv-summary">
+          <div class="rv-card"><span>${res.mode === 'dual' ? '±50 ct 命中率' : '±25 ct 稳定率'}</span><strong class="${levelClass}">${o ? Math.round(o.match) + '%' : '—'}</strong><small>${o ? '有效时长 ' + o.seconds.toFixed(1) + ' 秒' : '暂无有效重合音高'}</small></div>
+          <div class="rv-card"><span>平均绝对偏差</span><strong>${o ? Math.round(o.meanAbs) + ' ct' : '—'}</strong><small>${res.mode === 'dual' ? '相对移调后原唱' : '相对最近半音'}</small></div>
+          <div class="rv-card"><span>偏高 / 偏低占比</span><strong>${o ? Math.round(o.sharpPct) + '% / ' + Math.round(o.flatPct) + '%' : '—'}</strong><small>超出容差帧分布</small></div>
+          <div class="rv-card"><span>需重点练习</span><strong class="${res.topIssues.length ? 'warn' : 'good'}">${res.topIssues.length} 句</strong><small>共切分 ${res.phrases.length} 句</small></div>
+        </div>
+        ${rangeHtml}
+        <div class="rv-grid">
+          <section class="rv-panel">
+            <div class="rv-panel-head"><h3>最需要练的 Top 5 跑调句</h3></div>
+            <div id="rvTop" class="rv-top-list"></div>
+          </section>
+          <section class="rv-panel">
+            <div class="rv-panel-head">
+              <h3 id="rvSelTitle">${selected ? time(selected.start, false) + ' · ' + selected.text : '单句放大对比'}</h3>
+            </div>
+            <div class="rv-canvas-box"><canvas id="rvCanvas"></canvas></div>
+            <div class="rv-practice-bar">
+              <button class="btn primary" id="rvLoopPlay"><i data-i="play"></i>循环练这一句</button>
+              ${res.mode === 'dual' ? `<button class="btn" id="rvListenRef">只听原曲</button><button class="btn" id="rvListenTake">只听自己</button><button class="btn" id="rvListenBoth">合听</button>` : ''}
+              <button class="btn" id="rvSlow" aria-pressed="${slowMode}">0.75× 慢听</button>
+              <button class="btn" id="rvToRoll">看大图</button>
+            </div>
+          </section>
+        </div>
+        <section class="rv-panel">
+          <div class="rv-panel-head">
+            <h3>全部逐句音准榜单</h3>
+            <button class="rv-chip" id="rvFilterAll" aria-pressed="${filterMode === 'all'}">全部 (${res.phrases.length})</button>
+            <button class="rv-chip" id="rvFilterBad" aria-pressed="${filterMode === 'bad'}">仅看红黄句</button>
+            <button class="rv-chip" id="rvSortTime" aria-pressed="${sortMode === 'time'}">按时间</button>
+            <button class="rv-chip" id="rvSortBad" aria-pressed="${sortMode === 'bad'}">按严重度</button>
+          </div>
+          <div id="rvAll" class="rv-all-list"></div>
+        </section>`;
+      drawIcons(root);
+      bindHeader(res, lastSheet);
+
+      const topEl = $('rvTop');
+      if (!res.topIssues.length) topEl.innerHTML = '<div class="rv-empty">整首表现很稳，没有明显跑调句</div>';
+      else topEl.replaceChildren(...res.topIssues.map(p => makeRow(p, p.index === selectedIdx)));
+
+      let list = res.phrases.slice();
+      if (filterMode === 'bad') list = list.filter(p => p.level !== 'green');
+      if (sortMode === 'bad') list.sort((a, b) => b.severity - a.severity);
+      const allEl = $('rvAll');
+      if (!list.length) allEl.innerHTML = '<div class="rv-empty">当前筛选下没有乐句</div>';
+      else allEl.replaceChildren(...list.map(p => makeRow(p, p.index === selectedIdx)));
+
+      drawPhraseCanvas($('rvCanvas'), selected);
+
+      $('rvFilterAll').onclick = () => { filterMode = 'all'; refresh(); };
+      $('rvFilterBad').onclick = () => { filterMode = 'bad'; refresh(); };
+      $('rvSortTime').onclick = () => { sortMode = 'time'; refresh(); };
+      $('rvSortBad').onclick = () => { sortMode = 'bad'; refresh(); };
+
+      $('rvLoopPlay').onclick = () => {
+        if (!selected) return;
+        selectAB(selected.start, selected.end);
+        if (audio.paused) play();
+      };
+      if ($('rvListenRef')) $('rvListenRef').onclick = () => { practice.listen('ref'); if (selected) seek(selected.start); };
+      if ($('rvListenTake')) $('rvListenTake').onclick = () => { practice.listen('take'); if (selected) seek(selected.start); };
+      if ($('rvListenBoth')) $('rvListenBoth').onclick = () => { practice.listen('both'); if (selected) seek(selected.start); };
+      $('rvSlow').onclick = () => {
+        slowMode = !slowMode;
+        setSpeed(slowMode ? 0.75 : 1);
+        $('rvSlow').setAttribute('aria-pressed', slowMode);
+        toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
+      };
+      $('rvToRoll').onclick = () => {
+        showPitch();
+        if (selected) selectAB(selected.start, selected.end);
+      };
+    }
+
+    function tick() {
+      if (root.hidden) return;
+      if (viewTab === 'sheet') {
+        highlightPlaying();
+        return;
+      }
+      if (!lastResult) return;
+      const selected = lastResult.phrases[selectedIdx];
+      if (selected) drawPhraseCanvas($('rvCanvas'), selected);
+    }
+
+    return { refresh, tick };
   };
 })();
 
@@ -6730,6 +8305,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
         stopActiveSearch();
         const cleanUrl = String(url || '').trim();
         if (!cleanUrl) return toast('请输入有效的视频链接');
+        if (!toolsOk) return toast('提取音轨需要 yt-dlp，请先安装或在上方指定路径', 5000);
         const wantPair = !!(canPair && $('fetchPairTake')?.checked && practice?.attachTrackAsTake);
         const prevTrack = wantPair ? s.track : null;
         const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
@@ -6762,7 +8338,6 @@ if(typeof module!=='undefined')module.exports=filmProject;
         if (busy) return;
         const q = $('fetchQuery').value.trim();
         if (!q) return toast('请先输入歌名或关键词');
-        if (!toolsOk) return toast('请先安装 yt-dlp 或指定正确路径', 4500);
         stopActiveSearch();
         listEl.replaceChildren();
         renderedCount = 0;
@@ -6864,31 +8439,40 @@ if(typeof module!=='undefined')module.exports=filmProject;
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
-  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download});
+  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
+    onChange:()=>{if(!$('review').hidden)review.refresh()},
+    onReview:()=>{videoWorkspace.close();setView('review')}});
+  const review=createReview({s,lyrics,practice,audio,seek,selectAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
   const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
   createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
-  function setView(stats) {
-    if (s.live || editor.hidden===stats) return;
+  function setView(next) {
+    if (s.live) return;
+    const target=typeof next==='boolean'?(next?'stats':'pitch'):next;
+    const isPitch=target==='pitch', isStats=target==='stats', isReview=target==='review';
     hideMenus();
-    editor.hidden=stats;
-    $('insights').hidden=!stats;
-    $('pitchView').setAttribute('aria-pressed',!stats);
-    $('statsView').setAttribute('aria-pressed',stats);
-    document.querySelector('[data-save=png]').hidden=stats;
-    if(stats) insights.load(s.track,s.prefs);
+    editor.hidden=!isPitch;
+    $('insights').hidden=!isStats;
+    $('review').hidden=!isReview;
+    $('pitchView').setAttribute('aria-pressed',isPitch);
+    $('statsView').setAttribute('aria-pressed',isStats);
+    $('reviewView').setAttribute('aria-pressed',isReview);
+    document.querySelector('[data-save=png]').hidden=!isPitch;
+    if(isStats) insights.load(s.track,s.prefs);
+    if(isReview) review.refresh();
     render();
   }
-  function showPitch(){ setView(false) }
+  function showPitch(){ setView('pitch') }
   $('pitchView').onclick=()=>{videoWorkspace.close();showPitch()};
-  $('statsView').onclick=()=>{videoWorkspace.close();setView(true)};
+  $('statsView').onclick=()=>{videoWorkspace.close();setView('stats')};
+  $('reviewView').onclick=()=>{videoWorkspace.close();setView('review')};
 
   function toast(message, delay=2600) {
     clearTimeout(toastTimeout);
@@ -7006,10 +8590,13 @@ if(typeof module!=='undefined')module.exports=filmProject;
     const needle=$('gauge').firstElementChild;
     if(showTake) {
       const my=practice.isRecording()?s.take.frames.at(-1):at(s.take,s.t-s.take.offset);
+      const shift=s.take.shift||0;
       const refVal=f?.value||0;
+      const shiftedRef=refVal?refVal+shift:0;
       const myVal=my?.value||0;
-      const delta=myVal&&refVal?Math.round((myVal-refVal)*100):null;
-      $('confidence').textContent=refVal?'我的音高 · 原唱 '+note(refVal,s.prefs):'我的音高';
+      const delta=myVal&&shiftedRef?Math.round((myVal-shiftedRef)*100):null;
+      const keyTag=shift?'('+(shift>0?'升':'降')+Math.abs(shift)+')':'';
+      $('confidence').textContent=refVal?'我的音高 · 原唱'+keyTag+' '+note(shiftedRef,s.prefs):'我的音高';
       $('confidence').classList.remove('rejected');
       $('centLabel').textContent='较原唱偏差';
       $('note').textContent=note(myVal,s.prefs);
@@ -7041,7 +8628,8 @@ if(typeof module!=='undefined')module.exports=filmProject;
     practice.tick();
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
-      insights.tick(s.t);
+      if(!$('insights').hidden) insights.tick(s.t);
+      if(!$('review').hidden) review.tick();
     } else if(plot.clientWidth) updatePitch(Roll.draw(plot,s));
     if (!s.live) {
       lyrics.tick(s.t);
@@ -7227,19 +8815,24 @@ if(typeof module!=='undefined')module.exports=filmProject;
     if (+$('volume').value) {restoreVol=+$('volume').value;setVolume(0)}
     else setVolume(restoreVol);
   };
+  function setSpeed(rate) {
+    const label=rate.toFixed(rate%0.5===0?1:2)+'×';
+    audio.playbackRate=audio.defaultPlaybackRate=rate;
+    audio.preservesPitch=true;
+    $('speed').firstElementChild.textContent=label;
+    for(const opt of $('rates').children) {
+      const active=Number(opt.value)===rate;
+      opt.setAttribute('aria-pressed',active);
+      opt.firstElementChild.style.visibility=active?'visible':'hidden';
+    }
+  }
   for(const rate of [.5,.75,1,1.25,1.5,2]) {
     const b=document.createElement('button');
     const label=rate.toFixed(rate%0.5===0?1:2)+'×';
     b.innerHTML=label+icon('tick');
     b.value=rate;
     b.onclick=()=>{
-      audio.playbackRate=audio.defaultPlaybackRate=rate;
-      audio.preservesPitch=true;
-      $('speed').firstElementChild.textContent=label;
-      for(const opt of $('rates').children) {
-        opt.setAttribute('aria-pressed',opt===b);
-        opt.firstElementChild.style.visibility=opt===b?'visible':'hidden';
-      }
+      setSpeed(rate);
       hideMenus();
     };
     $('rates').append(b);

@@ -109,7 +109,7 @@ mod desktop {
         let (header, data) = (&bytes[..index], &bytes[index + 1..]);
         let filename = std::str::from_utf8(header).map_err(|_| "文件名无效")?;
         let (stem, ext) = filename.rsplit_once('.').ok_or("缺少文件格式")?;
-        if !matches!(ext, "csv" | "wav" | "zip" | "png" | "mid" | "lrc") || data.is_empty() {
+        if !matches!(ext, "csv" | "wav" | "zip" | "png" | "mid" | "lrc" | "txt") || data.is_empty() {
             return Err("无效的导出格式".into());
         }
         let stem = export_stem(stem);
@@ -231,6 +231,22 @@ mod desktop {
                             );
                             let json = serde_json::to_vec(&status).unwrap_or_else(|_| b"{}".to_vec());
                             reply(resp, 200, "application/json; charset=utf-8", json);
+                        });
+                    }
+                    ("POST", Some("lyrics"), None) => {
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
+                            match crate::fetch::search_lyrics_online(query) {
+                                Ok(items) => {
+                                    let json = serde_json::to_vec(&serde_json::json!({ "items": items }))
+                                        .unwrap_or_else(|_| b"{\"items\":[]}".to_vec());
+                                    reply(resp, 200, "application/json; charset=utf-8", json);
+                                }
+                                Err(e) => reply(resp, 422, plain, e),
+                            }
                         });
                     }
                     ("POST", Some("search"), Some("start")) => {

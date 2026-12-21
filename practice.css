@@ -33,6 +33,9 @@
 #mixLevel { font-size:12px; gap:8px; margin-right:auto; white-space:nowrap }
 #refVolume { width:clamp(72px,8vw,135px); --fill:var(--cyan); --percent:25% }
 #refPercent { width:34px; color:var(--cyan); font:600 12px var(--num) }
+.take-key { display:flex; align-items:center; gap:4px; padding-left:8px; border-left:1px solid #ffffff1c }
+#duetKey { min-width:44px; text-align:center; font:600 12px var(--num); color:#ffd89e }
+#practice #openReview { color:#e2d6ff; background:#b59bff1c; border-color:#b59bff55 }
 .take-actions { padding-left:10px; border-left:1px solid #ffffff20 }
 #duetOffset { font:13px var(--num); background:#10121c; border:1px solid #404051; border-radius:6px; width:84px; padding:5px; text-align:right }
 #practice #endSing { display:none; color:#ffaab2; background:#f45e7215; border-color:#ee81964d }

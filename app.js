@@ -16,31 +16,40 @@
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
-  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download});
+  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
+    onChange:()=>{if(!$('review').hidden)review.refresh()},
+    onReview:()=>{videoWorkspace.close();setView('review')}});
+  const review=createReview({s,lyrics,practice,audio,seek,selectAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
   const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
   createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
-  function setView(stats) {
-    if (s.live || editor.hidden===stats) return;
+  function setView(next) {
+    if (s.live) return;
+    const target=typeof next==='boolean'?(next?'stats':'pitch'):next;
+    const isPitch=target==='pitch', isStats=target==='stats', isReview=target==='review';
     hideMenus();
-    editor.hidden=stats;
-    $('insights').hidden=!stats;
-    $('pitchView').setAttribute('aria-pressed',!stats);
-    $('statsView').setAttribute('aria-pressed',stats);
-    document.querySelector('[data-save=png]').hidden=stats;
-    if(stats) insights.load(s.track,s.prefs);
+    editor.hidden=!isPitch;
+    $('insights').hidden=!isStats;
+    $('review').hidden=!isReview;
+    $('pitchView').setAttribute('aria-pressed',isPitch);
+    $('statsView').setAttribute('aria-pressed',isStats);
+    $('reviewView').setAttribute('aria-pressed',isReview);
+    document.querySelector('[data-save=png]').hidden=!isPitch;
+    if(isStats) insights.load(s.track,s.prefs);
+    if(isReview) review.refresh();
     render();
   }
-  function showPitch(){ setView(false) }
+  function showPitch(){ setView('pitch') }
   $('pitchView').onclick=()=>{videoWorkspace.close();showPitch()};
-  $('statsView').onclick=()=>{videoWorkspace.close();setView(true)};
+  $('statsView').onclick=()=>{videoWorkspace.close();setView('stats')};
+  $('reviewView').onclick=()=>{videoWorkspace.close();setView('review')};
 
   function toast(message, delay=2600) {
     clearTimeout(toastTimeout);
@@ -158,10 +167,13 @@
     const needle=$('gauge').firstElementChild;
     if(showTake) {
       const my=practice.isRecording()?s.take.frames.at(-1):at(s.take,s.t-s.take.offset);
+      const shift=s.take.shift||0;
       const refVal=f?.value||0;
+      const shiftedRef=refVal?refVal+shift:0;
       const myVal=my?.value||0;
-      const delta=myVal&&refVal?Math.round((myVal-refVal)*100):null;
-      $('confidence').textContent=refVal?'我的音高 · 原唱 '+note(refVal,s.prefs):'我的音高';
+      const delta=myVal&&shiftedRef?Math.round((myVal-shiftedRef)*100):null;
+      const keyTag=shift?'('+(shift>0?'升':'降')+Math.abs(shift)+')':'';
+      $('confidence').textContent=refVal?'我的音高 · 原唱'+keyTag+' '+note(shiftedRef,s.prefs):'我的音高';
       $('confidence').classList.remove('rejected');
       $('centLabel').textContent='较原唱偏差';
       $('note').textContent=note(myVal,s.prefs);
@@ -193,7 +205,8 @@
     practice.tick();
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
-      insights.tick(s.t);
+      if(!$('insights').hidden) insights.tick(s.t);
+      if(!$('review').hidden) review.tick();
     } else if(plot.clientWidth) updatePitch(Roll.draw(plot,s));
     if (!s.live) {
       lyrics.tick(s.t);
@@ -379,19 +392,24 @@
     if (+$('volume').value) {restoreVol=+$('volume').value;setVolume(0)}
     else setVolume(restoreVol);
   };
+  function setSpeed(rate) {
+    const label=rate.toFixed(rate%0.5===0?1:2)+'×';
+    audio.playbackRate=audio.defaultPlaybackRate=rate;
+    audio.preservesPitch=true;
+    $('speed').firstElementChild.textContent=label;
+    for(const opt of $('rates').children) {
+      const active=Number(opt.value)===rate;
+      opt.setAttribute('aria-pressed',active);
+      opt.firstElementChild.style.visibility=active?'visible':'hidden';
+    }
+  }
   for(const rate of [.5,.75,1,1.25,1.5,2]) {
     const b=document.createElement('button');
     const label=rate.toFixed(rate%0.5===0?1:2)+'×';
     b.innerHTML=label+icon('tick');
     b.value=rate;
     b.onclick=()=>{
-      audio.playbackRate=audio.defaultPlaybackRate=rate;
-      audio.preservesPitch=true;
-      $('speed').firstElementChild.textContent=label;
-      for(const opt of $('rates').children) {
-        opt.setAttribute('aria-pressed',opt===b);
-        opt.firstElementChild.style.visibility=opt===b?'visible':'hidden';
-      }
+      setSpeed(rate);
       hideMenus();
     };
     $('rates').append(b);

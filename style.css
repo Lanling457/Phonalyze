@@ -311,7 +311,15 @@ progress { width:100%; height:9px }
 #ktvPreset:hover { color:#fff; border-color:#5a5b6e }
 #ktvPreset[aria-pressed=true] { color:#201638; background:var(--lav); border-color:transparent; font-weight:600 }
 #engine.need-model span { background:#ffbe55; box-shadow:0 0 8px #ffbe5566 }
-#onlineImport { gap:6px; padding:0 12px }
+/* Keep header clean with extra nav tab + online import button */
+.site-bar .header-row { gap:8px }
+.site-bar .brand-line { margin:0 12px 0 14px }
+.site-bar nav { gap:clamp(2px,.6vw,12px) }
+.site-bar nav button, .site-bar nav #library { padding:0 7px; font-size:13px }
+.site-bar .actions { gap:8px }
+.site-bar .actions .btn { padding:0 12px; font-size:13px }
+.site-bar .actions .divider { margin:0 2px }
+#onlineImport { gap:6px; padding:0 10px }
 .fetch-status { padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:#14151d; font-size:13px; color:var(--muted); margin-bottom:12px; line-height:1.5 }
 .fetch-status.ok { border-color:#5cead755; color:#9ef7e8 }
 .fetch-status.warn { border-color:#ffb85c66; color:#ffd08a }
