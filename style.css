@@ -308,7 +308,7 @@ progress { width:100%; height:9px }
   #movie.large { width:100%; margin:0 }
 }
 @media(max-height:670px) and (min-width:761px) {
-  .visual { min-height:270px }
+  .visual { min-height:120px }
 }
 
 /* KTV preset & online reference fetcher */
@@ -358,3 +358,67 @@ progress { width:100%; height:9px }
 .fetch-job { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid #43395d; background:#211e30; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--lav) }
 .fetch-job progress { flex:1 }
 @media(max-width:760px) { #onlineImport span { display:none } #onlineImport { padding:0 9px } }
+
+/* One-screen desktop workstation lock, responsive DPI width & font size prefs */
+@media (min-width:761px) {
+  html, body { height:100dvh; overflow:hidden }
+  .site-bar { flex:none; overflow-x:clip }
+  main.shell { min-height:0; overflow:hidden }
+  .summary, .player, #lyricStrip, #jobs { flex:none }
+  .editor, #insights, #review { min-height:0 }
+  .visual { min-height:120px }
+  #insights { overflow:auto }
+  #review { flex:1 1 0 }
+}
+@media (max-width:1320px) and (min-width:761px) {
+  :root { --inset:clamp(12px,1.8vw,32px) }
+  .editor .toolbar { gap:10px; padding:0 12px 0 14px }
+  .editor .toolbar h2 { font-size:15px; gap:6px }
+  .editor .legend { gap:10px }
+  .editor .tools { gap:8px }
+  .editor .pitch-filter { gap:6px }
+  .editor #minConfidence { width:clamp(62px,7vw,110px) }
+  .editor #zoom { width:64px }
+  .editor #overview { padding:4px 5px }
+  .editor .zoom { gap:3px }
+  #ktvPreset { padding:0 8px }
+}
+@media (max-width:1120px) and (min-width:761px) {
+  #onlineImport span { display:none }
+  #onlineImport { padding:0 9px }
+  .site-bar .actions .btn { padding:0 9px }
+  .site-bar nav button, .site-bar nav #library { padding:0 6px; gap:5px }
+}
+@media (max-height:670px) and (min-width:761px) {
+  .site-bar .header-row { height:50px }
+  .summary, #jobs:not([hidden])+.summary { min-height:68px; margin:6px 0 }
+  #art { width:48px }
+  .toolbar { height:38px }
+  #practice { padding:4px 12px }
+  #lyOpen { height:34px }
+  .player { margin-top:8px }
+  #seek { height:32px }
+  .transport { margin-top:6px }
+  #play { width:44px }
+  .sound { min-height:44px }
+  main.shell { padding-bottom:10px }
+}
+html[data-font-size=compact] body { font-size:13px }
+html[data-font-size=compact] #lyCurrent { font-size:16px }
+html[data-font-size=compact] .rv-tok .t-word { font-size:14px }
+html[data-font-size=large] body { font-size:15.5px }
+html[data-font-size=large] #lyCurrent { font-size:20px }
+html[data-font-size=large] .rv-row-title { font-size:15px }
+html[data-font-size=large] .rv-tok .t-word { font-size:18px }
+html[data-font-size=large] .rv-tok .t-ref,
+html[data-font-size=large] .rv-tok .t-take { font-size:12.5px }
+html[data-font-size=large] .rv-tok .t-ct { font-size:11px }
+html[data-font-size=large] #lyList button { font-size:18px }
+html[data-font-size=xlarge] body { font-size:17px }
+html[data-font-size=xlarge] #lyCurrent { font-size:22px }
+html[data-font-size=xlarge] .rv-row-title { font-size:16.5px }
+html[data-font-size=xlarge] .rv-tok .t-word { font-size:20px }
+html[data-font-size=xlarge] .rv-tok .t-ref,
+html[data-font-size=xlarge] .rv-tok .t-take { font-size:13.5px }
+html[data-font-size=xlarge] .rv-tok .t-ct { font-size:11.5px }
+html[data-font-size=xlarge] #lyList button { font-size:20px }

@@ -88,8 +88,8 @@ body.listening #library,body.listening .brand-line { display:none }
 }
 @media(max-width:400px){#volume { display:none } #library { margin-left:3px } .brand { font-size:16px } .brand svg { width:23px } }
 @media(max-width:360px){ .actions .mic { padding:0 3px } .brand { font-size:15px } }
-@media(max-height:745px) and (min-width:761px){ #lyOpen { height:39px } .visual { min-height:260px } }
-@media(max-height:680px) and (min-width:761px){ .visual { min-height:224px } }
+@media(max-height:745px) and (min-width:761px){ #lyOpen { height:39px } .visual { min-height:140px } }
+@media(max-height:680px) and (min-width:761px){ .visual { min-height:120px } }
 
 /* Workspace navigation and the two linked timelines. */
 :root {
@@ -232,12 +232,12 @@ body.focus .summary:before { display:none }
   .player { margin-top:11px }
   main.shell { padding-bottom:15px }
   #lyOpen { height:40px }
-  .visual { min-height:240px }
+  .visual { min-height:140px }
   .pref { min-height:44px }
 }
 @media(max-height:699px) and (min-width:761px) {
   .summary,#jobs:not([hidden])+.summary { min-height:74px; margin:9px 0 }
-  .visual { min-height:204px }
+  .visual { min-height:120px }
   .toolbar { height:42px }
   #lyOpen { height:36px }
   #seek { height:36px }

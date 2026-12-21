@@ -10,13 +10,27 @@
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
   const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,ktvPreset:false,ktvPrev:null,
-    keepView:true,hideLyricCredits:true,tolerance:50,ignoreOctave:false,sheetFormat:'note',ktvCutoff:80,ktvConfidence:35,autoKeyShift:true,lyricSource:'both',biliLimit:20};
+    keepView:true,hideLyricCredits:true,tolerance:50,ignoreOctave:false,sheetFormat:'note',ktvCutoff:80,ktvConfidence:35,autoKeyShift:true,lyricSource:'both',biliLimit:20,
+    uiScale:'auto',fontSize:'normal'};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
+  function computeAutoScale() {
+    const aw=window.screen?.availWidth||window.innerWidth;
+    const ah=window.screen?.availHeight||window.innerHeight;
+    if(aw>=1380 && ah>=780) return 1;
+    return clamp(Math.round(Math.min(aw/1380,ah/780)*20)/20,0.75,1);
+  }
+  function applyDisplayPrefs() {
+    document.documentElement.dataset.fontSize=s.prefs.fontSize||'normal';
+    const raw=s.prefs.uiScale??'auto';
+    const factor=raw==='auto'?computeAutoScale():clamp(Number(raw)||1,0.75,1.25);
+    if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
+  }
+  applyDisplayPrefs();
   const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
@@ -24,7 +38,7 @@
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
     onChange:()=>{if(!$('review').hidden)review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
-  const review=createReview({s,lyrics,practice,audio,seek,selectAB,play,showPitch,setSpeed,download,toast});
+  const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
   const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
@@ -738,6 +752,8 @@
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
       $('keepView').checked=p.keepView!==false;
+      $('uiScale').value=p.uiScale==null?'auto':String(p.uiScale);
+      $('fontSize').value=['compact','normal','large','xlarge'].includes(p.fontSize)?p.fontSize:'normal';
       $('hideLyricCredits').checked=p.hideLyricCredits!==false;
       $('tolerance').value=String(Number(p.tolerance)||50);
       $('ignoreOctave').checked=!!p.ignoreOctave;
@@ -766,13 +782,15 @@
         tuning:parseInt($('tuning').value),notation:$('notation').value,
         smoothing:+$('smoothing').value,labels:$('labels').checked,
         energy:$('energy').checked,cutoff:nextCutoff,minConfidence:nextMinConf,remember:$('remember').checked,
-        keepView:$('keepView').checked,hideLyricCredits:$('hideLyricCredits').checked,
+        keepView:$('keepView').checked,uiScale:$('uiScale').value,fontSize:$('fontSize').value,
+        hideLyricCredits:$('hideLyricCredits').checked,
         tolerance:+$('tolerance').value,ignoreOctave:$('ignoreOctave').checked,
         sheetFormat:$('sheetFormat').value,ktvCutoff:nextKtvCut,ktvConfidence:nextKtvConf,
         autoKeyShift:$('autoKeyShift').checked,lyricSource:$('lyricSource').value,
         biliLimit:+$('biliLimit').value,
         ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&nextMinConf>0};
       savePrefs();
+      applyDisplayPrefs();
       filterControls();
       prepareSong(s.track);
       review.syncPrefs();
@@ -884,6 +902,23 @@
   window.addEventListener('pagehide',()=>{if(s.live) endMic(false)});
 
   document.addEventListener('keydown',e=>{
+    if((e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector('dialog[open]') && window.ipc) {
+      if(e.key==='=' || e.key==='+' || e.key==='-' || e.key==='_' || e.key==='0') {
+        e.preventDefault();
+        if(e.key==='0') {
+          s.prefs={...s.prefs,uiScale:'auto'};
+          savePrefs(); applyDisplayPrefs();
+          toast('界面缩放：自动适配（'+Math.round(computeAutoScale()*100)+'%）');
+        } else {
+          const base=s.prefs.uiScale==='auto'?computeAutoScale():(Number(s.prefs.uiScale)||1);
+          const next=clamp(Math.round((base+(e.key==='-'||e.key==='_'?-.05:.05))*20)/20,0.75,1.2);
+          s.prefs={...s.prefs,uiScale:String(next)};
+          savePrefs(); applyDisplayPrefs();
+          toast('界面缩放 '+Math.round(next*100)+'%');
+        }
+        return;
+      }
+    }
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();

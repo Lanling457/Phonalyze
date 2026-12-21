@@ -142,3 +142,20 @@ test('review analyze and lyric sheet respect tolerance and ignoreOctave', () => 
   assert.equal(sheet.rows[0].match, 100);
   assert.equal(sheet.rows[1].match, 100);
 });
+
+test('ordinary line LRC truncates trailing interlude and maps onto voiced frames', () => {
+  // 0..2s singing four distinct pitches (60, 62, 64, 67), 2..5.5s silence interlude, 5.5..6s stray hum (72)
+  const ref = makeTrack(6, t => {
+    if (t < 0.5) return 60;
+    if (t < 1.0) return 62;
+    if (t < 1.5) return 64;
+    if (t < 2.0) return 67;
+    if (t >= 5.5) return 72;
+    return 0;
+  });
+  const lines = [{ start: 0, end: 6000, text: '风过长堤', words: [] }];
+  const sheet = ReviewEngine.buildLyricSheet({ ref, lyricLines: lines, prefs: { notation: 'sharp' } });
+  assert.equal(sheet.estimated, true);
+  const mids = sheet.rows[0].tokens.filter(t => t.singable).map(t => Math.round(t.refMidi));
+  assert.deepEqual(mids, [60, 62, 64, 67]);
+});

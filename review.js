@@ -173,27 +173,38 @@
         anyEstimated = true;
         const parts = tokenizeLyric(line.text);
         const singables = parts.filter(p => p.singable);
-        // Narrow to actual voiced span inside this lyric line when available.
-        let vStart = null, vEnd = null;
-        const step = Math.max(0.03, ref.hop || 0.03);
+        // Map ordinary line-level LRC onto voiced singing timestamps, truncating
+        // trailing silence/interlude (>1.3s gap after >=0.45s voiced singing).
+        const voicedTimes = [];
+        const step = Math.max(0.02, ref.hop || 0.02);
+        let firstVoiced = null, lastVoiced = null;
         for (let t = start; t <= end; t += step) {
           const voiced = (at(ref, t)?.value || 0) > 0 || (dual && (at(take, t - (take.offset || 0))?.value || 0) > 0);
           if (voiced) {
-            if (vStart == null) vStart = t;
-            vEnd = t + step;
+            if (firstVoiced == null) firstVoiced = t;
+            else if (lastVoiced != null && lastVoiced - firstVoiced >= 0.45 && t - lastVoiced > 1.3) break;
+            lastVoiced = t;
+            voicedTimes.push(t);
           }
         }
-        const spanStart = vStart ?? start;
-        const spanEnd = vEnd != null ? Math.min(end, Math.max(vStart + 0.12, vEnd)) : end;
-        const spanDur = Math.max(0.12, spanEnd - spanStart);
+        const nSing = Math.max(1, singables.length);
         let si = 0;
         for (const part of parts) {
           if (!part.singable) {
             tokenItems.push({ text: part.text, singable: false, refMidi: 0, takeMidi: 0, delta: null, level: 'none', isHigh: false });
             continue;
           }
-          const ts = spanStart + spanDur * (si / Math.max(1, singables.length));
-          const te = spanStart + spanDur * ((si + 1) / Math.max(1, singables.length));
+          let ts, te;
+          if (voicedTimes.length >= 2) {
+            const i0 = Math.min(voicedTimes.length - 1, Math.floor(si * voicedTimes.length / nSing));
+            const i1 = Math.min(voicedTimes.length - 1, Math.max(i0, Math.ceil((si + 1) * voicedTimes.length / nSing) - 1));
+            ts = voicedTimes[i0];
+            te = voicedTimes[i1] + step;
+          } else {
+            const spanDur = Math.max(0.12, end - start);
+            ts = start + spanDur * (si / nSing);
+            te = start + spanDur * ((si + 1) / nSing);
+          }
           si++;
           const refMidi = medianMidiInWindow(ref, ts, te, shift);
           const takeMidi = dual ? medianMidiInWindow(take, ts, te, 0) : 0;
@@ -491,7 +502,7 @@
 
   globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, signedErrorCents, KEY_NAMES };
 
-  globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, play, showPitch, setSpeed, download, toast }) {
+  globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, resetAB, play, showPitch, setSpeed, download, toast }) {
     const $ = id => document.getElementById(id);
     const root = $('review');
     let lastResult = null;
@@ -504,6 +515,9 @@
     let pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note'; // 'note' | 'jianpu'
     let showCents = true;
     let onlyIssues = false;
+    let lastPlayingIdx = -1;
+    let sheetFollowAfter = 0;
+    const isRowLooping = (st, en) => s.a != null && s.b != null && Math.abs(s.a - st) < 0.05 && Math.abs(s.b - en) < 0.05;
     function syncPrefs() {
       pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note';
     }
@@ -824,6 +838,7 @@
       lastSheet = sheet;
       const rows = onlyIssues ? sheet.rows.filter(r => r.hasIssue) : sheet.rows;
 
+      const delayText = (snap.delay > 0 ? '+' : '') + (snap.delay / 1000).toFixed(1) + 's';
       const body = !sheet.hasLyrics
         ? `<div class="rv-panel rv-empty">
             <p style="margin-bottom:12px">当前歌曲还没有同步歌词，挂载歌词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
@@ -835,15 +850,23 @@
               <button id="rvFmtJp" aria-pressed="${pitchFormat === 'jianpu'}">简谱 (5 · ${sheet.keyName})</button>
             </div>
             ${sheet.mode === 'dual' ? `<button class="rv-chip" id="rvToggleCents" aria-pressed="${showCents}">显示音分偏差</button><button class="rv-chip" id="rvOnlyBad" aria-pressed="${onlyIssues}">只看含跑调句</button>` : ''}
+            <div class="rv-offset" title="普通 LRC 整体偏快或偏慢时微调">
+              <span>歌词偏移</span>
+              <button id="rvOffM5">−0.5s</button>
+              <button id="rvOffM1">−0.1s</button>
+              <button id="rvOffZero" title="点击归零">${delayText}</button>
+              <button id="rvOffP1">+0.1s</button>
+              <button id="rvOffP5">+0.5s</button>
+            </div>
             <span class="rv-legend">
               <i class="lg-ref"></i>${sheet.mode === 'dual' ? '原唱音高' : '音高'}
               ${sheet.mode === 'dual' ? `<i class="lg-take"></i>我的音高 <i class="lg-bad"></i>跑调 &gt;${sheet.warnTol}ct` : '<i class="lg-high"></i>高音区'}
             </span>
           </div>
-          ${sheet.estimated ? '<div class="rv-note">注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配；带逐字时间戳的增强 LRC 会精确对齐每个字。点击任意一句可循环试听核对。</div>' : ''}
+          ${sheet.estimated ? '<div class="rv-note">注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配；可用上方「歌词偏移」微调快慢。点击歌词行从该句顺序播放，点左侧「循环」开关单句循环。</div>' : ''}
           <div id="rvSheetList" class="rv-sheet-list"></div>
           <div class="rv-practice-bar">
-            <button class="btn primary" id="rvSheetPlay"><i data-i="play"></i>循环练选中句</button>
+            <button class="btn primary" id="rvSheetPlay"><i data-i="play"></i>循环当前句</button>
             ${sheet.mode === 'dual' ? '<button class="btn" id="rvSheetRef">只听原曲</button><button class="btn" id="rvSheetTake">只听自己</button><button class="btn" id="rvSheetBoth">合听</button>' : ''}
             <button class="btn" id="rvSheetSlow" aria-pressed="${slowMode}">0.75× 慢听</button>
             <button class="btn" id="rvSheetCurve">切到跑调诊断看曲线</button>
@@ -860,14 +883,23 @@
       $('rvFmtJp').onclick = () => { pitchFormat = 'jianpu'; refresh(); };
       if ($('rvToggleCents')) $('rvToggleCents').onclick = () => { showCents = !showCents; refresh(); };
       if ($('rvOnlyBad')) $('rvOnlyBad').onclick = () => { onlyIssues = !onlyIssues; refresh(); };
+      if ($('rvOffM5')) $('rvOffM5').onclick = () => lyrics.shiftBy?.(-500);
+      if ($('rvOffM1')) $('rvOffM1').onclick = () => lyrics.shiftBy?.(-100);
+      if ($('rvOffZero')) $('rvOffZero').onclick = () => lyrics.resetDelay?.();
+      if ($('rvOffP1')) $('rvOffP1').onclick = () => lyrics.shiftBy?.(100);
+      if ($('rvOffP5')) $('rvOffP5').onclick = () => lyrics.shiftBy?.(500);
 
       const listEl = $('rvSheetList');
+      for (const type of ['wheel', 'pointerdown', 'touchmove']) {
+        listEl.addEventListener(type, () => { sheetFollowAfter = Date.now() + 4000; }, { passive: true });
+      }
       if (!rows.length) {
         listEl.innerHTML = '<div class="rv-empty">太棒了，当前筛选下没有跑调句</div>';
       } else {
         listEl.replaceChildren(...rows.map(row => {
           const card = document.createElement('div');
           card.className = 'rv-sheet-line ' + row.level;
+          card.dataset.index = String(row.index);
           card.dataset.start = String(row.start);
           card.dataset.end = String(row.end);
           card.setAttribute('aria-current', row.index === selectedIdx);
@@ -884,15 +916,22 @@
             sc.textContent = Math.round(row.match) + '%';
             side.append(sc);
           }
+          const looping = isRowLooping(row.start, row.end);
           const loopBtn = document.createElement('button');
           loopBtn.className = 'rv-mini-loop';
-          loopBtn.textContent = '循环';
+          loopBtn.setAttribute('aria-pressed', looping);
+          loopBtn.textContent = looping ? '循环中' : '循环';
           loopBtn.onclick = e => {
             e.stopPropagation();
             selectedIdx = row.index;
-            selectAB(row.start, row.end);
-            if (audio.paused) play();
-            highlightPlaying();
+            if (isRowLooping(row.start, row.end)) {
+              resetAB?.();
+              toast('已取消单句循环，恢复顺序播放');
+            } else {
+              selectAB(row.start, row.end);
+              if (audio.paused) play();
+            }
+            highlightPlaying(true);
           };
           side.append(loopBtn);
 
@@ -929,8 +968,12 @@
           card.append(side, grid);
           card.onclick = () => {
             selectedIdx = row.index;
-            selectAB(row.start, row.end);
+            sheetFollowAfter = 0;
+            resetAB?.();
+            seek(row.start);
+            if (audio.paused) play();
             for (const el of listEl.children) el.setAttribute('aria-current', el === card);
+            highlightPlaying(true);
           };
           return card;
         }));
@@ -940,8 +983,14 @@
       $('rvSheetPlay').onclick = () => {
         const r = activeRow();
         if (!r) return;
-        selectAB(r.start, r.end);
-        if (audio.paused) play();
+        if (isRowLooping(r.start, r.end)) {
+          resetAB?.();
+          toast('已取消单句循环');
+        } else {
+          selectAB(r.start, r.end);
+          if (audio.paused) play();
+        }
+        highlightPlaying(true);
       };
       if ($('rvSheetRef')) $('rvSheetRef').onclick = () => { practice.listen('ref'); const r = activeRow(); if (r) seek(r.start); };
       if ($('rvSheetTake')) $('rvSheetTake').onclick = () => { practice.listen('take'); const r = activeRow(); if (r) seek(r.start); };
@@ -953,15 +1002,48 @@
         toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
       };
       $('rvSheetCurve').onclick = () => { viewTab = 'diag'; refresh(); };
-      highlightPlaying();
+      lastPlayingIdx = -1;
+      highlightPlaying(false);
     }
 
-    function highlightPlaying() {
+    function highlightPlaying(forceScroll = false) {
       const listEl = $('rvSheetList');
       if (!listEl) return;
+      let playingEl = null;
+      let playingIdx = -1;
       for (const el of listEl.children) {
         const st = Number(el.dataset.start), en = Number(el.dataset.end);
-        el.classList.toggle('playing', Number.isFinite(st) && s.t >= st && s.t <= en);
+        if (!Number.isFinite(st)) continue;
+        const on = s.t >= st && s.t <= en;
+        el.classList.toggle('playing', on);
+        if (on && !playingEl) {
+          playingEl = el;
+          playingIdx = Number(el.dataset.index);
+        }
+        const loopBtn = el.querySelector('.rv-mini-loop');
+        if (loopBtn) {
+          const looping = isRowLooping(st, en);
+          loopBtn.setAttribute('aria-pressed', looping);
+          loopBtn.textContent = looping ? '循环中' : '循环';
+        }
+      }
+      if (playingEl && playingIdx >= 0 && !audio.paused) {
+        selectedIdx = playingIdx;
+        for (const el of listEl.children) el.setAttribute('aria-current', el === playingEl);
+      }
+      const playBtn = $('rvSheetPlay');
+      if (playBtn && lastSheet) {
+        const r = lastSheet.rows[selectedIdx];
+        const looping = r ? isRowLooping(r.start, r.end) : false;
+        playBtn.innerHTML = icon(looping ? 'pause' : 'play') + (looping ? '取消单句循环' : '循环当前句');
+        playBtn.setAttribute('aria-pressed', looping);
+      }
+      if (playingEl && (forceScroll || playingIdx !== lastPlayingIdx) && Date.now() >= sheetFollowAfter) {
+        lastPlayingIdx = playingIdx;
+        const top = playingEl.offsetTop - (listEl.clientHeight - playingEl.offsetHeight) / 2;
+        listEl.scrollTo({ top: Math.max(0, top), behavior: forceScroll ? 'smooth' : 'auto' });
+      } else if (!playingEl) {
+        lastPlayingIdx = -1;
       }
     }
 

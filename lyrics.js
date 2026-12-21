@@ -637,6 +637,8 @@
     };
 
     return {load, tick, importFile, attachFile, applyLrc, searchOnline, toggle, hide,
+      shiftBy:deltaMs=>shift(delay+deltaMs),
+      resetDelay:()=>shift(0),
       snapshot:()=>({lines,delay,visible})};
   };
 })();

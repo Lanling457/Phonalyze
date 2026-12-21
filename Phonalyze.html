@@ -317,7 +317,7 @@ progress { width:100%; height:9px }
   #movie.large { width:100%; margin:0 }
 }
 @media(max-height:670px) and (min-width:761px) {
-  .visual { min-height:270px }
+  .visual { min-height:120px }
 }
 
 /* KTV preset & online reference fetcher */
@@ -367,6 +367,70 @@ progress { width:100%; height:9px }
 .fetch-job { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid #43395d; background:#211e30; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--lav) }
 .fetch-job progress { flex:1 }
 @media(max-width:760px) { #onlineImport span { display:none } #onlineImport { padding:0 9px } }
+
+/* One-screen desktop workstation lock, responsive DPI width & font size prefs */
+@media (min-width:761px) {
+  html, body { height:100dvh; overflow:hidden }
+  .site-bar { flex:none; overflow-x:clip }
+  main.shell { min-height:0; overflow:hidden }
+  .summary, .player, #lyricStrip, #jobs { flex:none }
+  .editor, #insights, #review { min-height:0 }
+  .visual { min-height:120px }
+  #insights { overflow:auto }
+  #review { flex:1 1 0 }
+}
+@media (max-width:1320px) and (min-width:761px) {
+  :root { --inset:clamp(12px,1.8vw,32px) }
+  .editor .toolbar { gap:10px; padding:0 12px 0 14px }
+  .editor .toolbar h2 { font-size:15px; gap:6px }
+  .editor .legend { gap:10px }
+  .editor .tools { gap:8px }
+  .editor .pitch-filter { gap:6px }
+  .editor #minConfidence { width:clamp(62px,7vw,110px) }
+  .editor #zoom { width:64px }
+  .editor #overview { padding:4px 5px }
+  .editor .zoom { gap:3px }
+  #ktvPreset { padding:0 8px }
+}
+@media (max-width:1120px) and (min-width:761px) {
+  #onlineImport span { display:none }
+  #onlineImport { padding:0 9px }
+  .site-bar .actions .btn { padding:0 9px }
+  .site-bar nav button, .site-bar nav #library { padding:0 6px; gap:5px }
+}
+@media (max-height:670px) and (min-width:761px) {
+  .site-bar .header-row { height:50px }
+  .summary, #jobs:not([hidden])+.summary { min-height:68px; margin:6px 0 }
+  #art { width:48px }
+  .toolbar { height:38px }
+  #practice { padding:4px 12px }
+  #lyOpen { height:34px }
+  .player { margin-top:8px }
+  #seek { height:32px }
+  .transport { margin-top:6px }
+  #play { width:44px }
+  .sound { min-height:44px }
+  main.shell { padding-bottom:10px }
+}
+html[data-font-size=compact] body { font-size:13px }
+html[data-font-size=compact] #lyCurrent { font-size:16px }
+html[data-font-size=compact] .rv-tok .t-word { font-size:14px }
+html[data-font-size=large] body { font-size:15.5px }
+html[data-font-size=large] #lyCurrent { font-size:20px }
+html[data-font-size=large] .rv-row-title { font-size:15px }
+html[data-font-size=large] .rv-tok .t-word { font-size:18px }
+html[data-font-size=large] .rv-tok .t-ref,
+html[data-font-size=large] .rv-tok .t-take { font-size:12.5px }
+html[data-font-size=large] .rv-tok .t-ct { font-size:11px }
+html[data-font-size=large] #lyList button { font-size:18px }
+html[data-font-size=xlarge] body { font-size:17px }
+html[data-font-size=xlarge] #lyCurrent { font-size:22px }
+html[data-font-size=xlarge] .rv-row-title { font-size:16.5px }
+html[data-font-size=xlarge] .rv-tok .t-word { font-size:20px }
+html[data-font-size=xlarge] .rv-tok .t-ref,
+html[data-font-size=xlarge] .rv-tok .t-take { font-size:13.5px }
+html[data-font-size=xlarge] .rv-tok .t-ct { font-size:11.5px }
+html[data-font-size=xlarge] #lyList button { font-size:20px }
 
 </style>
   <style>
@@ -555,8 +619,8 @@ body.listening #library,body.listening .brand-line { display:none }
 }
 @media(max-width:400px){#volume { display:none } #library { margin-left:3px } .brand { font-size:16px } .brand svg { width:23px } }
 @media(max-width:360px){ .actions .mic { padding:0 3px } .brand { font-size:15px } }
-@media(max-height:745px) and (min-width:761px){ #lyOpen { height:39px } .visual { min-height:260px } }
-@media(max-height:680px) and (min-width:761px){ .visual { min-height:224px } }
+@media(max-height:745px) and (min-width:761px){ #lyOpen { height:39px } .visual { min-height:140px } }
+@media(max-height:680px) and (min-width:761px){ .visual { min-height:120px } }
 
 /* Workspace navigation and the two linked timelines. */
 :root {
@@ -699,12 +763,12 @@ body.focus .summary:before { display:none }
   .player { margin-top:11px }
   main.shell { padding-bottom:15px }
   #lyOpen { height:40px }
-  .visual { min-height:240px }
+  .visual { min-height:140px }
   .pref { min-height:44px }
 }
 @media(max-height:699px) and (min-width:761px) {
   .summary,#jobs:not([hidden])+.summary { min-height:74px; margin:9px 0 }
-  .visual { min-height:204px }
+  .visual { min-height:120px }
   .toolbar { height:42px }
   #lyOpen { height:36px }
   #seek { height:36px }
@@ -1293,6 +1357,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .rv-legend .lg-bad { background:#ff6b7a }
 .rv-legend .lg-high { background:#ffbe55 }
 .rv-sheet-list {
+  position:relative;
   display:flex;
   flex-direction:column;
   gap:9px;
@@ -1317,7 +1382,10 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .rv-sheet-line.red { border-left-color:#ff6b7a }
 .rv-sheet-line:hover { background:#1d1f30; border-color:#4b476b }
 .rv-sheet-line[aria-current=true] { background:#231f37; border-color:#b59bff }
-.rv-sheet-line.playing { box-shadow:inset 0 0 0 1px #5cead770; background:#19232c }
+.rv-sheet-line.playing {
+  box-shadow:inset 0 0 0 1.5px #5cead7b8, 0 0 0 1px #5cead730;
+  background:linear-gradient(90deg,#1a2d33 0%,#1c2032 65%);
+}
 .rv-sheet-side {
   width:72px;
   flex:none;
@@ -1337,6 +1405,41 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
   background:#ffffff08;
 }
 .rv-mini-loop:hover { background:#b59bff30; border-color:#b59bff; color:#fff }
+.rv-mini-loop[aria-pressed=true] {
+  background:#b59bff33;
+  border-color:#b59bff;
+  color:#f0e8ff;
+  font-weight:600;
+}
+.rv-offset {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:2px 6px;
+  border:1px solid #35374a;
+  border-radius:8px;
+  background:#13141f;
+  font-size:11px;
+  color:#aeb0c6;
+}
+.rv-offset > span { margin-right:3px; white-space:nowrap }
+.rv-offset button {
+  height:22px;
+  padding:0 6px;
+  border-radius:5px;
+  font:11px var(--num);
+  color:#d5d6e8;
+  background:#ffffff08;
+}
+.rv-offset button:hover { background:#ffffff18; color:#fff }
+#rvOffZero { min-width:44px; color:#ffd89e; font-weight:600 }
+@media (min-width:761px) {
+  .rv-sheet-list {
+    flex:1 1 0;
+    min-height:120px;
+    max-height:none;
+  }
+}
 .rv-tokens {
   flex:1;
   min-width:0;
@@ -1543,7 +1646,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze<small id="version">v1.4.2</small>
+        Phonalyze<small id="version">v1.4.3</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
@@ -1854,6 +1957,8 @@ body.film-expanded .film-stage { background:black; padding:0 }
       <h3 class="pref-group">分析与显示</h3>
       <label class="pref">导入后保存在本地曲库<input type="checkbox" id="remember"></label>
       <label class="pref">切歌 / 导入时保持当前页<input type="checkbox" id="keepView"></label>
+      <label class="pref">界面缩放 <select id="uiScale"><option value="auto">自动适配（推荐）</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="0.95">95%</option><option value="1">100%（原尺寸）</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
+      <label class="pref">文字大小 <select id="fontSize"><option value="compact">紧凑</option><option value="normal">标准</option><option value="large">偏大</option><option value="xlarge">大号</option></select></label>
       <label class="pref">标准音 A4 <select id="tuning"><option>432 Hz</option><option>438 Hz</option><option>440 Hz</option><option>442 Hz</option><option>444 Hz</option></select></label>
       <label class="pref">半音记法 <select id="notation"><option value="sharp">升号 ♯</option><option value="flat">降号 ♭</option></select></label>
       <label class="pref">音高曲线 <select id="smoothing"><option value="0">原始</option><option value="1">轻度平滑</option><option value="3">柔和平滑</option></select></label>
@@ -4064,6 +4169,8 @@ initMusic();
     };
 
     return {load, tick, importFile, attachFile, applyLrc, searchOnline, toggle, hide,
+      shiftBy:deltaMs=>shift(delay+deltaMs),
+      resetDelay:()=>shift(0),
       snapshot:()=>({lines,delay,visible})};
   };
 })();
@@ -5706,27 +5813,38 @@ initMusic();
         anyEstimated = true;
         const parts = tokenizeLyric(line.text);
         const singables = parts.filter(p => p.singable);
-        // Narrow to actual voiced span inside this lyric line when available.
-        let vStart = null, vEnd = null;
-        const step = Math.max(0.03, ref.hop || 0.03);
+        // Map ordinary line-level LRC onto voiced singing timestamps, truncating
+        // trailing silence/interlude (>1.3s gap after >=0.45s voiced singing).
+        const voicedTimes = [];
+        const step = Math.max(0.02, ref.hop || 0.02);
+        let firstVoiced = null, lastVoiced = null;
         for (let t = start; t <= end; t += step) {
           const voiced = (at(ref, t)?.value || 0) > 0 || (dual && (at(take, t - (take.offset || 0))?.value || 0) > 0);
           if (voiced) {
-            if (vStart == null) vStart = t;
-            vEnd = t + step;
+            if (firstVoiced == null) firstVoiced = t;
+            else if (lastVoiced != null && lastVoiced - firstVoiced >= 0.45 && t - lastVoiced > 1.3) break;
+            lastVoiced = t;
+            voicedTimes.push(t);
           }
         }
-        const spanStart = vStart ?? start;
-        const spanEnd = vEnd != null ? Math.min(end, Math.max(vStart + 0.12, vEnd)) : end;
-        const spanDur = Math.max(0.12, spanEnd - spanStart);
+        const nSing = Math.max(1, singables.length);
         let si = 0;
         for (const part of parts) {
           if (!part.singable) {
             tokenItems.push({ text: part.text, singable: false, refMidi: 0, takeMidi: 0, delta: null, level: 'none', isHigh: false });
             continue;
           }
-          const ts = spanStart + spanDur * (si / Math.max(1, singables.length));
-          const te = spanStart + spanDur * ((si + 1) / Math.max(1, singables.length));
+          let ts, te;
+          if (voicedTimes.length >= 2) {
+            const i0 = Math.min(voicedTimes.length - 1, Math.floor(si * voicedTimes.length / nSing));
+            const i1 = Math.min(voicedTimes.length - 1, Math.max(i0, Math.ceil((si + 1) * voicedTimes.length / nSing) - 1));
+            ts = voicedTimes[i0];
+            te = voicedTimes[i1] + step;
+          } else {
+            const spanDur = Math.max(0.12, end - start);
+            ts = start + spanDur * (si / nSing);
+            te = start + spanDur * ((si + 1) / nSing);
+          }
           si++;
           const refMidi = medianMidiInWindow(ref, ts, te, shift);
           const takeMidi = dual ? medianMidiInWindow(take, ts, te, 0) : 0;
@@ -6024,7 +6142,7 @@ initMusic();
 
   globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, signedErrorCents, KEY_NAMES };
 
-  globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, play, showPitch, setSpeed, download, toast }) {
+  globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, resetAB, play, showPitch, setSpeed, download, toast }) {
     const $ = id => document.getElementById(id);
     const root = $('review');
     let lastResult = null;
@@ -6037,6 +6155,9 @@ initMusic();
     let pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note'; // 'note' | 'jianpu'
     let showCents = true;
     let onlyIssues = false;
+    let lastPlayingIdx = -1;
+    let sheetFollowAfter = 0;
+    const isRowLooping = (st, en) => s.a != null && s.b != null && Math.abs(s.a - st) < 0.05 && Math.abs(s.b - en) < 0.05;
     function syncPrefs() {
       pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note';
     }
@@ -6357,6 +6478,7 @@ initMusic();
       lastSheet = sheet;
       const rows = onlyIssues ? sheet.rows.filter(r => r.hasIssue) : sheet.rows;
 
+      const delayText = (snap.delay > 0 ? '+' : '') + (snap.delay / 1000).toFixed(1) + 's';
       const body = !sheet.hasLyrics
         ? `<div class="rv-panel rv-empty">
             <p style="margin-bottom:12px">当前歌曲还没有同步歌词，挂载歌词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
@@ -6368,15 +6490,23 @@ initMusic();
               <button id="rvFmtJp" aria-pressed="${pitchFormat === 'jianpu'}">简谱 (5 · ${sheet.keyName})</button>
             </div>
             ${sheet.mode === 'dual' ? `<button class="rv-chip" id="rvToggleCents" aria-pressed="${showCents}">显示音分偏差</button><button class="rv-chip" id="rvOnlyBad" aria-pressed="${onlyIssues}">只看含跑调句</button>` : ''}
+            <div class="rv-offset" title="普通 LRC 整体偏快或偏慢时微调">
+              <span>歌词偏移</span>
+              <button id="rvOffM5">−0.5s</button>
+              <button id="rvOffM1">−0.1s</button>
+              <button id="rvOffZero" title="点击归零">${delayText}</button>
+              <button id="rvOffP1">+0.1s</button>
+              <button id="rvOffP5">+0.5s</button>
+            </div>
             <span class="rv-legend">
               <i class="lg-ref"></i>${sheet.mode === 'dual' ? '原唱音高' : '音高'}
               ${sheet.mode === 'dual' ? `<i class="lg-take"></i>我的音高 <i class="lg-bad"></i>跑调 &gt;${sheet.warnTol}ct` : '<i class="lg-high"></i>高音区'}
             </span>
           </div>
-          ${sheet.estimated ? '<div class="rv-note">注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配；带逐字时间戳的增强 LRC 会精确对齐每个字。点击任意一句可循环试听核对。</div>' : ''}
+          ${sheet.estimated ? '<div class="rv-note">注：当前为普通逐行 LRC，各字时间按句内有声区间估算分配；可用上方「歌词偏移」微调快慢。点击歌词行从该句顺序播放，点左侧「循环」开关单句循环。</div>' : ''}
           <div id="rvSheetList" class="rv-sheet-list"></div>
           <div class="rv-practice-bar">
-            <button class="btn primary" id="rvSheetPlay"><i data-i="play"></i>循环练选中句</button>
+            <button class="btn primary" id="rvSheetPlay"><i data-i="play"></i>循环当前句</button>
             ${sheet.mode === 'dual' ? '<button class="btn" id="rvSheetRef">只听原曲</button><button class="btn" id="rvSheetTake">只听自己</button><button class="btn" id="rvSheetBoth">合听</button>' : ''}
             <button class="btn" id="rvSheetSlow" aria-pressed="${slowMode}">0.75× 慢听</button>
             <button class="btn" id="rvSheetCurve">切到跑调诊断看曲线</button>
@@ -6393,14 +6523,23 @@ initMusic();
       $('rvFmtJp').onclick = () => { pitchFormat = 'jianpu'; refresh(); };
       if ($('rvToggleCents')) $('rvToggleCents').onclick = () => { showCents = !showCents; refresh(); };
       if ($('rvOnlyBad')) $('rvOnlyBad').onclick = () => { onlyIssues = !onlyIssues; refresh(); };
+      if ($('rvOffM5')) $('rvOffM5').onclick = () => lyrics.shiftBy?.(-500);
+      if ($('rvOffM1')) $('rvOffM1').onclick = () => lyrics.shiftBy?.(-100);
+      if ($('rvOffZero')) $('rvOffZero').onclick = () => lyrics.resetDelay?.();
+      if ($('rvOffP1')) $('rvOffP1').onclick = () => lyrics.shiftBy?.(100);
+      if ($('rvOffP5')) $('rvOffP5').onclick = () => lyrics.shiftBy?.(500);
 
       const listEl = $('rvSheetList');
+      for (const type of ['wheel', 'pointerdown', 'touchmove']) {
+        listEl.addEventListener(type, () => { sheetFollowAfter = Date.now() + 4000; }, { passive: true });
+      }
       if (!rows.length) {
         listEl.innerHTML = '<div class="rv-empty">太棒了，当前筛选下没有跑调句</div>';
       } else {
         listEl.replaceChildren(...rows.map(row => {
           const card = document.createElement('div');
           card.className = 'rv-sheet-line ' + row.level;
+          card.dataset.index = String(row.index);
           card.dataset.start = String(row.start);
           card.dataset.end = String(row.end);
           card.setAttribute('aria-current', row.index === selectedIdx);
@@ -6417,15 +6556,22 @@ initMusic();
             sc.textContent = Math.round(row.match) + '%';
             side.append(sc);
           }
+          const looping = isRowLooping(row.start, row.end);
           const loopBtn = document.createElement('button');
           loopBtn.className = 'rv-mini-loop';
-          loopBtn.textContent = '循环';
+          loopBtn.setAttribute('aria-pressed', looping);
+          loopBtn.textContent = looping ? '循环中' : '循环';
           loopBtn.onclick = e => {
             e.stopPropagation();
             selectedIdx = row.index;
-            selectAB(row.start, row.end);
-            if (audio.paused) play();
-            highlightPlaying();
+            if (isRowLooping(row.start, row.end)) {
+              resetAB?.();
+              toast('已取消单句循环，恢复顺序播放');
+            } else {
+              selectAB(row.start, row.end);
+              if (audio.paused) play();
+            }
+            highlightPlaying(true);
           };
           side.append(loopBtn);
 
@@ -6462,8 +6608,12 @@ initMusic();
           card.append(side, grid);
           card.onclick = () => {
             selectedIdx = row.index;
-            selectAB(row.start, row.end);
+            sheetFollowAfter = 0;
+            resetAB?.();
+            seek(row.start);
+            if (audio.paused) play();
             for (const el of listEl.children) el.setAttribute('aria-current', el === card);
+            highlightPlaying(true);
           };
           return card;
         }));
@@ -6473,8 +6623,14 @@ initMusic();
       $('rvSheetPlay').onclick = () => {
         const r = activeRow();
         if (!r) return;
-        selectAB(r.start, r.end);
-        if (audio.paused) play();
+        if (isRowLooping(r.start, r.end)) {
+          resetAB?.();
+          toast('已取消单句循环');
+        } else {
+          selectAB(r.start, r.end);
+          if (audio.paused) play();
+        }
+        highlightPlaying(true);
       };
       if ($('rvSheetRef')) $('rvSheetRef').onclick = () => { practice.listen('ref'); const r = activeRow(); if (r) seek(r.start); };
       if ($('rvSheetTake')) $('rvSheetTake').onclick = () => { practice.listen('take'); const r = activeRow(); if (r) seek(r.start); };
@@ -6486,15 +6642,48 @@ initMusic();
         toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
       };
       $('rvSheetCurve').onclick = () => { viewTab = 'diag'; refresh(); };
-      highlightPlaying();
+      lastPlayingIdx = -1;
+      highlightPlaying(false);
     }
 
-    function highlightPlaying() {
+    function highlightPlaying(forceScroll = false) {
       const listEl = $('rvSheetList');
       if (!listEl) return;
+      let playingEl = null;
+      let playingIdx = -1;
       for (const el of listEl.children) {
         const st = Number(el.dataset.start), en = Number(el.dataset.end);
-        el.classList.toggle('playing', Number.isFinite(st) && s.t >= st && s.t <= en);
+        if (!Number.isFinite(st)) continue;
+        const on = s.t >= st && s.t <= en;
+        el.classList.toggle('playing', on);
+        if (on && !playingEl) {
+          playingEl = el;
+          playingIdx = Number(el.dataset.index);
+        }
+        const loopBtn = el.querySelector('.rv-mini-loop');
+        if (loopBtn) {
+          const looping = isRowLooping(st, en);
+          loopBtn.setAttribute('aria-pressed', looping);
+          loopBtn.textContent = looping ? '循环中' : '循环';
+        }
+      }
+      if (playingEl && playingIdx >= 0 && !audio.paused) {
+        selectedIdx = playingIdx;
+        for (const el of listEl.children) el.setAttribute('aria-current', el === playingEl);
+      }
+      const playBtn = $('rvSheetPlay');
+      if (playBtn && lastSheet) {
+        const r = lastSheet.rows[selectedIdx];
+        const looping = r ? isRowLooping(r.start, r.end) : false;
+        playBtn.innerHTML = icon(looping ? 'pause' : 'play') + (looping ? '取消单句循环' : '循环当前句');
+        playBtn.setAttribute('aria-pressed', looping);
+      }
+      if (playingEl && (forceScroll || playingIdx !== lastPlayingIdx) && Date.now() >= sheetFollowAfter) {
+        lastPlayingIdx = playingIdx;
+        const top = playingEl.offsetTop - (listEl.clientHeight - playingEl.offsetHeight) / 2;
+        listEl.scrollTo({ top: Math.max(0, top), behavior: forceScroll ? 'smooth' : 'auto' });
+      } else if (!playingEl) {
+        lastPlayingIdx = -1;
       }
     }
 
@@ -8526,13 +8715,27 @@ if(typeof module!=='undefined')module.exports=filmProject;
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
   const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,ktvPreset:false,ktvPrev:null,
-    keepView:true,hideLyricCredits:true,tolerance:50,ignoreOctave:false,sheetFormat:'note',ktvCutoff:80,ktvConfidence:35,autoKeyShift:true,lyricSource:'both',biliLimit:20};
+    keepView:true,hideLyricCredits:true,tolerance:50,ignoreOctave:false,sheetFormat:'note',ktvCutoff:80,ktvConfidence:35,autoKeyShift:true,lyricSource:'both',biliLimit:20,
+    uiScale:'auto',fontSize:'normal'};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
+  function computeAutoScale() {
+    const aw=window.screen?.availWidth||window.innerWidth;
+    const ah=window.screen?.availHeight||window.innerHeight;
+    if(aw>=1380 && ah>=780) return 1;
+    return clamp(Math.round(Math.min(aw/1380,ah/780)*20)/20,0.75,1);
+  }
+  function applyDisplayPrefs() {
+    document.documentElement.dataset.fontSize=s.prefs.fontSize||'normal';
+    const raw=s.prefs.uiScale??'auto';
+    const factor=raw==='auto'?computeAutoScale():clamp(Number(raw)||1,0.75,1.25);
+    if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
+  }
+  applyDisplayPrefs();
   const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
@@ -8540,7 +8743,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
     onChange:()=>{if(!$('review').hidden)review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
-  const review=createReview({s,lyrics,practice,audio,seek,selectAB,play,showPitch,setSpeed,download,toast});
+  const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
   const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
@@ -9254,6 +9457,8 @@ if(typeof module!=='undefined')module.exports=filmProject;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
       $('keepView').checked=p.keepView!==false;
+      $('uiScale').value=p.uiScale==null?'auto':String(p.uiScale);
+      $('fontSize').value=['compact','normal','large','xlarge'].includes(p.fontSize)?p.fontSize:'normal';
       $('hideLyricCredits').checked=p.hideLyricCredits!==false;
       $('tolerance').value=String(Number(p.tolerance)||50);
       $('ignoreOctave').checked=!!p.ignoreOctave;
@@ -9282,13 +9487,15 @@ if(typeof module!=='undefined')module.exports=filmProject;
         tuning:parseInt($('tuning').value),notation:$('notation').value,
         smoothing:+$('smoothing').value,labels:$('labels').checked,
         energy:$('energy').checked,cutoff:nextCutoff,minConfidence:nextMinConf,remember:$('remember').checked,
-        keepView:$('keepView').checked,hideLyricCredits:$('hideLyricCredits').checked,
+        keepView:$('keepView').checked,uiScale:$('uiScale').value,fontSize:$('fontSize').value,
+        hideLyricCredits:$('hideLyricCredits').checked,
         tolerance:+$('tolerance').value,ignoreOctave:$('ignoreOctave').checked,
         sheetFormat:$('sheetFormat').value,ktvCutoff:nextKtvCut,ktvConfidence:nextKtvConf,
         autoKeyShift:$('autoKeyShift').checked,lyricSource:$('lyricSource').value,
         biliLimit:+$('biliLimit').value,
         ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&nextMinConf>0};
       savePrefs();
+      applyDisplayPrefs();
       filterControls();
       prepareSong(s.track);
       review.syncPrefs();
@@ -9400,6 +9607,23 @@ if(typeof module!=='undefined')module.exports=filmProject;
   window.addEventListener('pagehide',()=>{if(s.live) endMic(false)});
 
   document.addEventListener('keydown',e=>{
+    if((e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector('dialog[open]') && window.ipc) {
+      if(e.key==='=' || e.key==='+' || e.key==='-' || e.key==='_' || e.key==='0') {
+        e.preventDefault();
+        if(e.key==='0') {
+          s.prefs={...s.prefs,uiScale:'auto'};
+          savePrefs(); applyDisplayPrefs();
+          toast('界面缩放：自动适配（'+Math.round(computeAutoScale()*100)+'%）');
+        } else {
+          const base=s.prefs.uiScale==='auto'?computeAutoScale():(Number(s.prefs.uiScale)||1);
+          const next=clamp(Math.round((base+(e.key==='-'||e.key==='_'?-.05:.05))*20)/20,0.75,1.2);
+          s.prefs={...s.prefs,uiScale:String(next)};
+          savePrefs(); applyDisplayPrefs();
+          toast('界面缩放 '+Math.round(next*100)+'%');
+        }
+        return;
+      }
+    }
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();

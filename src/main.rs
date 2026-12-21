@@ -557,13 +557,16 @@ mod desktop {
                 }
             });
             builder.with_ipc_handler(move |msg| {
-                if msg.body() == "workspace-ready" {
+                let body = msg.body();
+                if body == "workspace-ready" {
                     ready.store(true, Ordering::Release);
+                    let _ = proxy.send_event(msg.into_body());
+                } else if body.starts_with("zoom:") {
                     let _ = proxy.send_event(msg.into_body());
                 }
             })
         };
-        let _webview = builder.build(&window)?;
+        let webview = builder.build(&window)?;
         event_loop.run(move |event, _, flow| {
             *flow = ControlFlow::Wait;
             match event {
@@ -573,6 +576,13 @@ mod desktop {
                 } => {
                     crate::movie::shutdown();
                     *flow = ControlFlow::Exit
+                }
+                Event::UserEvent(msg) if msg.starts_with("zoom:") => {
+                    if let Some(raw) = msg.strip_prefix("zoom:") {
+                        if let Ok(factor) = raw.parse::<f64>() {
+                            let _ = webview.zoom(factor.clamp(0.65, 1.35));
+                        }
+                    }
                 }
                 #[cfg(not(feature = "smoke"))]
                 Event::UserEvent(msg) if msg == "workspace-ready" => {
