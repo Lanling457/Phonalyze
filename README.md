@@ -2,8 +2,10 @@
 
 在 Windows 上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。本仓库基于 [`lululu0515/Phonalyze`](https://github.com/lululu0515/Phonalyze)（MIT 许可）二次开发，**完整保留全部原有功能**（人声分离、音高曲线、同步歌词、曲库、音域统计、节拍器、调性、视频制作导出 MP4 等），并针对 **「网上音乐视频人声音高分析」** 与 **「KTV 带伴奏唱歌复盘」** 两大场景新增了在线原唱搜索、KTV 一键预设、升/降 Key 移调对比、双源在线搜歌词以及独立的 **「演唱复盘 / 歌词音高谱」** 工作区。
 
-- **本分支下载（KTV 练唱与人声复盘 · Windows x64 便携 ZIP）**：[**下载最新版本（Releases）**](https://github.com/Lanling457/Phonalyze/releases/latest)　·　[v1.4.5 直链（便携 ZIP）](https://github.com/Lanling457/Phonalyze/releases/download/v1.4.5/Phonalyze-v1.4.5-Windows-x64.zip)　·　[AI 人声分离模型（可选，约 67 MB，软件内也可一键下载）](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)  
-  *含本分支全部新增功能：KTV 预设、在线原唱、双轨升降 Key、演唱复盘 / 歌词音高谱、双源搜词与自动对齐、DirectML GPU 加速（已内置 DirectML 运行库）。解压即用，无需安装。*
+- **本分支下载（KTV 练唱与人声复盘 · Windows x64 便携版）**：
+  - **[完整开箱版 ZIP（含 AI 模型，解压即用，推荐）](https://github.com/Lanling457/Phonalyze/releases/download/v1.4.5/Phonalyze-v1.4.5-Windows-x64-Full.zip)** —— 已内置 AI 人声分离模型（`UVR-MDX-NET-Voc_FT.onnx`）、DirectML GPU 运行库、网易云在线搜词与 B站搜索，**无需联网下载模型**。
+  - **[精简便携版 ZIP（不含 AI 模型，约 7.6 MB）](https://github.com/Lanling457/Phonalyze/releases/download/v1.4.5/Phonalyze-v1.4.5-Windows-x64.zip)** —— 首次使用 AI 分离时在软件内一键下载模型（也可[手动下载模型](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)放入 `models\` 目录）。
+  - [查看全部版本（Releases）](https://github.com/Lanling457/Phonalyze/releases/latest)
 - **上游原版下载（`lululu0515/Phonalyze`，不含上述新增功能）**：[原版 Windows x64 安装版](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe)　·　[原版便携 ZIP](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip)
 
 ![音高曲线、音符、频谱、同步歌词与分轨试听](assets/workspace.png)
