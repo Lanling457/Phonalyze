@@ -37,12 +37,12 @@
   }
   applyDisplayPrefs();
   syncMdxConfig();
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
-    onChange:()=>{if(!$('review').hidden)review.refresh()},
+    onChange:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
@@ -230,8 +230,8 @@
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
       if(!$('insights').hidden) insights.tick(s.t);
-      if(!$('review').hidden) review.tick();
     } else if(plot.clientWidth) updatePitch(Roll.draw(plot,s));
+    if(!$('review').hidden || review.isFloatOpen?.()) review.tick();
     if (!s.live) {
       lyrics.tick(s.t);
       Roll.waveform(wave,s,editor.hidden);
@@ -724,7 +724,7 @@
       practice.refresh();
       s.camera=null;
       if(!$('insights').hidden) insights.load(s.track,s.prefs);
-      if(!$('review').hidden) review.refresh();
+      if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
       describe();render();videoWorkspace.refresh();
     }
     if(promptModel) studio.offerDownload();
@@ -806,7 +806,7 @@
       practice.refresh();
       s.camera=null;
       if(!$('insights').hidden) insights.load(s.track,s.prefs);
-      if(!$('review').hidden) review.refresh();
+      if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
       describe();render();videoWorkspace.refresh();dialog.close();
     };
   };

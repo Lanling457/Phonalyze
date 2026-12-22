@@ -1473,6 +1473,141 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 .rv-tok.bad .t-take,.rv-tok.bad .t-ct { color:#ffa4ad }
 .rv-tok.high .t-ref { color:#ffbe55 }
 
+/* v1.5.0: Whole-song analytics, inline per-char phrases (2A) & floating curve */
+.rv-float-toggle[aria-pressed=true] { background:#5cead724; border-color:#5cead788; color:#9af8ea }
+.rv-tiers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.rv-tier { padding:10px 12px; border-radius:10px; background:#1b1c2a; border:1px solid #2b2d3f }
+.rv-tier .lb { display:block; font-size:12px; color:#a4a6bc }
+.rv-tier strong { display:block; margin-top:4px; font:700 22px/1.2 var(--num) }
+.rv-tier strong.t1 { color:#66f8dc }
+.rv-tier strong.t2 { color:#9edcb5 }
+.rv-tier strong.t3 { color:#ffd384 }
+.rv-tier strong.t4 { color:#ff8e99 }
+.rv-tier-bar { display:flex; height:12px; border-radius:999px; overflow:hidden; background:#232433; gap:1px }
+.rv-tier-bar i { display:block; height:100%; min-width:0 }
+.b25 { background:#5cead7 }
+.b50 { background:#7ad19b }
+.b75 { background:#ffcb6b }
+.b100 { background:#ff986b }
+.bover { background:#ff5d70 }
+.rv-tier-legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:11px; color:#a9abc0 }
+.rv-tier-legend span { display:inline-flex; align-items:center; gap:5px }
+.rv-tier-legend i { display:inline-block; width:9px; height:9px; border-radius:2px }
+
+.rv-hist { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:5px; height:146px; align-items:stretch; padding-top:6px }
+.rv-hcol { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0 }
+.rv-hbar-wrap { flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:1px solid #35374a }
+.rv-hbar { display:block; width:72%; max-width:22px; border-radius:4px 4px 0 0; min-height:0 }
+.rv-hbar.good { background:#5cead7 }
+.rv-hbar.mid { background:#ffcb6b }
+.rv-hbar.bad { background:#ff6b7a }
+.rv-hcol span { font:10px var(--num); color:#9698b0; height:14px; white-space:nowrap }
+
+.rv-zones { display:flex; flex-direction:column; gap:8px }
+.rv-zone-row { display:grid; grid-template-columns:96px minmax(0,1fr) 44px; align-items:center; gap:10px; font-size:12px }
+.rv-zlabel { color:#d2d3e6; display:flex; flex-direction:column; line-height:1.25 }
+.rv-zlabel small { color:#8f92a8; font:11px Consolas,monospace }
+.rv-ztrack { height:10px; border-radius:999px; background:#232433; overflow:hidden }
+.rv-ztrack i { display:block; height:100%; border-radius:999px }
+.rv-ztrack i.green { background:#5cead7 }
+.rv-ztrack i.yellow { background:#ffcb6b }
+.rv-ztrack i.red { background:#ff6b7a }
+.rv-tag-summary { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px }
+.rv-tag-jump b { color:#ffd89e; margin-left:3px; font-weight:600 }
+
+.rv-phrase-list { display:flex; flex-direction:column; gap:9px; overflow:auto; padding-right:4px; position:relative }
+@media (min-width:761px) {
+  .rv-phrase-list { flex:1 1 0; min-height:120px }
+}
+.rv-pcard {
+  padding:11px 14px;
+  border-radius:11px;
+  border:1px solid #2b2c3b;
+  border-left:4px solid #4a4d66;
+  background:#161724;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  cursor:pointer;
+  transition:border-color .14s, background .14s;
+}
+.rv-pcard.green { border-left-color:#5cead7 }
+.rv-pcard.yellow { border-left-color:#ffcb6b }
+.rv-pcard.red { border-left-color:#ff6b7a }
+.rv-pcard:hover { background:#1d1f30; border-color:#4b476b }
+.rv-pcard[aria-current=true] { background:#231f37; border-color:#b59bff }
+.rv-pcard-top { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:12px }
+.rv-pcard-top .rv-dot { margin-top:0 }
+.rv-pstat { color:#a8abc0 }
+.rv-inline-toks { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 3px; font-size:16px; color:var(--fg); line-height:1.3 }
+.rv-itok { display:inline-flex; flex-direction:column; align-items:center; padding:2px 4px; border-radius:6px; min-width:26px }
+.rv-itok.punct { min-width:10px; padding-inline:1px }
+.rv-itok b { font-weight:600; font-size:16px }
+.rv-itok em { font:10px/1.15 Consolas,monospace; font-style:normal; margin-top:1px }
+.rv-itok.good b { color:#d9fff8 }
+.rv-itok.warn { background:#ffcb6b26; color:#ffe0a3 }
+.rv-itok.warn em { color:#ffd384 }
+.rv-itok.bad { background:#ff6b7a30; box-shadow:inset 0 0 0 1px #ff6b7a66; color:#ffc0c7 }
+.rv-itok.bad em { color:#ff9ea7 }
+.rv-pactions { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.rv-mini-act {
+  height:23px;
+  padding:0 9px;
+  font-size:11px;
+  border-radius:6px;
+  border:1px solid #3c3e52;
+  background:#ffffff08;
+  color:#d2d4e6;
+}
+.rv-mini-act:hover { background:#b59bff28; border-color:#b59bff; color:#fff }
+.rv-mini-act[aria-pressed=true] { background:#b59bff33; border-color:#b59bff; color:#f2eaff; font-weight:600 }
+
+#rvFloat {
+  position:fixed;
+  z-index:15;
+  width:min(470px,92vw);
+  border-radius:14px;
+  border:1px solid #4d456f;
+  background:linear-gradient(155deg,#1f1d30f5,#141520f5);
+  box-shadow:0 18px 50px #0009, 0 0 0 1px #ffffff08 inset;
+  backdrop-filter:blur(8px);
+  overflow:hidden;
+}
+.rv-float-head {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 10px 8px 12px;
+  border-bottom:1px solid #ffffff12;
+  cursor:grab;
+  background:#26233a;
+}
+.rv-float-head:active { cursor:grabbing }
+.rv-float-head strong {
+  flex:1;
+  min-width:0;
+  font-size:12px;
+  color:#efeaff;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.rv-float-btn {
+  height:23px;
+  padding:0 8px;
+  border-radius:6px;
+  font-size:11px;
+  border:1px solid #ffffff1a;
+  background:#ffffff08;
+  color:#d7d8ea;
+}
+.rv-float-btn:hover { background:#ffffff18; color:#fff }
+.rv-float-btn[aria-pressed=true] { background:#5cead728; border-color:#5cead788; color:#a4f9ec }
+.rv-float-body { padding:8px 10px 10px; display:flex; flex-direction:column; gap:8px }
+.rv-float-canvas { position:relative; height:178px; border-radius:9px; border:1px solid #2b2c3b; background:#0f1018; overflow:hidden }
+.rv-float-canvas canvas { position:absolute; inset:0; width:100%; height:100% }
+.rv-float-bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+
 </style>
   <style>
 #exports { min-width:218px; max-height:66vh; overflow:auto }
@@ -1651,7 +1786,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#9b79ff"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze<small id="version">v1.4.5</small>
+        Phonalyze<small id="version">v1.5.0</small>
       </div>
       <span class="divider brand-line"></span>
       <nav aria-label="工作区">
@@ -6214,7 +6349,7 @@ initMusic();
     const hideCredits = prefs?.hideLyricCredits !== false;
     const activeTol = dual ? dualTol : 25;
     if (!ref?.frames?.length) {
-      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], hasLyrics: false };
+      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], tagCounts: [], hasLyrics: false };
     }
     const shift = dual ? (take.shift || 0) : 0;
     const refRange = trackRange(ref);
@@ -6223,6 +6358,11 @@ initMusic();
     const hasLyrics = rawPhrases.some(p => !p.auto);
 
     let gCount = 0, gHits = 0, gAbsSum = 0, gSharp = 0, gFlat = 0;
+    let c25 = 0, c50 = 0, c75 = 0, c100 = 0, cOver = 0;
+    const allErrors = [];
+    const zoneSamples = [];
+    const histCounts = Array(13).fill(0);
+    const tagMap = new Map();
     const phrases = [];
 
     for (let i = 0; i < rawPhrases.length; i++) {
@@ -6240,12 +6380,21 @@ initMusic();
           if (!mf?.value || !rf?.value) continue;
           const target = rf.value + shift;
           const err = signedErrorCents(mf.value, target, ignoreOctave);
+          const absErr = Math.abs(err);
           errors.push(err);
+          allErrors.push(err);
+          zoneSamples.push({ v: rf.value, err });
           refVals.push(target);
           if (t >= tailStart) tailErrors.push(err);
           gCount++;
-          gAbsSum += Math.abs(err);
-          if (Math.abs(err) <= dualTol) gHits++;
+          gAbsSum += absErr;
+          if (absErr <= 25) c25++;
+          else if (absErr <= 50) c50++;
+          else if (absErr <= 75) c75++;
+          else if (absErr <= 100) c100++;
+          else cOver++;
+          histCounts[clamp(Math.round((err + 150) / 25), 0, 12)]++;
+          if (absErr <= dualTol) gHits++;
           else if (err > dualTol) gSharp++;
           else gFlat++;
         }
@@ -6255,11 +6404,20 @@ initMusic();
           const rf = at(ref, t);
           if (!rf?.value) continue;
           const err = (rf.value - Math.round(rf.value)) * 100;
+          const absErr = Math.abs(err);
           errors.push(err);
+          allErrors.push(err);
+          zoneSamples.push({ v: rf.value, err });
           refVals.push(rf.value);
           gCount++;
-          gAbsSum += Math.abs(err);
-          if (Math.abs(err) <= 25) gHits++;
+          gAbsSum += absErr;
+          if (absErr <= 25) c25++;
+          else if (absErr <= 50) c50++;
+          else if (absErr <= 75) c75++;
+          else if (absErr <= 100) c100++;
+          else cOver++;
+          histCounts[clamp(Math.round((err + 150) / 25), 0, 12)]++;
+          if (absErr <= 25) gHits++;
           else if (err > 25) gSharp++;
           else gFlat++;
         }
@@ -6273,6 +6431,7 @@ initMusic();
       const tags = dual
         ? diagnoseDual(errors, refVals, tailErrors, takeRange?.high ?? null, ignoreOctave)
         : diagnoseSingle(errors);
+      for (const tg of tags) tagMap.set(tg, (tagMap.get(tg) || 0) + 1);
       const severity = (100 - match) + Math.min(meanAbs, 180) * 0.35;
 
       phrases.push({
@@ -6291,21 +6450,73 @@ initMusic();
       });
     }
 
+    let zones = [];
+    if (refRange && refRange.high - refRange.low >= 2 && zoneSamples.length) {
+      const span = refRange.high - refRange.low;
+      const bounds = [
+        { label: '低音区', low: -Infinity, high: refRange.low + span / 3, dLow: refRange.low, dHigh: refRange.low + span / 3 },
+        { label: '中音区', low: refRange.low + span / 3, high: refRange.low + (span * 2) / 3, dLow: refRange.low + span / 3, dHigh: refRange.low + (span * 2) / 3 },
+        { label: '高音区', low: refRange.low + (span * 2) / 3, high: Infinity, dLow: refRange.low + (span * 2) / 3, dHigh: refRange.high }
+      ];
+      zones = bounds.map(b => {
+        let cnt = 0, hits = 0, absSum = 0;
+        for (const sm of zoneSamples) {
+          if (sm.v >= b.low && sm.v < b.high) {
+            cnt++;
+            const ae = Math.abs(sm.err);
+            absSum += ae;
+            if (ae <= activeTol) hits++;
+          }
+        }
+        return {
+          label: b.label,
+          low: b.dLow,
+          high: b.dHigh,
+          count: cnt,
+          match: cnt ? 100 * hits / cnt : null,
+          meanAbs: cnt ? absSum / cnt : null
+        };
+      });
+    }
+
     const overall = gCount ? {
       count: gCount,
       seconds: gCount * ((dual ? take.hop : ref.hop) || 0.016),
       match: 100 * gHits / gCount,
       meanAbs: gAbsSum / gCount,
+      medianBias: median(allErrors),
+      stability: stddev(allErrors),
       sharpPct: 100 * gSharp / gCount,
-      flatPct: 100 * gFlat / gCount
+      flatPct: 100 * gFlat / gCount,
+      tiers: {
+        t25: 100 * c25 / gCount,
+        t50: 100 * (c25 + c50) / gCount,
+        t75: 100 * (c25 + c50 + c75) / gCount,
+        over100: 100 * cOver / gCount,
+        b25: 100 * c25 / gCount,
+        b50: 100 * c50 / gCount,
+        b75: 100 * c75 / gCount,
+        b100: 100 * c100 / gCount,
+        bOver: 100 * cOver / gCount
+      },
+      histogram: histCounts.map((count, i) => ({
+        center: -150 + i * 25,
+        count,
+        pct: 100 * count / gCount
+      })),
+      zones
     } : null;
+
+    const tagCounts = [...tagMap.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count);
 
     const topIssues = phrases
       .filter(p => p.level !== 'green' || p.tags.length > 0)
       .sort((a, b) => b.severity - a.severity)
       .slice(0, 5);
 
-    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, hasLyrics };
+    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, hasLyrics };
   }
 
   function toCsv(result) {
@@ -6334,18 +6545,148 @@ initMusic();
     let lastSheet = null;
     let selectedIdx = 0;
     let filterMode = 'all';
-    let sortMode = 'time';
+    let tagFilter = '';
+    let sortMode = 'time'; // 'time' | 'bad' | 'mean'
     let slowMode = false;
-    let viewTab = 'diag'; // 'diag' | 'sheet'
+    let viewTab = 'overview'; // 'overview' | 'phrases' | 'sheet'
     let pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note'; // 'note' | 'jianpu'
     let showCents = true;
     let onlyIssues = false;
     let lastPlayingIdx = -1;
     let sheetFollowAfter = 0;
+    let floatOpen = false;
+    let floatFollow = true;
+    let floatCollapsed = false;
+    let floatPos = null;
     const isRowLooping = (st, en) => s.a != null && s.b != null && Math.abs(s.a - st) < 0.05 && Math.abs(s.b - en) < 0.05;
     function syncPrefs() {
       pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note';
     }
+
+    // Opt-in in-app draggable floating curve window (hidden by default).
+    const floatEl = document.createElement('aside');
+    floatEl.id = 'rvFloat';
+    floatEl.hidden = true;
+    floatEl.setAttribute('aria-label', '悬浮音高曲线');
+    floatEl.innerHTML = `
+      <div class="rv-float-head" id="rvFloatDrag">
+        <strong id="rvFloatTitle">音高曲线</strong>
+        <button class="rv-float-btn" id="rvFloatFollow" aria-pressed="true" title="播放时自动切换到当前句">跟随</button>
+        <button class="rv-float-btn" id="rvFloatFold" title="折叠 / 展开">−</button>
+        <button class="rv-float-btn" id="rvFloatClose" title="关闭浮窗">×</button>
+      </div>
+      <div class="rv-float-body" id="rvFloatBody">
+        <div class="rv-float-canvas"><canvas id="rvFloatCanvas"></canvas></div>
+        <div class="rv-float-bar">
+          <button class="rv-float-btn" id="rvFloatLoop">循环</button>
+          <button class="rv-float-btn" id="rvFloatRef">原曲</button>
+          <button class="rv-float-btn" id="rvFloatTake">自己</button>
+          <button class="rv-float-btn" id="rvFloatBoth">合听</button>
+          <button class="rv-float-btn" id="rvFloatSlow">0.75×</button>
+          <button class="rv-float-btn" id="rvFloatRoll">看大图</button>
+        </div>
+      </div>`;
+    document.body.append(floatEl);
+
+    function clampFloatPos(left, top) {
+      const w = floatEl.offsetWidth || 460;
+      const h = floatEl.offsetHeight || 220;
+      return {
+        left: clamp(left, 8, Math.max(8, window.innerWidth - w - 8)),
+        top: clamp(top, 8, Math.max(8, window.innerHeight - h - 8))
+      };
+    }
+    function applyFloatPos() {
+      if (!floatPos) {
+        const w = floatEl.offsetWidth || 460;
+        floatPos = clampFloatPos(window.innerWidth - w - 28, window.innerHeight - 310);
+      } else {
+        floatPos = clampFloatPos(floatPos.left, floatPos.top);
+      }
+      floatEl.style.left = floatPos.left + 'px';
+      floatEl.style.top = floatPos.top + 'px';
+      floatEl.style.right = 'auto';
+      floatEl.style.bottom = 'auto';
+    }
+    let fDrag = null;
+    $('rvFloatDrag').addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      const rect = floatEl.getBoundingClientRect();
+      fDrag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+      $('rvFloatDrag').setPointerCapture(e.pointerId);
+    });
+    $('rvFloatDrag').addEventListener('pointermove', e => {
+      if (!fDrag) return;
+      floatPos = clampFloatPos(e.clientX - fDrag.dx, e.clientY - fDrag.dy);
+      floatEl.style.left = floatPos.left + 'px';
+      floatEl.style.top = floatPos.top + 'px';
+    });
+    $('rvFloatDrag').addEventListener('lostpointercapture', () => { fDrag = null; });
+
+    function activeFloatPhrase() {
+      if (!lastResult?.phrases?.length) return null;
+      if (floatFollow) {
+        const hit = lastResult.phrases.find(p => s.t >= p.start && s.t <= p.end);
+        if (hit) {
+          selectedIdx = hit.index;
+          return hit;
+        }
+      }
+      return lastResult.phrases[selectedIdx] || lastResult.phrases[0] || null;
+    }
+    function renderFloat() {
+      floatEl.hidden = !floatOpen;
+      if (!floatOpen) return;
+      $('rvFloatBody').hidden = floatCollapsed;
+      $('rvFloatFold').textContent = floatCollapsed ? '+' : '−';
+      $('rvFloatFollow').setAttribute('aria-pressed', floatFollow);
+      const dual = !!s.take;
+      for (const id of ['rvFloatRef', 'rvFloatTake', 'rvFloatBoth']) $(id).hidden = !dual;
+      $('rvFloatSlow').setAttribute('aria-pressed', slowMode);
+      const p = activeFloatPhrase();
+      $('rvFloatTitle').textContent = p ? `${time(p.start, false)} · ${p.text}` : (s.track?.name || '音高曲线');
+      const looping = p ? isRowLooping(p.start, p.end) : false;
+      $('rvFloatLoop').setAttribute('aria-pressed', looping);
+      $('rvFloatLoop').textContent = looping ? '循环中' : '循环';
+      applyFloatPos();
+      if (!floatCollapsed && p) drawPhraseCanvas($('rvFloatCanvas'), p);
+    }
+    function setFloatOpen(on, phraseIdx = null) {
+      floatOpen = !!on;
+      if (phraseIdx != null) {
+        selectedIdx = phraseIdx;
+        if (!audio.paused) floatFollow = false;
+      }
+      if (floatOpen && !lastResult && s.track) refresh();
+      renderFloat();
+      const btn = $('rvFloatToggle');
+      if (btn) btn.setAttribute('aria-pressed', floatOpen);
+    }
+    $('rvFloatFollow').onclick = () => { floatFollow = !floatFollow; renderFloat(); };
+    $('rvFloatFold').onclick = () => { floatCollapsed = !floatCollapsed; renderFloat(); };
+    $('rvFloatClose').onclick = () => setFloatOpen(false);
+    $('rvFloatLoop').onclick = () => {
+      const p = activeFloatPhrase();
+      if (!p) return;
+      if (isRowLooping(p.start, p.end)) resetAB?.();
+      else { selectAB(p.start, p.end); if (audio.paused) play(); }
+      renderFloat();
+    };
+    $('rvFloatRef').onclick = () => { practice.listen('ref'); const p = activeFloatPhrase(); if (p) seek(p.start); };
+    $('rvFloatTake').onclick = () => { practice.listen('take'); const p = activeFloatPhrase(); if (p) seek(p.start); };
+    $('rvFloatBoth').onclick = () => { practice.listen('both'); const p = activeFloatPhrase(); if (p) seek(p.start); };
+    $('rvFloatSlow').onclick = () => {
+      slowMode = !slowMode;
+      setSpeed(slowMode ? 0.75 : 1);
+      toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
+      renderFloat();
+    };
+    $('rvFloatRoll').onclick = () => {
+      const p = activeFloatPhrase();
+      showPitch();
+      if (p) selectAB(p.start, p.end);
+    };
+    window.addEventListener('resize', () => { if (floatOpen) applyFloatPos(); });
 
     const shiftLabel = n => n === 0 ? '原调' : (n > 0 ? '升 ' : '降 ') + Math.abs(n);
 
@@ -6628,20 +6969,24 @@ initMusic();
       return `<div class="rv-head">
         <h2>演唱复盘</h2>
         <div class="rv-tabs" role="tablist" aria-label="复盘视图">
-          <button id="rvTabDiag" role="tab" aria-selected="${viewTab === 'diag'}">跑调诊断</button>
+          <button id="rvTabOverview" role="tab" aria-selected="${viewTab === 'overview'}">整曲总览</button>
+          <button id="rvTabPhrases" role="tab" aria-selected="${viewTab === 'phrases'}">逐句精查</button>
           <button id="rvTabSheet" role="tab" aria-selected="${viewTab === 'sheet'}">歌词音高谱</button>
         </div>
         <span class="rv-badge ${mode === 'single' ? 'single' : ''}">${mode === 'dual' ? '双轨对比' : '单轨自检'}</span>
         ${keyControls}
         <span class="rv-spacer"></span>
+        <button class="rv-chip rv-float-toggle" id="rvFloatToggle" aria-pressed="${floatOpen}" title="开启或关闭可拖动的跨页签悬浮音高曲线小窗">浮窗曲线</button>
         <button class="btn" id="rvLyrics"><i data-i="search"></i>在线搜歌词</button>
         ${exportsHtml}
       </div>`;
     }
 
     function bindHeader(res, sheet) {
-      $('rvTabDiag').onclick = () => { viewTab = 'diag'; refresh(); };
+      $('rvTabOverview').onclick = () => { viewTab = 'overview'; refresh(); };
+      $('rvTabPhrases').onclick = () => { viewTab = 'phrases'; refresh(); };
       $('rvTabSheet').onclick = () => { viewTab = 'sheet'; refresh(); };
+      if ($('rvFloatToggle')) $('rvFloatToggle').onclick = () => setFloatOpen(!floatOpen);
       if ($('rvKeyDown')) $('rvKeyDown').onclick = () => practice.setShift((s.take?.shift || 0) - 1);
       if ($('rvKeyUp')) $('rvKeyUp').onclick = () => practice.setShift((s.take?.shift || 0) + 1);
       if ($('rvAutoKey')) $('rvAutoKey').onclick = () => practice.autoKey();
@@ -6696,7 +7041,7 @@ initMusic();
             <button class="btn primary" id="rvSheetPlay"><i data-i="play"></i>循环当前句</button>
             ${sheet.mode === 'dual' ? '<button class="btn" id="rvSheetRef">只听原曲</button><button class="btn" id="rvSheetTake">只听自己</button><button class="btn" id="rvSheetBoth">合听</button>' : ''}
             <button class="btn" id="rvSheetSlow" aria-pressed="${slowMode}">0.75× 慢听</button>
-            <button class="btn" id="rvSheetCurve">切到跑调诊断看曲线</button>
+            <button class="btn" id="rvSheetCurve">${floatOpen ? '关闭浮窗曲线' : '打开浮窗曲线'}</button>
           </div>`;
 
       root.innerHTML = renderHeader(sheet.mode, sheet.shift) + body;
@@ -6854,7 +7199,10 @@ initMusic();
         $('rvSheetSlow').setAttribute('aria-pressed', slowMode);
         toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
       };
-      $('rvSheetCurve').onclick = () => { viewTab = 'diag'; refresh(); };
+      $('rvSheetCurve').onclick = () => {
+        setFloatOpen(!floatOpen);
+        $('rvSheetCurve').textContent = floatOpen ? '关闭浮窗曲线' : '打开浮窗曲线';
+      };
       lastPlayingIdx = -1;
       highlightPlaying(false);
     }
@@ -6900,32 +7248,66 @@ initMusic();
       }
     }
 
-    function refresh() {
-      if (!s.track) {
-        root.innerHTML = '<div class="rv-empty">请先导入歌曲或录音</div>';
-        return;
-      }
-      const snap = lyrics.snapshot();
-      const res = ReviewEngine.analyze({
-        ref: s.track,
-        take: s.take || null,
-        lyricLines: snap.lines,
-        lyricDelayMs: snap.delay,
-        prefs: s.prefs
-      });
-      lastResult = res;
-      if (viewTab === 'sheet') {
-        renderSheet(snap);
-        return;
-      }
+    function renderOverview(res) {
       if (selectedIdx >= res.phrases.length) selectedIdx = 0;
-      const selected = res.phrases[selectedIdx] || null;
       const o = res.overall;
       const levelClass = o ? (o.match >= 75 ? 'good' : o.match >= 50 ? 'warn' : 'bad') : '';
-
       const hint = res.mode === 'single'
         ? '<div class="rv-note">当前为「单轨自检模式」（仅评估相对最近半音的稳定度）。如果整句唱错了音但刚好踩在另一个半音上，需要配合参考原唱做「双轨对比」才能抓出来。</div>'
-        : (!res.hasLyrics ? '<div class="rv-note">当前暂无同步歌词，已按停顿自动切句。点击「在线搜歌词」挂载 LRC 后即可精确把跑调定位到具体哪一句歌词。</div>' : '');
+        : (!res.hasLyrics ? '<div class="rv-note">当前暂无同步歌词，已按停顿自动切句。点击「在线搜歌词」挂载 LRC 后即可精确把跑调定位到具体哪一个字。</div>' : '');
+
+      let tiersHtml = '';
+      let histHtml = '';
+      let zonesHtml = '';
+      if (o) {
+        const t = o.tiers;
+        tiersHtml = `<section class="rv-panel">
+          <div class="rv-panel-head"><h3>多档精度阶梯命中率</h3><small>相对${res.mode === 'dual' ? '移调后原唱' : '最近半音'}</small></div>
+          <div class="rv-tiers">
+            <div class="rv-tier"><span class="lb">±25 ct 神准</span><strong class="t1">${Math.round(t.t25)}%</strong></div>
+            <div class="rv-tier"><span class="lb">±50 ct 合格</span><strong class="t2">${Math.round(t.t50)}%</strong></div>
+            <div class="rv-tier"><span class="lb">±75 ct 宽容</span><strong class="t3">${Math.round(t.t75)}%</strong></div>
+            <div class="rv-tier"><span class="lb">&gt;100 ct 跑调</span><strong class="t4">${Math.round(t.over100)}%</strong></div>
+          </div>
+          <div class="rv-tier-bar" title="各误差区间帧占比">
+            <i class="b25" style="width:${t.b25.toFixed(2)}%"></i>
+            <i class="b50" style="width:${t.b50.toFixed(2)}%"></i>
+            <i class="b75" style="width:${t.b75.toFixed(2)}%"></i>
+            <i class="b100" style="width:${t.b100.toFixed(2)}%"></i>
+            <i class="bover" style="width:${t.bOver.toFixed(2)}%"></i>
+          </div>
+          <div class="rv-tier-legend">
+            <span><i class="b25"></i>≤25 ct (${Math.round(t.b25)}%)</span>
+            <span><i class="b50"></i>25–50 (${Math.round(t.b50)}%)</span>
+            <span><i class="b75"></i>50–75 (${Math.round(t.b75)}%)</span>
+            <span><i class="b100"></i>75–100 (${Math.round(t.b100)}%)</span>
+            <span><i class="bover"></i>&gt;100 ct (${Math.round(t.bOver)}%)</span>
+          </div>
+        </section>`;
+
+        const maxBin = Math.max(1, ...o.histogram.map(b => b.pct));
+        histHtml = `<section class="rv-panel">
+          <div class="rv-panel-head"><h3>音分偏差分布（−150 ~ +150 ct）</h3><small>中心线 = 零偏差</small></div>
+          <div class="rv-hist">${o.histogram.map(b => {
+            const h = Math.max(b.count ? 4 : 0, (b.pct / maxBin) * 100);
+            const cls = Math.abs(b.center) <= 25 ? 'good' : Math.abs(b.center) <= 75 ? 'mid' : 'bad';
+            const lbl = (b.center === -150 || b.center === -100 || b.center === -50 || b.center === 0 || b.center === 50 || b.center === 100 || b.center === 150)
+              ? (b.center > 0 ? '+' + b.center : String(b.center)) : '';
+            return `<div class="rv-hcol" title="${b.center > 0 ? '+' : ''}${b.center} ct · ${b.pct.toFixed(1)}% (${b.count} 帧)"><div class="rv-hbar-wrap"><i class="rv-hbar ${cls}" style="height:${h.toFixed(1)}%"></i></div><span>${lbl}</span></div>`;
+          }).join('')}</div>
+        </section>`;
+
+        zonesHtml = o.zones.length
+          ? `<div class="rv-zones">${o.zones.map(z => {
+              const lvl = z.match == null ? 'none' : rateLevel(z.match);
+              return `<div class="rv-zone-row">
+                <span class="rv-zlabel">${z.label}<small>${note(Math.round(z.low), s.prefs)}–${note(Math.round(z.high), s.prefs)}</small></span>
+                <div class="rv-ztrack"><i class="${lvl}" style="width:${z.match == null ? 0 : z.match.toFixed(1)}%"></i></div>
+                <strong class="rv-score ${lvl}">${z.match == null ? '—' : Math.round(z.match) + '%'}</strong>
+              </div>`;
+            }).join('')}</div>`
+          : '';
+      }
 
       let rangeHtml = '';
       if (res.refRange) {
@@ -6946,97 +7328,271 @@ initMusic();
         </div>`;
       }
 
+      const tagSummaryHtml = res.tagCounts?.length
+        ? `<div class="rv-tag-summary">${res.tagCounts.map(x => `<button class="rv-chip rv-tag-jump" data-tag="${x.tag}">${x.tag} <b>${x.count} 句</b></button>`).join('')}</div>`
+        : '<div class="rv-empty" style="padding:8px 0">整首未触发明显错误标签</div>';
+
       root.innerHTML = `
         ${renderHeader(res.mode, res.shift)}
         ${hint}
         <div class="rv-summary">
           <div class="rv-card"><span>${res.mode === 'dual' ? `±${res.tolerance} ct 命中率` : '±25 ct 稳定率'}</span><strong class="${levelClass}">${o ? Math.round(o.match) + '%' : '—'}</strong><small>${o ? '有效时长 ' + o.seconds.toFixed(1) + ' 秒' + (res.mode === 'dual' && res.ignoreOctave ? '（忽略八度）' : '') : '暂无有效重合音高'}</small></div>
-          <div class="rv-card"><span>平均绝对偏差</span><strong>${o ? Math.round(o.meanAbs) + ' ct' : '—'}</strong><small>${res.mode === 'dual' ? '相对移调后原唱' : '相对最近半音'}</small></div>
-          <div class="rv-card"><span>偏高 / 偏低占比</span><strong>${o ? Math.round(o.sharpPct) + '% / ' + Math.round(o.flatPct) + '%' : '—'}</strong><small>超出容差帧分布</small></div>
+          <div class="rv-card"><span>平均绝对偏差</span><strong>${o ? Math.round(o.meanAbs) + ' ct' : '—'}</strong><small>${o ? '中位偏移 ' + (o.medianBias > 0 ? '+' : '') + Math.round(o.medianBias) + ' ct' : '相对移调后原唱'}</small></div>
+          <div class="rv-card"><span>偏高 / 偏低占比</span><strong>${o ? Math.round(o.sharpPct) + '% / ' + Math.round(o.flatPct) + '%' : '—'}</strong><small>${o ? '整体抖动 σ = ' + Math.round(o.stability) + ' ct' : '超出容差帧分布'}</small></div>
           <div class="rv-card"><span>需重点练习</span><strong class="${res.topIssues.length ? 'warn' : 'good'}">${res.topIssues.length} 句</strong><small>共切分 ${res.phrases.length} 句</small></div>
         </div>
-        ${rangeHtml}
+        ${tiersHtml}
         <div class="rv-grid">
+          ${histHtml}
           <section class="rv-panel">
-            <div class="rv-panel-head"><h3>最需要练的 Top 5 跑调句</h3></div>
-            <div id="rvTop" class="rv-top-list"></div>
-          </section>
-          <section class="rv-panel">
-            <div class="rv-panel-head">
-              <h3 id="rvSelTitle">${selected ? time(selected.start, false) + ' · ' + selected.text : '单句放大对比'}</h3>
-            </div>
-            <div class="rv-canvas-box"><canvas id="rvCanvas"></canvas></div>
-            <div class="rv-practice-bar">
-              <button class="btn primary" id="rvLoopPlay"><i data-i="play"></i>循环练这一句</button>
-              ${res.mode === 'dual' ? `<button class="btn" id="rvListenRef">只听原曲</button><button class="btn" id="rvListenTake">只听自己</button><button class="btn" id="rvListenBoth">合听</button>` : ''}
-              <button class="btn" id="rvSlow" aria-pressed="${slowMode}">0.75× 慢听</button>
-              <button class="btn" id="rvToRoll">看大图</button>
-            </div>
+            <div class="rv-panel-head"><h3>音区准确度与问题汇总</h3></div>
+            ${zonesHtml}
+            ${rangeHtml}
+            ${tagSummaryHtml}
           </section>
         </div>
         <section class="rv-panel">
           <div class="rv-panel-head">
-            <h3>全部逐句音准榜单</h3>
-            <button class="rv-chip" id="rvFilterAll" aria-pressed="${filterMode === 'all'}">全部 (${res.phrases.length})</button>
-            <button class="rv-chip" id="rvFilterBad" aria-pressed="${filterMode === 'bad'}">仅看红黄句</button>
-            <button class="rv-chip" id="rvSortTime" aria-pressed="${sortMode === 'time'}">按时间</button>
-            <button class="rv-chip" id="rvSortBad" aria-pressed="${sortMode === 'bad'}">按严重度</button>
+            <h3>最需要练的 Top 5 跑调句</h3>
+            <button class="rv-chip" id="rvGoPhrases">查看全部逐句精查 →</button>
           </div>
-          <div id="rvAll" class="rv-all-list"></div>
+          <div id="rvTop" class="rv-top-list"></div>
         </section>`;
       drawIcons(root);
       bindHeader(res, lastSheet);
 
+      if ($('rvGoPhrases')) $('rvGoPhrases').onclick = () => { viewTab = 'phrases'; tagFilter = ''; filterMode = 'all'; refresh(); };
+      root.querySelectorAll('.rv-tag-jump').forEach(btn => {
+        btn.onclick = () => {
+          viewTab = 'phrases';
+          filterMode = 'all';
+          tagFilter = btn.dataset.tag || '';
+          refresh();
+        };
+      });
+
       const topEl = $('rvTop');
       if (!res.topIssues.length) topEl.innerHTML = '<div class="rv-empty">整首表现很稳，没有明显跑调句</div>';
-      else topEl.replaceChildren(...res.topIssues.map(p => makeRow(p, p.index === selectedIdx)));
+      else {
+        topEl.replaceChildren(...res.topIssues.map(p => {
+          const row = makeRow(p, p.index === selectedIdx);
+          row.onclick = () => {
+            selectedIdx = p.index;
+            viewTab = 'phrases';
+            refresh();
+            setFloatOpen(true, p.index);
+          };
+          return row;
+        }));
+      }
+    }
+
+    function renderPhrases(res, snap) {
+      const sheet = buildLyricSheet({
+        ref: s.track,
+        take: s.take || null,
+        prefs: s.prefs,
+        lyricLines: snap.lines,
+        lyricDelayMs: snap.delay
+      });
+      lastSheet = sheet;
+
+      const findTokens = p => {
+        if (p.auto || !sheet.rows.length) return null;
+        return sheet.rows.find(r => Math.abs(r.start - p.start) < 0.08) || null;
+      };
 
       let list = res.phrases.slice();
       if (filterMode === 'bad') list = list.filter(p => p.level !== 'green');
+      if (tagFilter) list = list.filter(p => p.tags.includes(tagFilter));
       if (sortMode === 'bad') list.sort((a, b) => b.severity - a.severity);
-      const allEl = $('rvAll');
-      if (!list.length) allEl.innerHTML = '<div class="rv-empty">当前筛选下没有乐句</div>';
-      else allEl.replaceChildren(...list.map(p => makeRow(p, p.index === selectedIdx)));
+      else if (sortMode === 'mean') list.sort((a, b) => b.meanAbs - a.meanAbs);
 
-      drawPhraseCanvas($('rvCanvas'), selected);
+      const tagChips = (res.tagCounts || []).map(x =>
+        `<button class="rv-chip rv-tag-filter" data-tag="${x.tag}" aria-pressed="${tagFilter === x.tag}">${x.tag} (${x.count})</button>`
+      ).join('');
 
-      $('rvFilterAll').onclick = () => { filterMode = 'all'; refresh(); };
-      $('rvFilterBad').onclick = () => { filterMode = 'bad'; refresh(); };
+      root.innerHTML = `
+        ${renderHeader(res.mode, res.shift)}
+        <div class="rv-sheet-tools">
+          <button class="rv-chip" id="rvFilterAll" aria-pressed="${filterMode === 'all' && !tagFilter}">全部 (${res.phrases.length})</button>
+          <button class="rv-chip" id="rvFilterBad" aria-pressed="${filterMode === 'bad'}">仅看红黄句</button>
+          ${tagChips}
+          <span class="rv-spacer"></span>
+          <button class="rv-chip" id="rvSortTime" aria-pressed="${sortMode === 'time'}">按时间</button>
+          <button class="rv-chip" id="rvSortBad" aria-pressed="${sortMode === 'bad'}">按严重度</button>
+          <button class="rv-chip" id="rvSortMean" aria-pressed="${sortMode === 'mean'}">按误差</button>
+        </div>
+        <div id="rvPhraseList" class="rv-phrase-list"></div>`;
+      drawIcons(root);
+      bindHeader(res, sheet);
+
+      $('rvFilterAll').onclick = () => { filterMode = 'all'; tagFilter = ''; refresh(); };
+      $('rvFilterBad').onclick = () => { filterMode = filterMode === 'bad' ? 'all' : 'bad'; refresh(); };
+      root.querySelectorAll('.rv-tag-filter').forEach(btn => {
+        btn.onclick = () => {
+          const tg = btn.dataset.tag || '';
+          tagFilter = tagFilter === tg ? '' : tg;
+          refresh();
+        };
+      });
       $('rvSortTime').onclick = () => { sortMode = 'time'; refresh(); };
       $('rvSortBad').onclick = () => { sortMode = 'bad'; refresh(); };
+      $('rvSortMean').onclick = () => { sortMode = 'mean'; refresh(); };
 
-      $('rvLoopPlay').onclick = () => {
-        if (!selected) return;
-        selectAB(selected.start, selected.end);
-        if (audio.paused) play();
-      };
-      if ($('rvListenRef')) $('rvListenRef').onclick = () => { practice.listen('ref'); if (selected) seek(selected.start); };
-      if ($('rvListenTake')) $('rvListenTake').onclick = () => { practice.listen('take'); if (selected) seek(selected.start); };
-      if ($('rvListenBoth')) $('rvListenBoth').onclick = () => { practice.listen('both'); if (selected) seek(selected.start); };
-      $('rvSlow').onclick = () => {
-        slowMode = !slowMode;
-        setSpeed(slowMode ? 0.75 : 1);
-        $('rvSlow').setAttribute('aria-pressed', slowMode);
-        toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
-      };
-      $('rvToRoll').onclick = () => {
-        showPitch();
-        if (selected) selectAB(selected.start, selected.end);
-      };
+      const listEl = $('rvPhraseList');
+      if (!list.length) {
+        listEl.innerHTML = '<div class="rv-empty">当前筛选下没有乐句</div>';
+        return;
+      }
+      listEl.replaceChildren(...list.map(p => {
+        const card = document.createElement('div');
+        card.className = 'rv-pcard ' + p.level;
+        card.setAttribute('aria-current', p.index === selectedIdx);
+
+        const top = document.createElement('div');
+        top.className = 'rv-pcard-top';
+        const dot = document.createElement('i');
+        dot.className = 'rv-dot ' + p.level;
+        const tm = document.createElement('span');
+        tm.className = 'rv-row-time';
+        tm.textContent = time(p.start, false);
+        const dir = p.bias > 0 ? '偏高 +' : '偏低 ';
+        const stat = document.createElement('span');
+        stat.className = 'rv-pstat';
+        stat.textContent = `${dir}${Math.round(p.bias)} ct · 平均 ${Math.round(p.meanAbs)} ct`;
+        top.append(dot, tm, stat);
+        for (const tg of p.tags) {
+          const chip = document.createElement('span');
+          chip.className = 'rv-tag ' + (p.level === 'red' ? 'bad' : 'warn');
+          chip.textContent = tg;
+          top.append(chip);
+        }
+        const spacer = document.createElement('span');
+        spacer.className = 'rv-spacer';
+        top.append(spacer);
+        const score = document.createElement('strong');
+        score.className = 'rv-score ' + p.level;
+        score.textContent = Math.round(p.match) + '%';
+        top.append(score);
+
+        // Default inline per-character off-pitch highlights (2A).
+        const sheetRow = findTokens(p);
+        const lyricEl = document.createElement('div');
+        lyricEl.className = 'rv-inline-toks';
+        if (sheetRow?.tokens?.length) {
+          for (const tok of sheetRow.tokens) {
+            const sp = document.createElement('span');
+            sp.className = 'rv-itok' + (tok.singable ? '' : ' punct') + (tok.level !== 'none' ? ' ' + tok.level : '');
+            const ch = document.createElement('b');
+            ch.textContent = tok.text;
+            sp.append(ch);
+            if (tok.singable && tok.delta != null && (tok.level === 'warn' || tok.level === 'bad')) {
+              const ct = document.createElement('em');
+              ct.textContent = (tok.delta > 0 ? '+' : '') + tok.delta;
+              sp.append(ct);
+            }
+            if (tok.singable && tok.refMidi > 0) {
+              const refTxt = formatPitch(tok.refMidi, s.prefs, pitchFormat, sheet.keyId);
+              const takeTxt = tok.takeMidi > 0 ? formatPitch(tok.takeMidi, s.prefs, pitchFormat, sheet.keyId) : '—';
+              const dTxt = tok.delta == null ? '' : ` (${tok.delta > 0 ? '+' : ''}${tok.delta} ct)`;
+              sp.title = sheet.mode === 'dual' ? `原唱 ${refTxt} · 我 ${takeTxt}${dTxt}` : `音高 ${refTxt}`;
+            }
+            lyricEl.append(sp);
+          }
+        } else {
+          lyricEl.textContent = p.text;
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'rv-pactions';
+        const mkBtn = (text, title, fn, pressed = null) => {
+          const b = document.createElement('button');
+          b.className = 'rv-mini-act';
+          b.textContent = text;
+          b.title = title;
+          if (pressed != null) b.setAttribute('aria-pressed', pressed);
+          b.onclick = e => { e.stopPropagation(); fn(b); };
+          return b;
+        };
+        const looping = isRowLooping(p.start, p.end);
+        actions.append(
+          mkBtn('浮窗曲线', '弹出可拖动悬浮曲线小窗查看本句滑音与抖动', () => {
+            setFloatOpen(true, p.index);
+            for (const el of listEl.children) el.setAttribute('aria-current', el === card);
+          }),
+          mkBtn(looping ? '循环中' : '循环', '开关本句 A–B 单句循环', btn => {
+            selectedIdx = p.index;
+            if (isRowLooping(p.start, p.end)) {
+              resetAB?.();
+              btn.setAttribute('aria-pressed', false);
+              btn.textContent = '循环';
+            } else {
+              selectAB(p.start, p.end);
+              if (audio.paused) play();
+              btn.setAttribute('aria-pressed', true);
+              btn.textContent = '循环中';
+            }
+            if (floatOpen) renderFloat();
+          }, looping),
+          mkBtn('0.75×', '切换 0.75× 慢速试听本句', btn => {
+            slowMode = !slowMode;
+            setSpeed(slowMode ? 0.75 : 1);
+            btn.setAttribute('aria-pressed', slowMode);
+            toast(slowMode ? '已切换至 0.75× 慢速试听' : '已恢复 1.0× 常速');
+            if (floatOpen) renderFloat();
+          }, slowMode),
+          mkBtn('看大图', '跳转到音高分析大图并框选本句', () => {
+            showPitch();
+            selectAB(p.start, p.end);
+          })
+        );
+
+        card.append(top, lyricEl, actions);
+        card.onclick = () => {
+          selectedIdx = p.index;
+          resetAB?.();
+          seek(p.start);
+          if (audio.paused) play();
+          for (const el of listEl.children) el.setAttribute('aria-current', el === card);
+          if (floatOpen) renderFloat();
+        };
+        return card;
+      }));
+    }
+
+    function refresh() {
+      if (!s.track) {
+        root.innerHTML = '<div class="rv-empty">请先导入歌曲或录音</div>';
+        return;
+      }
+      const snap = lyrics.snapshot();
+      const res = ReviewEngine.analyze({
+        ref: s.track,
+        take: s.take || null,
+        lyricLines: snap.lines,
+        lyricDelayMs: snap.delay,
+        prefs: s.prefs
+      });
+      lastResult = res;
+      if (selectedIdx >= res.phrases.length) selectedIdx = 0;
+      if (!root.hidden) {
+        if (viewTab === 'sheet') renderSheet(snap);
+        else if (viewTab === 'phrases') renderPhrases(res, snap);
+        else renderOverview(res);
+      }
+      if (floatOpen) renderFloat();
     }
 
     function tick() {
+      if (floatOpen) renderFloat();
       if (root.hidden) return;
       if (viewTab === 'sheet') {
         highlightPlaying();
-        return;
       }
-      if (!lastResult) return;
-      const selected = lastResult.phrases[selectedIdx];
-      if (selected) drawPhraseCanvas($('rvCanvas'), selected);
     }
 
-    return { refresh, tick, syncPrefs };
+    return { refresh, tick, syncPrefs, isFloatOpen: () => floatOpen };
   };
 })();
 
@@ -8955,12 +9511,12 @@ if(typeof module!=='undefined')module.exports=filmProject;
   }
   applyDisplayPrefs();
   syncMdxConfig();
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden)review.refresh()}});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
-    onChange:()=>{if(!$('review').hidden)review.refresh()},
+    onChange:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
@@ -9148,8 +9704,8 @@ if(typeof module!=='undefined')module.exports=filmProject;
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
       if(!$('insights').hidden) insights.tick(s.t);
-      if(!$('review').hidden) review.tick();
     } else if(plot.clientWidth) updatePitch(Roll.draw(plot,s));
+    if(!$('review').hidden || review.isFloatOpen?.()) review.tick();
     if (!s.live) {
       lyrics.tick(s.t);
       Roll.waveform(wave,s,editor.hidden);
@@ -9642,7 +10198,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
       practice.refresh();
       s.camera=null;
       if(!$('insights').hidden) insights.load(s.track,s.prefs);
-      if(!$('review').hidden) review.refresh();
+      if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
       describe();render();videoWorkspace.refresh();
     }
     if(promptModel) studio.offerDownload();
@@ -9724,7 +10280,7 @@ if(typeof module!=='undefined')module.exports=filmProject;
       practice.refresh();
       s.camera=null;
       if(!$('insights').hidden) insights.load(s.track,s.prefs);
-      if(!$('review').hidden) review.refresh();
+      if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
       describe();render();videoWorkspace.refresh();dialog.close();
     };
   };

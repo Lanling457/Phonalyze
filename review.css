@@ -355,3 +355,138 @@
 .rv-tok.bad { background:#ff6b7a29; box-shadow:inset 0 0 0 1px #ff6b7a55 }
 .rv-tok.bad .t-take,.rv-tok.bad .t-ct { color:#ffa4ad }
 .rv-tok.high .t-ref { color:#ffbe55 }
+
+/* v1.5.0: Whole-song analytics, inline per-char phrases (2A) & floating curve */
+.rv-float-toggle[aria-pressed=true] { background:#5cead724; border-color:#5cead788; color:#9af8ea }
+.rv-tiers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.rv-tier { padding:10px 12px; border-radius:10px; background:#1b1c2a; border:1px solid #2b2d3f }
+.rv-tier .lb { display:block; font-size:12px; color:#a4a6bc }
+.rv-tier strong { display:block; margin-top:4px; font:700 22px/1.2 var(--num) }
+.rv-tier strong.t1 { color:#66f8dc }
+.rv-tier strong.t2 { color:#9edcb5 }
+.rv-tier strong.t3 { color:#ffd384 }
+.rv-tier strong.t4 { color:#ff8e99 }
+.rv-tier-bar { display:flex; height:12px; border-radius:999px; overflow:hidden; background:#232433; gap:1px }
+.rv-tier-bar i { display:block; height:100%; min-width:0 }
+.b25 { background:#5cead7 }
+.b50 { background:#7ad19b }
+.b75 { background:#ffcb6b }
+.b100 { background:#ff986b }
+.bover { background:#ff5d70 }
+.rv-tier-legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:11px; color:#a9abc0 }
+.rv-tier-legend span { display:inline-flex; align-items:center; gap:5px }
+.rv-tier-legend i { display:inline-block; width:9px; height:9px; border-radius:2px }
+
+.rv-hist { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:5px; height:146px; align-items:stretch; padding-top:6px }
+.rv-hcol { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0 }
+.rv-hbar-wrap { flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:1px solid #35374a }
+.rv-hbar { display:block; width:72%; max-width:22px; border-radius:4px 4px 0 0; min-height:0 }
+.rv-hbar.good { background:#5cead7 }
+.rv-hbar.mid { background:#ffcb6b }
+.rv-hbar.bad { background:#ff6b7a }
+.rv-hcol span { font:10px var(--num); color:#9698b0; height:14px; white-space:nowrap }
+
+.rv-zones { display:flex; flex-direction:column; gap:8px }
+.rv-zone-row { display:grid; grid-template-columns:96px minmax(0,1fr) 44px; align-items:center; gap:10px; font-size:12px }
+.rv-zlabel { color:#d2d3e6; display:flex; flex-direction:column; line-height:1.25 }
+.rv-zlabel small { color:#8f92a8; font:11px Consolas,monospace }
+.rv-ztrack { height:10px; border-radius:999px; background:#232433; overflow:hidden }
+.rv-ztrack i { display:block; height:100%; border-radius:999px }
+.rv-ztrack i.green { background:#5cead7 }
+.rv-ztrack i.yellow { background:#ffcb6b }
+.rv-ztrack i.red { background:#ff6b7a }
+.rv-tag-summary { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px }
+.rv-tag-jump b { color:#ffd89e; margin-left:3px; font-weight:600 }
+
+.rv-phrase-list { display:flex; flex-direction:column; gap:9px; overflow:auto; padding-right:4px; position:relative }
+@media (min-width:761px) {
+  .rv-phrase-list { flex:1 1 0; min-height:120px }
+}
+.rv-pcard {
+  padding:11px 14px;
+  border-radius:11px;
+  border:1px solid #2b2c3b;
+  border-left:4px solid #4a4d66;
+  background:#161724;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  cursor:pointer;
+  transition:border-color .14s, background .14s;
+}
+.rv-pcard.green { border-left-color:#5cead7 }
+.rv-pcard.yellow { border-left-color:#ffcb6b }
+.rv-pcard.red { border-left-color:#ff6b7a }
+.rv-pcard:hover { background:#1d1f30; border-color:#4b476b }
+.rv-pcard[aria-current=true] { background:#231f37; border-color:#b59bff }
+.rv-pcard-top { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:12px }
+.rv-pcard-top .rv-dot { margin-top:0 }
+.rv-pstat { color:#a8abc0 }
+.rv-inline-toks { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 3px; font-size:16px; color:var(--fg); line-height:1.3 }
+.rv-itok { display:inline-flex; flex-direction:column; align-items:center; padding:2px 4px; border-radius:6px; min-width:26px }
+.rv-itok.punct { min-width:10px; padding-inline:1px }
+.rv-itok b { font-weight:600; font-size:16px }
+.rv-itok em { font:10px/1.15 Consolas,monospace; font-style:normal; margin-top:1px }
+.rv-itok.good b { color:#d9fff8 }
+.rv-itok.warn { background:#ffcb6b26; color:#ffe0a3 }
+.rv-itok.warn em { color:#ffd384 }
+.rv-itok.bad { background:#ff6b7a30; box-shadow:inset 0 0 0 1px #ff6b7a66; color:#ffc0c7 }
+.rv-itok.bad em { color:#ff9ea7 }
+.rv-pactions { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.rv-mini-act {
+  height:23px;
+  padding:0 9px;
+  font-size:11px;
+  border-radius:6px;
+  border:1px solid #3c3e52;
+  background:#ffffff08;
+  color:#d2d4e6;
+}
+.rv-mini-act:hover { background:#b59bff28; border-color:#b59bff; color:#fff }
+.rv-mini-act[aria-pressed=true] { background:#b59bff33; border-color:#b59bff; color:#f2eaff; font-weight:600 }
+
+#rvFloat {
+  position:fixed;
+  z-index:15;
+  width:min(470px,92vw);
+  border-radius:14px;
+  border:1px solid #4d456f;
+  background:linear-gradient(155deg,#1f1d30f5,#141520f5);
+  box-shadow:0 18px 50px #0009, 0 0 0 1px #ffffff08 inset;
+  backdrop-filter:blur(8px);
+  overflow:hidden;
+}
+.rv-float-head {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 10px 8px 12px;
+  border-bottom:1px solid #ffffff12;
+  cursor:grab;
+  background:#26233a;
+}
+.rv-float-head:active { cursor:grabbing }
+.rv-float-head strong {
+  flex:1;
+  min-width:0;
+  font-size:12px;
+  color:#efeaff;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.rv-float-btn {
+  height:23px;
+  padding:0 8px;
+  border-radius:6px;
+  font-size:11px;
+  border:1px solid #ffffff1a;
+  background:#ffffff08;
+  color:#d7d8ea;
+}
+.rv-float-btn:hover { background:#ffffff18; color:#fff }
+.rv-float-btn[aria-pressed=true] { background:#5cead728; border-color:#5cead788; color:#a4f9ec }
+.rv-float-body { padding:8px 10px 10px; display:flex; flex-direction:column; gap:8px }
+.rv-float-canvas { position:relative; height:178px; border-radius:9px; border:1px solid #2b2c3b; background:#0f1018; overflow:hidden }
+.rv-float-canvas canvas { position:absolute; inset:0; width:100%; height:100% }
+.rv-float-bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px }

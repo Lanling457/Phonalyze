@@ -194,3 +194,34 @@ test('autoAlignLyrics recovers shifted offset, slight tempo drift, and intro-les
   assert.ok(res2.improved);
   assert.ok(Math.abs(res2.offsetMs + 23000) <= 700, 'offsetMs=' + res2.offsetMs);
 });
+
+test('analyze computes multi-tier accuracy, histogram, zones, bias, stability and tagCounts', () => {
+  // 3 phrases at different pitches: low (55), mid (64), high (74)
+  const ref = makeTrack(9, t => (t < 3 ? 55 : t < 6 ? 64 : 74));
+  // low: +15 ct (<=25), mid: +60 ct (50..75), high: -120 ct (>100)
+  const take = makeTrack(9, t => (t < 3 ? 55.15 : t < 6 ? 64.6 : 72.8));
+  take.offset = 0;
+  take.shift = 0;
+  const lines = [
+    { start: 0, end: 3000, text: '低音句' },
+    { start: 3000, end: 6000, text: '中音句' },
+    { start: 6000, end: 9000, text: '高音句' }
+  ];
+  const res = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 50 } });
+  const o = res.overall;
+  assert.ok(o);
+  assert.ok(o.tiers.t25 > 30 && o.tiers.t25 < 37);
+  assert.ok(o.tiers.t75 > 63 && o.tiers.t75 < 70);
+  assert.ok(o.tiers.over100 > 30 && o.tiers.over100 < 37);
+  const tierSum = o.tiers.b25 + o.tiers.b50 + o.tiers.b75 + o.tiers.b100 + o.tiers.bOver;
+  assert.ok(Math.abs(tierSum - 100) < 0.01);
+  assert.equal(o.histogram.length, 13);
+  const histSum = o.histogram.reduce((a, b) => a + b.count, 0);
+  assert.equal(histSum, o.count);
+  assert.equal(o.zones.length, 3);
+  assert.ok(o.zones[0].match > 95);
+  assert.ok(o.zones[2].match < 5);
+  assert.ok(Number.isFinite(o.medianBias) && Number.isFinite(o.stability) && o.stability > 0);
+  assert.ok(res.tagCounts.length >= 1);
+  assert.ok(res.tagCounts.some(x => x.tag === '整体偏低'));
+});
