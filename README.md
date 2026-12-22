@@ -3,8 +3,8 @@
 在 Windows 上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。本仓库基于 [`lululu0515/Phonalyze`](https://github.com/lululu0515/Phonalyze)（MIT 许可）二次开发，**完整保留全部原有功能**（人声分离、音高曲线、同步歌词、曲库、音域统计、节拍器、调性、视频制作导出 MP4 等），并针对 **「网上音乐视频人声音高分析」** 与 **「KTV 带伴奏唱歌复盘」** 两大场景新增了在线原唱搜索、KTV 一键预设、升/降 Key 移调对比、双源在线搜歌词以及独立的 **「演唱复盘 / 歌词音高谱」** 工作区。
 
 - **本分支下载（KTV 练唱与人声复盘 · Windows x64 便携版）**：
-  - **[完整开箱版 ZIP（含 AI 模型，解压即用，推荐）](https://github.com/Lanling457/Phonalyze/releases/download/v1.4.5/Phonalyze-v1.4.5-Windows-x64-Full.zip)** —— 已内置 AI 人声分离模型（`UVR-MDX-NET-Voc_FT.onnx`）、DirectML GPU 运行库、网易云在线搜词与 B站搜索，**无需联网下载模型**。
-  - **[精简便携版 ZIP（不含 AI 模型，约 7.6 MB）](https://github.com/Lanling457/Phonalyze/releases/download/v1.4.5/Phonalyze-v1.4.5-Windows-x64.zip)** —— 首次使用 AI 分离时在软件内一键下载模型（也可[手动下载模型](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)放入 `models\` 目录）。
+  - **[完整开箱版 ZIP（含 AI 模型，解压即用，推荐）](https://github.com/Lanling457/Phonalyze/releases/download/v1.5.0/Phonalyze-v1.5.0-Windows-x64-Full.zip)** —— 已内置 AI 人声分离模型（`UVR-MDX-NET-Voc_FT.onnx`）、DirectML GPU 运行库、网易云在线搜词与 B站搜索，**无需联网下载模型**。
+  - **[精简便携版 ZIP（不含 AI 模型，约 7.6 MB）](https://github.com/Lanling457/Phonalyze/releases/download/v1.5.0/Phonalyze-v1.5.0-Windows-x64.zip)** —— 首次使用 AI 分离时在软件内一键下载模型（也可[手动下载模型](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)放入 `models\` 目录）。
   - [查看全部版本（Releases）](https://github.com/Lanling457/Phonalyze/releases/latest)
 - **上游原版下载（`lululu0515/Phonalyze`，不含上述新增功能）**：[原版 Windows x64 安装版](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe)　·　[原版便携 ZIP](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip)
 
@@ -41,8 +41,9 @@
    点击顶栏 **「在线原唱」**，软件会自动从你的文件名猜歌名。默认勾选 **「作为参考原唱，并与当前录音自动开启双轨对比」**；搜到原唱后点 **「提取分析」**（同时自动停止剩余搜索），分析完成即自动完成时间对齐和 **升/降 Key 匹配**。
 4. **一键挂歌词并逐句找错**  
    切到顶栏 **「演唱复盘」** → 点 **「在线搜歌词」**（自动提取 `《歌名》` 并并行搜索网易云 + LRCLIB）→ 挂载同步 LRC。
-   - 在 **「跑调诊断」** 页：直接看 **Top 5 最需要练的跑调句** 与错误原因（`整体偏高` / `整体偏低` / `尾音掉音` / `高音吃力` / `音高抖动` / `疑似八度跳变`），点击任意一句即可放大双轨曲线并 **A–B 循环 + `0.75×` 慢听**。
-   - 在 **「歌词音高谱」** 页：一屏扫完全曲每个字的音高对照，可切换 **音名 / 首调简谱**，并导出 **TXT / 长图 PNG** 保存备练。
+   - 在 **「整曲总览」** 页：查看 **`±25 / ±50 / ±75 / >100 ct`** 多档精度阶梯命中率、偏差分布直方图、低/中/高音区准确度、问题标签汇总与 **Top 5 跑调句**。
+   - 在 **「逐句精查」** 页：整屏浏览逐句榜单（**默认逐字高亮跑调字**），按红黄句或错误标签筛选；点击 **`浮窗曲线`** 可弹出跨页签可拖动小窗，一边看歌词一边盯滑音和尾音。
+   - 在 **「歌词音高谱」** 页：一屏扫完全曲每个字的音高对照，可切换 **音名 / 首调简谱**、点击顺序跟随播放、一键 **「自动对齐」/「对齐到此」**，并导出 **TXT / 长图 PNG** 保存备练。
 
 ![演唱复盘独立界面：整首总览、Top 5 跑调诊断与单句放大对比](assets/review.png)
 
