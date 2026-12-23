@@ -113,8 +113,12 @@
       $('art').replaceChildren(img);
       summary.style.setProperty('--scape','url("'+track.cover+'")');
     }else summary.style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
-    const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?'AI 人声':'快速人声'):track.channels>1?'立体声':'单声道'];
-    $('meta').title=track.elapsed!=null?'Rust 本地分析耗时 '+(track.elapsed/1000).toFixed(2)+' 秒':'';
+    const mdxLabel=track.mdxBackend?.startsWith('DirectML')?'AI 人声 · GPU':track.mdxBackend?.startsWith('CPU')?'AI 人声 · CPU':'AI 人声';
+    const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?mdxLabel:'快速人声'):track.channels>1?'立体声':'单声道'];
+    const parts=[];
+    if(track.elapsed!=null) parts.push('Rust 本地分析耗时 '+(track.elapsed/1000).toFixed(2)+' 秒');
+    if(track.mode==='mdx' && track.mdxBackend) parts.push(track.mdxBackend);
+    $('meta').title=parts.join(' · ');
     $('meta').replaceChildren();
     fields.forEach((field,i)=>{
       if (i) $('meta').append(document.createElement('i'));
@@ -679,8 +683,19 @@
     render();
   };
   $('minConfidence').onchange=savePrefs;
+  const mdxDeviceKey='phonalyze-mdx-device';
+  const isWinDesktop=window.phonalyzeDesktop?.platform==='windows';
+  let mdxDevicePref=-2;
+  if(isWinDesktop){
+    try{
+      const saved=parseInt(localStorage.getItem(mdxDeviceKey),10);
+      if(Number.isFinite(saved)&&saved>=-2) mdxDevicePref=saved;
+    }catch{}
+    fetch('/engine/mdx/config',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({pref:mdxDevicePref})}).catch(()=>{});
+  }
   $('settings').onclick=()=>{
     showDialog('分析设置',$('preferences').innerHTML);
+    let pendingDevice=mdxDevicePref;
     function fill(p) {
       $('tuning').value=p.tuning+' Hz';
       $('notation').value=p.notation;
@@ -689,14 +704,42 @@
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
+      if($('mdxDevice')){
+        const val=String(pendingDevice);
+        if(Array.from($('mdxDevice').options).some(o=>o.value===val)) $('mdxDevice').value=val;
+      }
     }
     fill(s.prefs);
-    $('reset').onclick=()=>fill(defaults);
+    if(isWinDesktop && $('mdxDeviceRow') && $('mdxDevice')){
+      $('mdxDeviceRow').hidden=false;
+      const sel=$('mdxDevice');
+      fetch('/engine/mdx/devices',{headers:{'X-Phonalyze':'1'}}).then(r=>r.ok?r.json():null).then(info=>{
+        if(!info || !document.body.contains(sel)) return;
+        const keep=String(pendingDevice);
+        sel.replaceChildren();
+        sel.add(new Option('自动（独显优先）','-2'));
+        for(const g of (info.gpus||[])){
+          const mem=g.vram_mb>=1024?(g.vram_mb/1024).toFixed(1)+' GB':g.vram_mb+' MB';
+          sel.add(new Option(g.name+' ('+mem+')',String(g.id)));
+        }
+        sel.add(new Option('仅 CPU（兼容模式）','-1'));
+        sel.value=Array.from(sel.options).some(o=>o.value===keep)?keep:'-2';
+      }).catch(()=>{});
+    }
+    $('reset').onclick=()=>{pendingDevice=-2;fill(defaults)};
     $('apply').onclick=()=>{
       s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
                smoothing:+$('smoothing').value,labels:$('labels').checked,
                energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
       savePrefs();
+      if(isWinDesktop && $('mdxDevice')){
+        const next=parseInt($('mdxDevice').value,10);
+        if(Number.isFinite(next)){
+          mdxDevicePref=next;
+          try{localStorage.setItem(mdxDeviceKey,String(next))}catch{}
+          fetch('/engine/mdx/config',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({pref:next})}).catch(()=>{});
+        }
+      }
       prepareSong(s.track);
       practice.refresh();
       s.camera=null;

@@ -27,7 +27,7 @@
     const size=new DataView(body).getUint32(0,true);
     const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
     const voice=info.has_voice?new Float32Array(body,4+size):null;
-    return {chroma:info.chroma,frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+    return {chroma:info.chroma,frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms,mdxBackend:info.mdx_backend||''};
   }
   let modelReady=!!native?.mdx,installing=false;
   const modes={mdx:'AI 人声分离',dsp:'快速分离',dry:'原音分析',web:'原音分析'};

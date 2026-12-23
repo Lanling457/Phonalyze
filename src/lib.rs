@@ -13,6 +13,8 @@ struct ResultInfo {
     hop: f64,
     elapsed_ms: u128,
     has_voice: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mdx_backend: Option<String>,
 }
 
 /// The UI sends planar little-endian PCM directly, never base64. Return
@@ -80,6 +82,9 @@ pub fn process(
         hop: pitch::HOP,
         elapsed_ms: start.elapsed().as_millis(),
         has_voice: mode != "dry",
+        mdx_backend: (mode == "mdx")
+            .then(mdx::last_backend)
+            .filter(|s| !s.is_empty()),
     };
     let mut out = vec![0; 4];
     serde_json::to_writer(&mut out, &info).map_err(|e| e.to_string())?;

@@ -1532,6 +1532,7 @@ body.film-expanded .film-stage { background:var(--black); padding:0 }
     <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
     <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
     <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
+    <label class="pref" id="mdxDeviceRow" hidden>AI 加速设备 <select id="mdxDevice"><option value="-2">自动（独显优先）</option><option value="-1">仅 CPU（兼容模式）</option></select></label>
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
   </template>
   <template id="instructions">
@@ -3994,7 +3995,7 @@ initMusic();
     const size=new DataView(body).getUint32(0,true);
     const info=JSON.parse(new TextDecoder().decode(new Uint8Array(body,4,size)));
     const voice=info.has_voice?new Float32Array(body,4+size):null;
-    return {chroma:info.chroma,frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms};
+    return {chroma:info.chroma,frames:info.frames,hop:info.hop,voice,elapsed:info.elapsed_ms,mdxBackend:info.mdx_backend||''};
   }
   let modelReady=!!native?.mdx,installing=false;
   const modes={mdx:'AI 人声分离',dsp:'快速分离',dry:'原音分析',web:'原音分析'};
@@ -6916,8 +6917,12 @@ if(typeof module!=='undefined')module.exports=filmProject;
       $('art').replaceChildren(img);
       summary.style.setProperty('--scape','url("'+track.cover+'")');
     }else summary.style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
-    const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?'AI 人声':'快速人声'):track.channels>1?'立体声':'单声道'];
-    $('meta').title=track.elapsed!=null?'Rust 本地分析耗时 '+(track.elapsed/1000).toFixed(2)+' 秒':'';
+    const mdxLabel=track.mdxBackend?.startsWith('DirectML')?'AI 人声 · GPU':track.mdxBackend?.startsWith('CPU')?'AI 人声 · CPU':'AI 人声';
+    const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?mdxLabel:'快速人声'):track.channels>1?'立体声':'单声道'];
+    const parts=[];
+    if(track.elapsed!=null) parts.push('Rust 本地分析耗时 '+(track.elapsed/1000).toFixed(2)+' 秒');
+    if(track.mode==='mdx' && track.mdxBackend) parts.push(track.mdxBackend);
+    $('meta').title=parts.join(' · ');
     $('meta').replaceChildren();
     fields.forEach((field,i)=>{
       if (i) $('meta').append(document.createElement('i'));
@@ -7482,8 +7487,19 @@ if(typeof module!=='undefined')module.exports=filmProject;
     render();
   };
   $('minConfidence').onchange=savePrefs;
+  const mdxDeviceKey='phonalyze-mdx-device';
+  const isWinDesktop=window.phonalyzeDesktop?.platform==='windows';
+  let mdxDevicePref=-2;
+  if(isWinDesktop){
+    try{
+      const saved=parseInt(localStorage.getItem(mdxDeviceKey),10);
+      if(Number.isFinite(saved)&&saved>=-2) mdxDevicePref=saved;
+    }catch{}
+    fetch('/engine/mdx/config',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({pref:mdxDevicePref})}).catch(()=>{});
+  }
   $('settings').onclick=()=>{
     showDialog('分析设置',$('preferences').innerHTML);
+    let pendingDevice=mdxDevicePref;
     function fill(p) {
       $('tuning').value=p.tuning+' Hz';
       $('notation').value=p.notation;
@@ -7492,14 +7508,42 @@ if(typeof module!=='undefined')module.exports=filmProject;
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
+      if($('mdxDevice')){
+        const val=String(pendingDevice);
+        if(Array.from($('mdxDevice').options).some(o=>o.value===val)) $('mdxDevice').value=val;
+      }
     }
     fill(s.prefs);
-    $('reset').onclick=()=>fill(defaults);
+    if(isWinDesktop && $('mdxDeviceRow') && $('mdxDevice')){
+      $('mdxDeviceRow').hidden=false;
+      const sel=$('mdxDevice');
+      fetch('/engine/mdx/devices',{headers:{'X-Phonalyze':'1'}}).then(r=>r.ok?r.json():null).then(info=>{
+        if(!info || !document.body.contains(sel)) return;
+        const keep=String(pendingDevice);
+        sel.replaceChildren();
+        sel.add(new Option('自动（独显优先）','-2'));
+        for(const g of (info.gpus||[])){
+          const mem=g.vram_mb>=1024?(g.vram_mb/1024).toFixed(1)+' GB':g.vram_mb+' MB';
+          sel.add(new Option(g.name+' ('+mem+')',String(g.id)));
+        }
+        sel.add(new Option('仅 CPU（兼容模式）','-1'));
+        sel.value=Array.from(sel.options).some(o=>o.value===keep)?keep:'-2';
+      }).catch(()=>{});
+    }
+    $('reset').onclick=()=>{pendingDevice=-2;fill(defaults)};
     $('apply').onclick=()=>{
       s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
                smoothing:+$('smoothing').value,labels:$('labels').checked,
                energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
       savePrefs();
+      if(isWinDesktop && $('mdxDevice')){
+        const next=parseInt($('mdxDevice').value,10);
+        if(Number.isFinite(next)){
+          mdxDevicePref=next;
+          try{localStorage.setItem(mdxDeviceKey,String(next))}catch{}
+          fetch('/engine/mdx/config',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({pref:next})}).catch(()=>{});
+        }
+      }
       prepareSong(s.track);
       practice.refresh();
       s.camera=null;
