@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phonalyze · 音高工作台</title>
+<meta name="description" content="在 Windows 与 macOS 上本地分析人声音高、分离人声与伴奏、显示同步歌词并一键生成音乐分析视频。无需账号，音频不上传。">
+<style>
+:root{
+  --bg:#120e1f; --bg2:#1a1530; --card:#211a3a; --line:#342b55;
+  --text:#ece9f8; --muted:#a9a2c7; --mint:#5eead4; --violet:#c4b5fd; --rose:#f9a8d4;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1000px 600px at 80% -10%,#2e2355 0%,transparent 60%),var(--bg);
+  color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--mint);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:20px;letter-spacing:.02em;color:var(--text)}
+.brand span{color:var(--mint)}
+.links{display:flex;gap:20px;font-size:14px;flex-wrap:wrap}
+.links a{color:var(--muted)}
+.links a:hover{color:var(--text)}
+header{padding:72px 0 56px;text-align:center}
+.badge{display:inline-block;padding:4px 14px;border:1px solid var(--line);border-radius:999px;color:var(--violet);font-size:13px;background:#ffffff08}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.15;margin:22px 0 14px}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{max-width:720px;margin:0 auto 30px;color:var(--muted);font-size:18px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--text);background:var(--card);transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);border-color:var(--violet);text-decoration:none}
+.btn.primary{background:linear-gradient(135deg,var(--mint),#38bdf8);color:#0b1720;border:none}
+.note{margin-top:18px;color:var(--muted);font-size:13px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+h2{font-size:26px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.card .k{display:inline-block;width:30px;height:30px;line-height:30px;text-align:center;border-radius:8px;background:#ffffff10;color:var(--mint);margin-bottom:12px;font-size:15px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{padding:14px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--violet);font-weight:600;background:#ffffff06}
+tr:last-child td{border-bottom:none}
+code{background:#ffffff10;padding:2px 6px;border-radius:5px;font-size:13px;color:var(--mint)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:0 0 16px 42px;color:var(--muted)}
+.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:#ffffff10;color:var(--mint);font-weight:700;font-size:13px}
+.steps strong{color:var(--text)}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+footer p{margin:6px 0}
+@media(max-width:600px){header{padding:48px 0 36px}th,td{display:block;width:100%}th{padding-bottom:4px;border:none}td{padding-top:4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="brand">◈ Phonalyze <span>音高工作台</span></div>
+  <div class="links">
+    <a href="#download">下载</a>
+    <a href="#features">功能</a>
+    <a href="#model">AI 模型</a>
+    <a href="https://github.com/lululu0515/Phonalyze#readme">使用说明</a>
+    <a href="https://github.com/lululu0515/Phonalyze">GitHub</a>
+  </div>
+</nav>
+
+<header>
+  <span class="badge">Windows x64 · macOS Apple Silicon · 本地运行 · 免费开源</span>
+  <h1>听清每一个音，<em>从起音到落点</em></h1>
+  <p class="lead">Phonalyze 把人声分离、音高曲线、同步歌词与片段循环放在同一条时间轴上，还能一键生成音乐分析视频。Rust 引擎在本机处理音频，无需注册账号，音频不上传。</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe">下载 Windows 安装版</a>
+    <a class="btn" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip">便携 ZIP</a>
+    <a class="btn" href="https://github.com/lululu0515/Phonalyze/releases/latest">macOS 与全部版本</a>
+  </div>
+  <p class="note">最新版本 v1.5.0 · 校验值见 <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+</header>
+
+<section id="features">
+  <h2>功能一览</h2>
+  <p class="sub">为练唱、听辨和音乐分析设计的一站式桌面工具</p>
+  <div class="grid">
+    <div class="card"><div class="k">♪</div><h3>音高曲线与音符</h3><p>连续基频轨迹、近似半音块、音分偏差与全曲音域；滚轮缩放、波形定位、A–B 循环与 0.5–2 倍速回放。</p></div>
+    <div class="card"><div class="k">◐</div><h3>人声分离</h3><p>本地 AI 人声分离、快速分离、原音分析三种模式；可试听原曲、人声与伴奏，并导出分轨 WAV。</p></div>
+    <div class="card"><div class="k">▤</div><h3>同步歌词与封面</h3><p>自动读取 MP3 内嵌封面与同步歌词，支持 LRC / 增强 LRC / SRT / TXT，可逐行打点与微调同步。</p></div>
+    <div class="card"><div class="k">▶</div><h3>一键生成分析视频</h3><p>横屏或竖屏 MP4，自动带上音高曲线、频谱、封面、同步歌词与音轨，本机后台渲染，无需 FFmpeg。</p></div>
+    <div class="card"><div class="k">◈</div><h3>四套主题与封面取色</h3><p>星夜紫、冰川白、专业黑、霓虹樱，另可从当前歌曲封面提取主色，自定义曲线颜色。</p></div>
+    <div class="card"><div class="k">◎</div><h3>练习与对比</h3><p>双轨演唱对比、实时跟唱、节拍器、调性与转调检测、音域统计，支持 PNG / CSV / MIDI / WAV 导出。</p></div>
+  </div>
+</section>
+
+<section id="download">
+  <h2>下载与安装</h2>
+  <p class="sub">全部文件托管在 GitHub Releases，可直接核对 SHA-256</p>
+  <table>
+    <thead><tr><th>系统</th><th>获取方式</th></tr></thead>
+    <tbody>
+      <tr><td>Windows 10 / 11（x64）</td><td>运行 <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe">Phonalyze-Setup-x64.exe</a> 安装，或解压 <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip">Phonalyze-Windows-x64.zip</a> 后打开 <code>Phonalyze.exe</code>。需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2</a>。</td></tr>
+      <tr><td>macOS 14+（Apple Silicon）</td><td>在 <a href="https://github.com/lululu0515/Phonalyze/releases/latest">发布页</a> 下载 <code>Phonalyze-macOS-arm64.dmg</code>，将 <code>Phonalyze.app</code> 拖入「应用程序」。默认本地签名，未经 Apple 公证。</td></tr>
+    </tbody>
+  </table>
+  <p class="note">发布包均不包含 AI 模型；安装后可在应用内一键下载，或按下方说明手动放置。</p>
+</section>
+
+<section id="model">
+  <h2>AI 人声分离模型（可选）</h2>
+  <p class="sub">约 67 MB，只需安装一次，之后完全离线使用</p>
+  <ol class="steps">
+    <li><strong>下载：</strong>从 <a href="https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx">项目 Releases</a> 获取 <code>UVR-MDX-NET-Voc_FT.onnx</code>（也可在应用内点「下载并启用」自动安装）。</li>
+    <li><strong>放到模型目录：</strong>Windows 安装版放 <code>%LOCALAPPDATA%\Programs\Phonalyze\models</code>；便携版放与 <code>Phonalyze.exe</code> 同级的 <code>models</code> 文件夹；macOS 放 <code>~/Library/Application Support/Phonalyze/models</code>。目录不存在请先创建，文件名保持不变。</li>
+    <li><strong>重启并启用：</strong>重启应用，顶栏选择「AI 人声分离」，重新导入原曲即可。校验值：<code>534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111</code>。</li>
+  </ol>
+</section>
+
+<footer>
+  <p>Phonalyze 原创代码、图形与示例采用 <a href="https://github.com/lululu0515/Phonalyze/blob/main/LICENSE">MIT 许可</a>。完整文档与构建说明见 <a href="https://github.com/lululu0515/Phonalyze#readme">README</a>。</p>
+  <p>人声分离模型来自 <a href="https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models">UVR 模型仓库</a>，使用与再分发请遵守其发布方条款。</p>
+</footer>
+</div>
+</body>
+</html>
