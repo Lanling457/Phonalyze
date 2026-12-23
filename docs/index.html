@@ -1,125 +1,1135 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" data-theme="midnight">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phonalyze · 音高工作台</title>
-<meta name="description" content="在 Windows 与 macOS 上本地分析人声音高、分离人声与伴奏、显示同步歌词并一键生成音乐分析视频。无需账号，音频不上传。">
-<style>
-:root{
-  --bg:#120e1f; --bg2:#1a1530; --card:#211a3a; --line:#342b55;
-  --text:#ece9f8; --muted:#a9a2c7; --mint:#5eead4; --violet:#c4b5fd; --rose:#f9a8d4;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:radial-gradient(1000px 600px at 80% -10%,#2e2355 0%,transparent 60%),var(--bg);
-  color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-a{color:var(--mint);text-decoration:none}
-a:hover{text-decoration:underline}
-.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
-.brand{font-weight:700;font-size:20px;letter-spacing:.02em;color:var(--text)}
-.brand span{color:var(--mint)}
-.links{display:flex;gap:20px;font-size:14px;flex-wrap:wrap}
-.links a{color:var(--muted)}
-.links a:hover{color:var(--text)}
-header{padding:72px 0 56px;text-align:center}
-.badge{display:inline-block;padding:4px 14px;border:1px solid var(--line);border-radius:999px;color:var(--violet);font-size:13px;background:#ffffff08}
-h1{font-size:clamp(34px,6vw,58px);line-height:1.15;margin:22px 0 14px}
-h1 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{max-width:720px;margin:0 auto 30px;color:var(--muted);font-size:18px}
-.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--text);background:var(--card);transition:transform .15s,border-color .15s}
-.btn:hover{transform:translateY(-2px);border-color:var(--violet);text-decoration:none}
-.btn.primary{background:linear-gradient(135deg,var(--mint),#38bdf8);color:#0b1720;border:none}
-.note{margin-top:18px;color:var(--muted);font-size:13px}
-section{padding:56px 0;border-top:1px solid var(--line)}
-h2{font-size:26px;margin:0 0 8px}
-.sub{color:var(--muted);margin:0 0 28px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
-.card h3{margin:0 0 8px;font-size:17px}
-.card p{margin:0;color:var(--muted);font-size:14px}
-.card .k{display:inline-block;width:30px;height:30px;line-height:30px;text-align:center;border-radius:8px;background:#ffffff10;color:var(--mint);margin-bottom:12px;font-size:15px}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
-th,td{padding:14px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--violet);font-weight:600;background:#ffffff06}
-tr:last-child td{border-bottom:none}
-code{background:#ffffff10;padding:2px 6px;border-radius:5px;font-size:13px;color:var(--mint)}
-.steps{counter-reset:s;list-style:none;padding:0;margin:0}
-.steps li{counter-increment:s;position:relative;padding:0 0 16px 42px;color:var(--muted)}
-.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:#ffffff10;color:var(--mint);font-weight:700;font-size:13px}
-.steps strong{color:var(--text)}
-footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
-footer p{margin:6px 0}
-@media(max-width:600px){header{padding:48px 0 36px}th,td{display:block;width:100%}th{padding-bottom:4px;border:none}td{padding-top:4px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <title>Phonalyze · 原生桌面音高分析与人声分离工作台</title>
+  <meta name="description" content="Phonalyze 将本地人声分离、16 ms 亚半音级基频追踪、逐字同步歌词与音画同步 MP4 视频编码整合于同一时间轴。Rust 原生音频引擎驱动，支持 Windows 与 macOS（Apple Silicon），无需账号，音频零上传。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23171820' width='40' height='40' rx='10'/%3E%3Cpath d='M6 16v8m7-15v22m7-17v12m7-18v24m7-16v8' stroke='%23b99fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
 </head>
 <body>
-<div class="wrap">
-<nav>
-  <div class="brand">◈ Phonalyze <span>音高工作台</span></div>
-  <div class="links">
-    <a href="#download">下载</a>
-    <a href="#features">功能</a>
-    <a href="#model">AI 模型</a>
-    <a href="https://github.com/lululu0515/Phonalyze#readme">使用说明</a>
-    <a href="https://github.com/lululu0515/Phonalyze">GitHub</a>
-  </div>
-</nav>
+  <!-- Cursor-reactive 3D harmonic wavefield & spectral aurora -->
+  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+  <div class="grain-layer" aria-hidden="true"></div>
 
-<header>
-  <span class="badge">Windows x64 · macOS Apple Silicon · 本地运行 · 免费开源</span>
-  <h1>听清每一个音，<em>从起音到落点</em></h1>
-  <p class="lead">Phonalyze 把人声分离、音高曲线、同步歌词与片段循环放在同一条时间轴上，还能一键生成音乐分析视频。Rust 引擎在本机处理音频，无需注册账号，音频不上传。</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe">下载 Windows 安装版</a>
-    <a class="btn" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip">便携 ZIP</a>
-    <a class="btn" href="https://github.com/lululu0515/Phonalyze/releases/latest">macOS 与全部版本</a>
-  </div>
-  <p class="note">最新版本 v1.5.0 · 校验值见 <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
-</header>
+  <!-- Continuous Architectural Acoustic Bezel Rails (wide desktop) -->
+  <aside class="bezel-rail bezel-left" aria-hidden="true">
+    <div class="bezel-ticks"></div>
+    <div class="bezel-notes" id="leftScale"></div>
+    <div class="bezel-playhead" id="scrollPlayhead">
+      <span class="bezel-pip"></span>
+      <span class="bezel-readout" id="scrollNote">E4 · 329.6 Hz</span>
+    </div>
+  </aside>
 
-<section id="features">
-  <h2>功能一览</h2>
-  <p class="sub">为练唱、听辨和音乐分析设计的一站式桌面工具</p>
-  <div class="grid">
-    <div class="card"><div class="k">♪</div><h3>音高曲线与音符</h3><p>连续基频轨迹、近似半音块、音分偏差与全曲音域；滚轮缩放、波形定位、A–B 循环与 0.5–2 倍速回放。</p></div>
-    <div class="card"><div class="k">◐</div><h3>人声分离</h3><p>本地 AI 人声分离、快速分离、原音分析三种模式；可试听原曲、人声与伴奏，并导出分轨 WAV。</p></div>
-    <div class="card"><div class="k">▤</div><h3>同步歌词与封面</h3><p>自动读取 MP3 内嵌封面与同步歌词，支持 LRC / 增强 LRC / SRT / TXT，可逐行打点与微调同步。</p></div>
-    <div class="card"><div class="k">▶</div><h3>一键生成分析视频</h3><p>横屏或竖屏 MP4，自动带上音高曲线、频谱、封面、同步歌词与音轨，本机后台渲染，无需 FFmpeg。</p></div>
-    <div class="card"><div class="k">◈</div><h3>四套主题与封面取色</h3><p>星夜紫、冰川白、专业黑、霓虹樱，另可从当前歌曲封面提取主色，自定义曲线颜色。</p></div>
-    <div class="card"><div class="k">◎</div><h3>练习与对比</h3><p>双轨演唱对比、实时跟唱、节拍器、调性与转调检测、音域统计，支持 PNG / CSV / MIDI / WAV 导出。</p></div>
-  </div>
-</section>
+  <aside class="bezel-rail bezel-right" aria-hidden="true">
+    <div class="bezel-ticks"></div>
+    <nav class="bezel-chapters" id="chapterRail" aria-label="章节进度">
+      <a href="#top" data-chapter="top" class="active"><span>00</span><em>STAGE</em></a>
+      <a href="#metrics" data-chapter="metrics"><span>01</span><em>DSP</em></a>
+      <a href="#features" data-chapter="features"><span>02</span><em>FLOW</em></a>
+      <a href="#themes" data-chapter="themes"><span>03</span><em>COLOR</em></a>
+      <a href="#gallery" data-chapter="gallery"><span>04</span><em>NATIVE</em></a>
+      <a href="#download" data-chapter="download"><span>05</span><em>BUILD</em></a>
+    </nav>
+    <div class="bezel-freq">
+      <span>4096 Hz</span>
+      <span>1024 Hz</span>
+      <span>256 Hz</span>
+      <span>65 Hz</span>
+    </div>
+  </aside>
 
-<section id="download">
-  <h2>下载与安装</h2>
-  <p class="sub">全部文件托管在 GitHub Releases，可直接核对 SHA-256</p>
-  <table>
-    <thead><tr><th>系统</th><th>获取方式</th></tr></thead>
-    <tbody>
-      <tr><td>Windows 10 / 11（x64）</td><td>运行 <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe">Phonalyze-Setup-x64.exe</a> 安装，或解压 <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip">Phonalyze-Windows-x64.zip</a> 后打开 <code>Phonalyze.exe</code>。需要 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2</a>。</td></tr>
-      <tr><td>macOS 14+（Apple Silicon）</td><td>在 <a href="https://github.com/lululu0515/Phonalyze/releases/latest">发布页</a> 下载 <code>Phonalyze-macOS-arm64.dmg</code>，将 <code>Phonalyze.app</code> 拖入「应用程序」。默认本地签名，未经 Apple 公证。</td></tr>
-    </tbody>
-  </table>
-  <p class="note">发布包均不包含 AI 模型；安装后可在应用内一键下载，或按下方说明手动放置。</p>
-</section>
+  <!-- Sticky Auto-Hiding Studio Header -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <a class="site-brand" href="#top" aria-label="Phonalyze 首页">
+        <svg viewBox="0 0 40 40" class="brand-mark" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="0.7">
+              <stop offset="0%" stop-color="var(--accent-soft)"/>
+              <stop offset="100%" stop-color="var(--accent)"/>
+            </linearGradient>
+          </defs>
+          <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#brandGrad)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
+        </svg>
+        <span class="brand-word">Phonalyze</span>
+        <span class="brand-ver">v1.5.0</span>
+      </a>
 
-<section id="model">
-  <h2>AI 人声分离模型（可选）</h2>
-  <p class="sub">约 67 MB，只需安装一次，之后完全离线使用</p>
-  <ol class="steps">
-    <li><strong>下载：</strong>从 <a href="https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx">项目 Releases</a> 获取 <code>UVR-MDX-NET-Voc_FT.onnx</code>（也可在应用内点「下载并启用」自动安装）。</li>
-    <li><strong>放到模型目录：</strong>Windows 安装版放 <code>%LOCALAPPDATA%\Programs\Phonalyze\models</code>；便携版放与 <code>Phonalyze.exe</code> 同级的 <code>models</code> 文件夹；macOS 放 <code>~/Library/Application Support/Phonalyze/models</code>。目录不存在请先创建，文件名保持不变。</li>
-    <li><strong>重启并启用：</strong>重启应用，顶栏选择「AI 人声分离」，重新导入原曲即可。校验值：<code>534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111</code>。</li>
-  </ol>
-</section>
+      <nav class="header-nav" aria-label="主导航">
+        <a href="#metrics">引擎规格</a>
+        <a href="#features">核心工作流</a>
+        <a href="#themes">色彩系统</a>
+        <a href="#gallery">原生工作区</a>
+        <a href="#model">模型部署</a>
+        <a href="#download">获取软件</a>
+      </nav>
 
-<footer>
-  <p>Phonalyze 原创代码、图形与示例采用 <a href="https://github.com/lululu0515/Phonalyze/blob/main/LICENSE">MIT 许可</a>。完整文档与构建说明见 <a href="https://github.com/lululu0515/Phonalyze#readme">README</a>。</p>
-  <p>人声分离模型来自 <a href="https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models">UVR 模型仓库</a>，使用与再分发请遵守其发布方条款。</p>
-</footer>
-</div>
+      <div class="header-actions">
+        <div class="theme-menu-wrap">
+          <button type="button" class="icon-pill" id="headerThemeBtn" aria-haspopup="true" aria-expanded="false" aria-label="切换全站与工作台主题">
+            <span class="theme-orb" aria-hidden="true"></span>
+            <span class="theme-btn-label" id="headerThemeLabel">星夜紫</span>
+          </button>
+          <div class="theme-popover" id="themePopover" hidden role="menu" aria-label="选择主题色板">
+            <button type="button" role="menuitemradio" data-set-theme="midnight" aria-checked="true"><i style="--sw:#b99fff;--sw2:#5cead7"></i>星夜紫 <small>默认</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="glacier" aria-checked="false"><i style="--sw:#2057cd;--sw2:#007470"></i>冰川白 <small>浅色</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="studio" aria-checked="false"><i style="--sw:#ffb351;--sw2:#72dfdc"></i>专业黑 <small>暗室</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="sakura" aria-checked="false"><i style="--sw:#ff99bc;--sw2:#d4beff"></i>霓虹樱 <small>暖调</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="album" aria-checked="false"><i style="--sw:#8968d7;--sw2:#f19ac2"></i>封面取色 <small>聚类</small></button>
+          </div>
+        </div>
+        <a class="icon-link" href="https://github.com/lululu0515/Phonalyze" target="_blank" rel="noopener noreferrer" aria-label="GitHub 开源仓库" title="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+        </a>
+        <a class="cta-btn cta-sm cta-primary magnetic" href="#download">获取 v1.5.0</a>
+      </div>
+
+      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="展开导航菜单">
+        <span></span><span></span>
+      </button>
+    </div>
+
+    <div class="mobile-drawer" id="mobileDrawer" hidden>
+      <a href="#metrics">01 · 引擎规格</a>
+      <a href="#features">02 · 核心工作流</a>
+      <a href="#themes">03 · 色彩系统</a>
+      <a href="#gallery">04 · 原生工作区</a>
+      <a href="#model">05 · 离线模型部署</a>
+      <a href="#download">06 · 下载与校验</a>
+      <a href="https://github.com/lululu0515/Phonalyze" target="_blank" rel="noopener noreferrer">GitHub 源码仓库 ↗</a>
+    </div>
+  </header>
+
+  <main class="arch-shell">
+    <!-- ===================== 00 / HERO & FAITHFUL WORKSTATION ===================== -->
+    <section class="hero" id="top" data-section="top">
+      <div class="arch-frame hero-frame">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="signal-dot" aria-hidden="true"></span>
+            <span>RUST NATIVE DSP</span>
+            <span class="eyebrow-div">/</span>
+            <span>WINDOWS X64 · MACOS APPLE SILICON</span>
+            <span class="eyebrow-div">/</span>
+            <span>MIT OPEN SOURCE</span>
+          </div>
+
+          <h1>听见人声细节，<br><span class="hero-gradient">看清起音、滑音与落点</span></h1>
+
+          <p class="hero-lead">
+            将<strong>本地人声分离</strong>、<strong>16 ms 亚半音级基频追踪</strong>、<strong>逐字同步歌词</strong>与<strong>音画同步 MP4 编码</strong>整合于同一时间轴。由 Rust 原生音频引擎在本机完成信号解构，无需账号，音频零上传。
+          </p>
+
+          <div class="hero-cta">
+            <a class="cta-btn cta-lg cta-primary beam-btn magnetic" id="heroPrimaryCta" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m5-5-5 5-5-5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              <span id="heroPrimaryLabel">下载 Windows 安装包</span>
+            </a>
+            <button type="button" class="cta-btn cta-lg cta-glass magnetic" id="heroTryBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5 20 12 7 19.5Z"/></svg>
+              <span>实时试听《暮色回声》</span>
+            </button>
+            <a class="cta-btn cta-lg cta-ghost" href="#download">全部平台与 SHA-256</a>
+          </div>
+
+          <div class="hero-sublinks">
+            <span>Phonalyze v1.5.0</span>
+            <i></i>
+            <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip">Windows 便携 ZIP</a>
+            <i></i>
+            <a href="https://github.com/lululu0515/Phonalyze/releases/latest">macOS arm64 DMG</a>
+            <i></i>
+            <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
+          </div>
+        </div>
+
+        <!-- PIXEL-FAITHFUL PHONALYZE 1.5.0 INTERACTIVE WORKSTATION -->
+        <div class="ws-stage-outer" id="workstationWrap">
+          <div class="ws-telemetry-bar" aria-hidden="true">
+            <span class="tele-left"><i class="cue-pulse"></i>1∶1 交互式还原工作台 · 支持切换「音高分析 / 音域统计 / 视频制作 / 麦克风实时测音」</span>
+            <span class="tele-right"><kbd>Space</kbd> 播放/暂停 · 悬停曲线检视基频 · 点击琴键试听基准音</span>
+          </div>
+
+          <div class="ph-app" id="workstation" role="region" aria-label="Phonalyze 1.5.0 交互式工作台">
+            <div class="ph-border-beam" aria-hidden="true"></div>
+
+            <!-- 100% Authentic Phonalyze App Top Bar (index.html + style.css) -->
+            <div class="ph-topbar">
+              <div class="ph-topbar-left">
+                <div class="ph-logo">
+                  <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="var(--accent)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
+                  </svg>
+                  <span>Phonalyze</span>
+                  <small>v1.5.0</small>
+                </div>
+                <span class="ph-div hide-sm"></span>
+                <nav class="ph-tabs" role="tablist" aria-label="工作台视图切换">
+                  <button type="button" role="tab" aria-selected="true" data-ws-view="pitch">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4"/></svg>
+                    <span>音高分析</span>
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-ws-view="stats">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 20v-6m5.3 6V8m5.4 12V4M20 20v-9"/></svg>
+                    <span>音域统计</span>
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-ws-view="video">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM10 9l5 3-5 3Z"/></svg>
+                    <span>视频制作</span>
+                  </button>
+                </nav>
+              </div>
+
+              <div class="ph-topbar-right">
+                <button type="button" class="ph-btn ph-mic-btn" id="wsMicBtn" aria-pressed="false" title="启用浏览器麦克风实时检测音高（音频不上传）">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></svg>
+                  <span id="wsMicLabel">实时测音</span>
+                </button>
+                <span class="ph-div hide-xs"></span>
+                <div class="ph-pop-host">
+                  <button type="button" class="ph-icon-btn" id="wsPaletteBtn" aria-haspopup="dialog" aria-expanded="false" aria-label="外观与主题面板" title="外观与主题">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.8 0 2.7-1.6 1.7-3.1-1.1-1.7.1-3.9 2.1-3.9H18c2 0 3-1.5 3-3.3C21 6.7 17 3 12 3Z"/><path d="M7.3 12h.1m2-4h.1m4-1h.1m3.2 3h.1" stroke-width="2.6"/></svg>
+                  </button>
+                  <!-- Exact appearance.png Floating Panel -->
+                  <div class="ph-appearance-pop" id="wsAppearancePop" hidden role="dialog" aria-label="外观与主题">
+                    <div class="ph-ap-head">
+                      <strong>外观与主题</strong>
+                      <button type="button" class="ph-ap-close" id="wsApClose" aria-label="关闭面板">×</button>
+                    </div>
+                    <div class="ph-ap-grid" id="wsApChoices"></div>
+                    <button type="button" class="ph-ap-album" id="wsApAlbum" data-ap-theme="album" aria-pressed="false">
+                      <span class="ph-ap-swatch"></span>
+                      <span class="ph-ap-album-copy">
+                        <b>封面取色</b>
+                        <small>提取《暮色回声》封面主色</small>
+                      </span>
+                      <i class="ph-ap-check">✓</i>
+                    </button>
+                    <div class="ph-ap-curve">
+                      <span>音高曲线</span>
+                      <button type="button" class="ph-ap-follow" id="wsApFollow">跟随主题</button>
+                      <label class="ph-ap-chip">
+                        <i id="wsApDot"></i>
+                        <b id="wsApHex">#5CEAD7</b>
+                        <input type="color" id="wsApColor" value="#5cead7" aria-label="自定义音高曲线颜色">
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Authentic Summary Card with Blurred Cover Backdrop -->
+            <div class="ph-body">
+              <div class="ph-summary" id="wsSummaryCard">
+                <div class="ph-summary-scape" id="wsScape" aria-hidden="true"></div>
+                <div class="ph-track">
+                  <div class="ph-art" id="demoCover" aria-hidden="true"></div>
+                  <div class="ph-track-copy">
+                    <div class="ph-track-title">
+                      <strong id="wsTrackTitle">暮色回声</strong>
+                      <span class="ph-tag" id="wsTrackTag">示例音频</span>
+                      <span class="ws-eq" id="wsEq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    </div>
+                    <div class="ph-meta" id="wsTrackMeta">
+                      <span>WAV</span><i></i><span>00:54</span><i></i><span>24 kHz 合成引擎</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="ph-metrics">
+                  <div class="ph-metric current">
+                    <span id="wsConf" class="ph-conf">100%</span>
+                    <strong id="wsNote">E4</strong>
+                  </div>
+                  <div class="ph-metric">
+                    <span>基频</span>
+                    <strong><b id="wsHz">328.7</b> <small>Hz</small></strong>
+                  </div>
+                  <div class="ph-metric hide-xs">
+                    <span>MIDI</span>
+                    <strong id="wsMidi">64</strong>
+                  </div>
+                  <div class="ph-metric deviation">
+                    <span>音分偏差</span>
+                    <strong>
+                      <b id="wsCent">-5</b> <small>ct</small>
+                      <span class="ph-gauge" aria-hidden="true"><em id="wsGaugeNeedle"></em></span>
+                    </strong>
+                  </div>
+                  <div class="ph-metric hide-sm">
+                    <span>音域</span>
+                    <strong id="wsRange">B3 – E5</strong>
+                  </div>
+                </div>
+
+                <div class="ph-pop-host hide-sm">
+                  <button type="button" class="ph-btn ph-export-btn" id="wsExportBtn" aria-haspopup="true" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v13m5-5-5 5-5-5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                    <span>导出</span>
+                    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="ph-export-pop" id="wsExportPop" hidden>
+                    <button type="button" data-exp="MP4 分析视频 (1080p H.264 + AAC)"><span>分析视频</span><small>MP4</small></button>
+                    <button type="button" data-exp="当前音高轨迹视图 PNG"><span>当前视图</span><small>PNG</small></button>
+                    <button type="button" data-exp="16 ms 逐帧基频数据 CSV"><span>音高数据</span><small>CSV</small></button>
+                    <button type="button" data-exp="量化单旋律音符 MIDI"><span>旋律音符</span><small>MIDI</small></button>
+                    <button type="button" data-exp="分离人声单轨 WAV"><span>人声分轨</span><small>WAV</small></button>
+                    <button type="button" data-exp="人声 + 伴奏双轨打包 ZIP"><span>全部分轨</span><small>ZIP</small></button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ========== WORKSPACE VIEW 1: PITCH ANALYSIS (workspace.png) ========== -->
+              <div class="ph-workspace" id="wsPitchPane">
+                <div class="ph-practice-bar">
+                  <span class="ph-key-chip">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 18V5l12-2v13M9 18a3 2.4 0 1 1-6 0 3 2.4 0 1 1 6 0m12-2a3 2.4 0 1 1-6 0 3 2.4 0 1 1 6 0"/></svg>
+                    调性 <b>A 小调</b>
+                  </span>
+                  <div class="ph-duet-ctl">
+                    <span class="hide-xs">双轨对比</span>
+                    <button type="button" class="ph-mini-btn take" id="wsDuetBtn" aria-pressed="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5"/></svg>
+                      <span>叠加跟唱对比</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ph-toolbar">
+                  <div class="ph-tb-left">
+                    <span class="ph-tb-title hide-xs">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3l3-8 5 16 3.5-12 2.2 4H22"/></svg>
+                      音高轨迹
+                    </span>
+                    <button type="button" class="ph-legend-btn" id="wsCurveToggle" aria-pressed="true">
+                      <i class="ph-key-line"></i>音高曲线
+                    </button>
+                    <button type="button" class="ph-legend-btn" id="wsBlockToggle" aria-pressed="true">
+                      <i class="ph-key-block"></i>音符块
+                    </button>
+                  </div>
+
+                  <div class="ph-tb-right">
+                    <label class="ph-gate-ctl" title="按整块音符平均置信度过滤杂音">
+                      <span>最低置信度</span>
+                      <input type="range" id="wsConfSlider" min="0" max="95" value="0" step="1" aria-label="最低置信度门限">
+                      <b id="wsConfVal">0%</b>
+                    </label>
+                    <button type="button" class="ph-chip-btn" id="wsPctBtn" aria-pressed="false">% 标注</button>
+                    <label class="ph-switch-label">
+                      <input type="checkbox" class="ph-switch" id="wsSpecCheck" checked>
+                      <span>频谱图</span>
+                    </label>
+                    <button type="button" class="ph-chip-btn hide-xs" id="wsOverviewBtn" aria-pressed="false">全曲</button>
+                  </div>
+                </div>
+
+                <div class="ph-roll-stage" id="wsStage">
+                  <canvas id="heroRollCanvas" aria-label="Phonalyze 实时音高曲线、钢琴卷帘与多分辨率频谱图"></canvas>
+                  <div class="ws-tooltip" id="wsTooltip" hidden></div>
+                  <div class="ws-duet-banner" id="wsDuetBanner" hidden>
+                    <span class="ref-tag"><i></i>参考人声</span>
+                    <span class="take-tag"><i></i>跟唱采样</span>
+                    <span class="duet-stat" id="wsDuetStat"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ========== WORKSPACE VIEW 2: VOCAL RANGE INSIGHTS (insights.png) ========== -->
+              <div class="ph-insights" id="wsStatsPane" hidden>
+                <div class="ph-is-main">
+                  <div class="ph-is-head">
+                    <strong>音高分布 <small>B3 – E5</small></strong>
+                    <div class="ph-is-legends">
+                      <span class="ph-is-leg">主要音域</span>
+                      <span class="ph-is-leg cur">当前音高</span>
+                    </div>
+                  </div>
+                  <div class="ph-is-kpis">
+                    <div>
+                      <span>主要音域 · 90%</span>
+                      <strong class="accent" id="isMainRange">D4 – D5</strong>
+                    </div>
+                    <div>
+                      <span>有效发声时长</span>
+                      <strong><b id="isVoicedTime">00:42.80</b> <small id="isVoicedPct">84.2%</small></strong>
+                    </div>
+                    <div>
+                      <span>最长持续音 ↗</span>
+                      <strong id="isLongestNote">A4 <small>1.60 s</small></strong>
+                    </div>
+                  </div>
+                  <div class="ph-is-chart" id="isBarChart" role="group" aria-label="各半音有效时长占比（点击跳转试听）"></div>
+                  <div class="ph-is-hint">点击任一音级柱，直接定位至该音持续最久的乐句试听</div>
+                </div>
+
+                <div class="ph-is-side">
+                  <div class="ph-is-popular">
+                    <div class="ph-is-rank-head">
+                      <strong>常用音符</strong>
+                      <span>时长</span>
+                      <span>占比</span>
+                    </div>
+                    <div class="ph-is-ranks" id="isRankList"></div>
+                  </div>
+                  <div class="ph-is-cent">
+                    <div class="ph-is-cent-head">
+                      <strong>音分偏差</strong>
+                      <span>中位数 <b>0 ct</b></span>
+                    </div>
+                    <canvas id="isCentCanvas" aria-label="相对最近半音的音分偏差直方图"></canvas>
+                    <div class="ph-is-cent-axis"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ========== WORKSPACE VIEW 3: VIDEO STUDIO (video-studio.jpg) ========== -->
+              <div class="ph-video-studio" id="wsVideoPane" hidden>
+                <div class="ph-vs-preview">
+                  <div class="ph-vs-head">
+                    <span>音乐分析成片预览 · <b>暮色回声</b></span>
+                    <small id="vsSpecLabel">1920 × 1080 · 60 FPS · H.264 + AAC</small>
+                  </div>
+                  <div class="ph-vs-canvas-box" id="vsCanvasBox">
+                    <canvas id="wsMovieCanvas" aria-label="视频制作实时成片渲染画面"></canvas>
+                  </div>
+                </div>
+
+                <div class="ph-vs-inspector">
+                  <div class="ph-vs-sec">
+                    <span class="ph-vs-label">画幅与编码</span>
+                    <div class="ph-vs-aspect">
+                      <button type="button" data-vs-aspect="wide" aria-pressed="true">横屏 16∶9</button>
+                      <button type="button" data-vs-aspect="tall" aria-pressed="false">竖屏 9∶16</button>
+                    </div>
+                  </div>
+                  <div class="ph-vs-sec">
+                    <label class="ph-vs-row">
+                      <span>视频独立主题</span>
+                      <select id="vsThemeSelect" aria-label="选择视频独立配色">
+                        <option value="follow">跟随工作台</option>
+                        <option value="studio" selected>专业黑</option>
+                        <option value="midnight">星夜紫</option>
+                        <option value="glacier">冰川白</option>
+                        <option value="sakura">霓虹樱</option>
+                        <option value="album">封面取色</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="ph-vs-sec ph-vs-switches">
+                    <span class="ph-vs-label">画面图层开关</span>
+                    <label class="ph-vs-row"><span>同步歌词</span><input type="checkbox" class="ph-switch" id="vsShowLyric" checked></label>
+                    <label class="ph-vs-row"><span>多频段频谱</span><input type="checkbox" class="ph-switch" id="vsShowSpec" checked></label>
+                    <label class="ph-vs-row"><span>歌曲封面</span><input type="checkbox" class="ph-switch" id="vsShowCover" checked></label>
+                    <label class="ph-vs-row"><span>音符置信度</span><input type="checkbox" class="ph-switch" id="vsShowConf"></label>
+                  </div>
+                  <div class="ph-vs-note">桌面端直接在后台按音频时钟编码 MP4，无需录屏或安装外部 FFmpeg。</div>
+                </div>
+              </div>
+
+              <!-- Shared Synced Enhanced Lyrics Strip -->
+              <div class="ph-lyrics-bar">
+                <span class="ph-ly-kind" id="wsLyricKind">练习词</span>
+                <div class="ph-ly-line" id="wsLyricLine" aria-live="polite"></div>
+                <span class="ph-ly-next hide-xs" id="wsLyricNext">对岸有扇窗</span>
+              </div>
+
+              <!-- Shared Overview Pill Waveform & Authentic Transport Bar -->
+              <div class="ph-wave-bar">
+                <canvas id="heroWaveCanvas" aria-label="全曲包络波形与视窗定位条"></canvas>
+              </div>
+
+              <div class="ph-transport">
+                <div class="ph-tr-left">
+                  <span class="ph-time"><b id="wsCurTime">00:17.95</b> <small>/ 00:54.40</small></span>
+                  <div class="ph-stems" role="group" aria-label="分离音轨切换试听">
+                    <button type="button" data-stem="mix" aria-pressed="true">原曲</button>
+                    <button type="button" data-stem="vocal" aria-pressed="false">主旋律</button>
+                    <button type="button" data-stem="backing" aria-pressed="false">伴奏</button>
+                  </div>
+                </div>
+
+                <div class="ph-tr-center">
+                  <button type="button" class="ph-tr-btn" id="wsBackBtn" aria-label="后退 5 秒" title="后退 5 秒">−5s</button>
+                  <button type="button" class="ph-play-btn" id="wsPlayBtn" aria-label="播放示例《暮色回声》" aria-pressed="false">
+                    <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5 20 12 7 19.5Z"/></svg>
+                    <svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>
+                  </button>
+                  <button type="button" class="ph-tr-btn" id="wsFwdBtn" aria-label="前进 5 秒" title="前进 5 秒">+5s</button>
+                </div>
+
+                <div class="ph-tr-right">
+                  <span class="ph-bpm"><i class="bpm-dot"></i>75 BPM</span>
+                  <label class="ph-vol hide-xs" aria-label="试听音量">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 9v6h4l5 4V5L7 9zM16 9a5 5 0 0 1 0 6"/></svg>
+                    <input type="range" id="wsVolSlider" min="0" max="1" step="0.02" value="0.7">
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Telemetry Band 01 -->
+    <div class="telemetry-band" aria-hidden="true">
+      <div class="tb-inner">
+        <span class="tb-cross">+</span>
+        <span class="tb-code">[ SEC.01 // ACOUSTIC_ENGINE ]</span>
+        <span class="tb-ticks"></span>
+        <span class="tb-code hide-xs">HOP = 16.0 ms · F0 = 58–1250 Hz · STFT = 7680 pt</span>
+        <span class="tb-cross">+</span>
+      </div>
+    </div>
+
+    <!-- ===================== 01 / DSP ENGINE METRICS ===================== -->
+    <section class="section" id="metrics" data-section="metrics">
+      <div class="arch-frame">
+        <div class="section-head scan-reveal">
+          <span class="kicker">01 / ENGINE SPECIFICATIONS · 声学引擎规格</span>
+          <h2>毫秒级基频解析，全链路本机运算</h2>
+          <p>从多分辨率频谱变换、谐波候选跟踪到音视频交织封装，所有信号处理均由本地原生代码执行，参数直接对应引擎实现。</p>
+        </div>
+
+        <div class="spec-grid">
+          <!-- 01 -->
+          <article class="spec-card spotlight tilt-card scan-reveal" style="--delay:0ms">
+            <span class="hud-lock" aria-hidden="true">LOCK · 62.5 FPS</span>
+            <div class="spec-copy">
+              <span class="spec-idx">01 / TEMPORAL HOP · 时间分辨率</span>
+              <div class="spec-figure"><span data-count="16">16</span><small>ms</small></div>
+              <p>Rust 并行短时频谱分析与跨帧谐波候选动态规划，连续捕捉起音瞬态、滑音斜率与颤音调制周期。</p>
+            </div>
+            <div class="spec-viz" aria-hidden="true">
+              <div class="hop-track">
+                <span class="hop-tick" style="--i:0"></span><span class="hop-tick" style="--i:1"></span>
+                <span class="hop-tick" style="--i:2"></span><span class="hop-tick" style="--i:3"></span>
+                <span class="hop-tick" style="--i:4"></span><span class="hop-tick" style="--i:5"></span>
+                <span class="hop-tick" style="--i:6"></span><span class="hop-tick" style="--i:7"></span>
+                <span class="hop-tick" style="--i:8"></span><span class="hop-tick" style="--i:9"></span>
+                <span class="hop-tick" style="--i:10"></span><span class="hop-tick" style="--i:11"></span>
+                <span class="hop-tick" style="--i:12"></span><span class="hop-tick" style="--i:13"></span>
+                <span class="hop-tick" style="--i:14"></span><span class="hop-tick" style="--i:15"></span>
+              </div>
+              <svg viewBox="0 0 280 60" class="hop-wave">
+                <path d="M0 44 C22 44, 30 22, 54 22 C76 22, 82 32, 102 32 C122 32, 128 12, 152 12 C178 12, 184 26, 206 24 C228 22, 240 16, 280 18" fill="none" stroke="var(--pitch)" stroke-opacity="0.22" stroke-width="7" stroke-linecap="round"/>
+                <path class="draw-line" d="M0 44 C22 44, 30 22, 54 22 C76 22, 82 32, 102 32 C122 32, 128 12, 152 12 C178 12, 184 26, 206 24 C228 22, 240 16, 280 18" fill="none" stroke="var(--pitch)" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="54" cy="22" r="3" fill="var(--accent)"/>
+                <circle cx="152" cy="12" r="3.5" fill="var(--pitch)"/>
+                <circle cx="206" cy="24" r="3" fill="var(--accent)"/>
+              </svg>
+              <div class="viz-axis"><span>0 ms</span><span>Δt = 16.0 ms</span><span>256 ms</span></div>
+            </div>
+          </article>
+
+          <!-- 02 -->
+          <article class="spec-card spotlight tilt-card scan-reveal" style="--delay:70ms">
+            <span class="hud-lock" aria-hidden="true">LOG2 · A4=440Hz</span>
+            <div class="spec-copy">
+              <span class="spec-idx">02 / PITCH DOMAIN · 基频检测域</span>
+              <div class="spec-figure"><span>58–1250</span><small>Hz</small></div>
+              <p>覆盖 <code>A#1 – D#6</code> 人声各声部及单音乐器基频区间；支持 A4 标准频率校准与低频截止滤波。滑动右侧标尺可实时换算。</p>
+            </div>
+            <div class="spec-viz" id="freqRangeViz">
+              <div class="range-bands" aria-hidden="true">
+                <span>男低 · 男中</span>
+                <span>男高 · 女低</span>
+                <span>女高 · 泛音</span>
+              </div>
+              <div class="range-bar" id="freqScrubBar" role="img" aria-label="58 Hz 至 1250 Hz 对数基频换算标尺">
+                <div class="range-fill"></div>
+                <div class="range-probe" id="freqProbe" style="left:48%">
+                  <span id="freqProbeLabel">A4 · 440 Hz</span>
+                </div>
+              </div>
+              <div class="viz-axis"><span>58 Hz · A#1</span><span>262 Hz · C4</span><span>1250 Hz · D#6</span></div>
+            </div>
+          </article>
+
+          <!-- 03 -->
+          <article class="spec-card spotlight tilt-card scan-reveal" style="--delay:140ms">
+            <span class="hud-lock" aria-hidden="true">IPC · AIR-GAPPED</span>
+            <div class="spec-copy">
+              <span class="spec-idx">03 / DATA BOUNDARY · 隐私与传输</span>
+              <div class="spec-figure"><span data-count="0">0</span><small>Byte 上传</small></div>
+              <p>通过系统 WebView 进程内自定义协议分块传输平面小端序 PCM，不开启任何本地 TCP 监听端口，无账号体系与遥测。</p>
+            </div>
+            <div class="spec-viz" aria-hidden="true">
+              <div class="local-box">
+                <span class="local-tag">LOCAL IN-PROCESS PROTOCOL</span>
+                <div class="local-flow">
+                  <div class="flow-node"><b>PCM</b><small>平面音频</small></div>
+                  <span class="flow-pipe"><i></i></span>
+                  <div class="flow-node core"><b>Rust</b><small>DSP 引擎</small></div>
+                  <span class="flow-pipe"><i></i></span>
+                  <div class="flow-node"><b>MP4</b><small>WAV 分轨</small></div>
+                </div>
+              </div>
+              <div class="viz-axis"><span>零外网请求</span><span>零端口暴露</span><span>本地曲库缓存</span></div>
+            </div>
+          </article>
+
+          <!-- 04 -->
+          <article class="spec-card spotlight tilt-card scan-reveal" style="--delay:210ms">
+            <span class="hud-lock" aria-hidden="true">ONNX · MDX-NET</span>
+            <div class="spec-copy">
+              <span class="spec-idx">04 / SOURCE SEPARATION · 分离架构</span>
+              <div class="spec-figure"><span data-count="7680">7680</span><small>pt FFT</small></div>
+              <p>基于 3072 频点互补线性重叠窗消除边界伪影；67 MB <code>Voc_FT</code> 模型一次校验永久离线可用，内置无模型快速分离模式。</p>
+            </div>
+            <div class="spec-viz" aria-hidden="true">
+              <div class="stft-viz">
+                <div class="stft-row"><span>MIX</span><i class="b1"></i></div>
+                <div class="stft-row"><span>VOCAL</span><i class="b2"></i></div>
+                <div class="stft-row"><span>INST</span><i class="b3"></i></div>
+              </div>
+              <div class="viz-axis"><span>快速分离：0 MB 即用</span><span class="pill-mini">MDX-Net：67 MB 离线</span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Telemetry Band 02 -->
+    <div class="telemetry-band" aria-hidden="true">
+      <div class="tb-inner">
+        <span class="tb-cross">+</span>
+        <span class="tb-code">[ SEC.02 // WORKFLOW_MODULES ]</span>
+        <span class="tb-ticks"></span>
+        <span class="tb-code hide-xs">SEPARATION → PITCH_TRACK → DUET_ALIGN → H264_AAC_MUX</span>
+        <span class="tb-cross">+</span>
+      </div>
+    </div>
+
+    <!-- ===================== 02 / WORKFLOW BENTO MATRIX ===================== -->
+    <section class="section" id="features" data-section="features">
+      <div class="arch-frame">
+        <div class="section-head scan-reveal">
+          <span class="kicker">02 / WORKFLOW ARCHITECTURE · 核心工作流</span>
+          <h2>从音源解构、演唱校准到成片输出</h2>
+          <p>每个模块均复用统一的画布坐标系与音频时钟，下方组件均可直接交互预演。</p>
+        </div>
+
+        <ol class="bento-grid">
+          <!-- 1. Pitch Roll & Confidence Gate (span 4) -->
+          <li class="bento-card span-4 spotlight tilt-card scan-reveal">
+            <div class="bento-viz">
+              <div class="mini-ctl-bar">
+                <span class="mini-dot-label"><i></i>亚半音轨迹 · 整块音符置信度门限</span>
+                <label class="mini-slider">
+                  <span>门限过滤</span>
+                  <input type="range" id="bentoConfSlider" min="0" max="90" value="0" step="5" aria-label="音符置信度门限演示">
+                  <b id="bentoConfVal">0%</b>
+                </label>
+              </div>
+              <canvas id="bentoPitchCanvas" aria-label="音符置信度实时门限过滤画布"></canvas>
+            </div>
+            <div class="bento-body">
+              <h3>亚半音级音高轨迹与置信度过滤</h3>
+              <p>同步绘制连续基频曲线、近似半音音符块与音分偏差。拖动置信度滑块可按整块音符实时剔除间奏残响与弱杂音，音域统计、CSV 与 MIDI 导出即时联动；调回 0% 完整恢复短滑音细节。</p>
+            </div>
+          </li>
+
+          <!-- 2. Multi-mode Vocal Separation (span 2) -->
+          <li class="bento-card span-2 spotlight tilt-card scan-reveal">
+            <div class="bento-viz">
+              <div class="mini-ctl-bar">
+                <div class="mini-seg" role="group" aria-label="人声分离模式切换">
+                  <button type="button" data-sep="ai" aria-pressed="true">AI 掩码</button>
+                  <button type="button" data-sep="fast" aria-pressed="false">快速</button>
+                  <button type="button" data-sep="raw" aria-pressed="false">原音</button>
+                </div>
+                <span class="mini-mono-tag">WAV / ZIP</span>
+              </div>
+              <canvas id="bentoStemCanvas" class="bento-mini-canvas" aria-label="频谱掩码人声与伴奏分离示意"></canvas>
+              <div class="mini-foot-note" id="stemModeNote">MDX-Net 频谱掩码提取单声道干声，相位减法重构立体声伴奏</div>
+            </div>
+            <div class="bento-body">
+              <h3>多模式人声分离与无损分轨</h3>
+              <p>提供本地 MDX-Net 深度分离、中置频谱快速分离与原音直通三种引擎。分离完成后可在原曲、人声与伴奏间无缝切换监听，并按原始时长导出单轨 WAV 或双轨 ZIP。</p>
+            </div>
+          </li>
+
+          <!-- 3. Dual-track Singing Comparison (span 2) -->
+          <li class="bento-card span-2 spotlight tilt-card scan-reveal">
+            <div class="bento-viz">
+              <div class="duet-mini-head">
+                <span class="leg-ref">参考轨</span>
+                <span class="leg-take">演唱轨</span>
+                <span class="duet-badge">≤50ct · <b>89.4%</b></span>
+              </div>
+              <canvas id="bentoDuetCanvas" class="bento-mini-canvas" aria-label="双轨演唱相位对齐与音分误差曲线"></canvas>
+              <div class="duet-offset-row">
+                <span>包络互相关对齐</span>
+                <code>+50 ms</code>
+                <span>只听自己 / 25% 合听</span>
+              </div>
+            </div>
+            <div class="bento-body">
+              <h3>双轨时间对齐与实时跟唱</h3>
+              <p>导入翻唱录音后自动按旋律轮廓估算全局时间偏移，支持 50 ms 步进微调与耳机低延迟实时跟唱，量化统计双轨重叠发声区间的 ±50 音分命中率与平均绝对偏差。</p>
+            </div>
+          </li>
+
+          <!-- 4. Native H.264 + AAC Video Studio (span 4) -->
+          <li class="bento-card span-4 spotlight tilt-card scan-reveal">
+            <div class="bento-viz">
+              <div class="mini-ctl-bar">
+                <div class="mini-seg" role="group" aria-label="导出视频画幅比例">
+                  <button type="button" data-aspect="wide" aria-pressed="true">横屏 16∶9</button>
+                  <button type="button" data-aspect="tall" aria-pressed="false">竖屏 9∶16</button>
+                </div>
+                <span class="mini-codec">1080p · 60 FPS · H.264 + AAC-LC · elst 延迟补偿</span>
+              </div>
+              <div class="video-stage-mini" id="videoStageMini" data-aspect="wide">
+                <div class="video-frame-mock">
+                  <div class="vf-top">
+                    <span class="vf-title">暮色回声 <small>A 小调 · 75 BPM · B3–E5</small></span>
+                    <span class="vf-brand">Phonalyze</span>
+                  </div>
+                  <div class="vf-mid">
+                    <svg viewBox="0 0 260 66" class="vf-curve" aria-hidden="true">
+                      <rect x="20" y="38" width="38" height="10" rx="3" fill="var(--block)"/>
+                      <rect x="66" y="26" width="44" height="10" rx="3" fill="var(--block)"/>
+                      <rect x="118" y="14" width="48" height="10" rx="3" fill="var(--block-active)"/>
+                      <rect x="174" y="24" width="38" height="10" rx="3" fill="var(--block)"/>
+                      <rect x="218" y="34" width="30" height="10" rx="3" fill="var(--block)"/>
+                      <path d="M8 46 C24 44, 42 43, 58 40 C68 38, 72 31, 90 31 C108 31, 114 19, 142 19 C168 19, 174 29, 196 29 C216 29, 224 39, 254 39" fill="none" stroke="var(--pitch)" stroke-width="2.4" stroke-linecap="round"/>
+                      <line x1="142" y1="2" x2="142" y2="62" stroke="var(--fg)" stroke-width="1.5"/>
+                      <circle cx="142" cy="19" r="3.5" fill="var(--pitch)"/>
+                    </svg>
+                    <div class="vf-note-card">
+                      <b>C5</b>
+                      <span>523.3 Hz</span>
+                      <small>−2 ct</small>
+                    </div>
+                  </div>
+                  <div class="vf-lyric">小船慢慢远行</div>
+                  <div class="vf-wave" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+            <div class="bento-body">
+              <h3>后台音画同步 MP4 视频编码</h3>
+              <p>调用 Windows WebView2 与 macOS WebKit / AudioToolbox 原生媒体管线后台离线渲染，无需录屏或安装 FFmpeg。通过 MP4 `elst` 编辑列表精确裁剪 AAC 编码前置静音，支持 I/O 精确选段与独立视频配色锁定。</p>
+            </div>
+          </li>
+
+          <!-- 5. ID3v2 & Enhanced LRC (span 2) -->
+          <li class="bento-card span-2 spotlight tilt-card scan-reveal">
+            <div class="bento-viz">
+              <div class="lyric-mini-card">
+                <div class="lm-top">
+                  <span class="lm-badge">ID3v2 · 增强 LRC</span>
+                  <div class="lm-offset">
+                    <button type="button" id="lyMinus" aria-label="歌词时间轴提前 0.1 秒">−0.1s</button>
+                    <b id="lyOffsetVal">0.0s</b>
+                    <button type="button" id="lyPlus" aria-label="歌词时间轴延后 0.1 秒">+0.1s</button>
+                  </div>
+                </div>
+                <div class="lm-lines" aria-hidden="true">
+                  <div class="lm-past">[00:12.86] 汽笛响两声</div>
+                  <div class="lm-now"><span>小</span><span>船</span><span class="on">慢</span><span class="on">慢</span><span>远</span><span>行</span></div>
+                  <div class="lm-next">[00:19.20] 对岸有扇窗</div>
+                </div>
+                <div class="lm-formats"><span>APIC</span><span>SYLT</span><span>USLT</span><span>SRT</span><span>GB18030</span></div>
+              </div>
+            </div>
+            <div class="bento-body">
+              <h3>内嵌元数据解析与逐字打点</h3>
+              <p>原生解析 MP3 内嵌封面与 SYLT / USLT 同步歌词，自动识别 UTF-8 与 GB18030 编码；支持无时间戳文本实时按键打点、均分时值及 LRC 导出。</p>
+            </div>
+          </li>
+
+          <!-- 6. Chroma Key & Metronome (span 2) -->
+          <li class="bento-card span-2 spotlight tilt-card scan-reveal">
+            <div class="bento-viz">
+              <div class="key-timeline" aria-hidden="true">
+                <div class="key-seg" style="flex:1.15"><b>A 小调</b><small>00:00</small></div>
+                <span class="key-mod">转调</span>
+                <div class="key-seg alt" style="flex:1"><b>C 大调</b><small>00:28</small></div>
+              </div>
+              <button type="button" class="metro-card" id="metroDemoBtn" aria-pressed="false" title="点击试听 75 BPM 节拍器脉冲">
+                <div class="metro-pendulum"><i id="metroDot"></i></div>
+                <div class="metro-info">
+                  <strong>75.0 <small>BPM</small></strong>
+                  <span id="metroHint">点击试听节拍脉冲 · 支持点按测速</span>
+                </div>
+              </button>
+            </div>
+            <div class="bento-body">
+              <h3>色度调性分段与相位节拍器</h3>
+              <p>按秒汇总十二音级色度能量，匹配 24 个大小调分布并标示金色转调边界；内置整曲速度估算、点按测速、强拍对齐与变速跟随节拍器。</p>
+            </div>
+          </li>
+
+          <!-- 7. Weighted Vocal Range & Cent Histogram (span 2) -->
+          <li class="bento-card span-2 spotlight tilt-card scan-reveal">
+            <div class="bento-viz" aria-hidden="true">
+              <div class="ins-bars">
+                <span class="outer" style="--h:20%"><b>B3</b></span>
+                <span style="--h:46%"><b>D4</b></span>
+                <span style="--h:68%"><b>E4</b></span>
+                <span style="--h:84%"><b>G4</b></span>
+                <span class="peak" style="--h:100%"><b>A4</b></span>
+                <span style="--h:62%"><b>B4</b></span>
+                <span style="--h:52%"><b>C5</b></span>
+                <span class="outer" style="--h:22%"><b>E5</b></span>
+              </div>
+              <div class="ins-cent-row">
+                <svg viewBox="0 0 180 28" class="cent-hist">
+                  <path d="M0 26 L18 25 L34 23 L50 18 L66 10 L82 4 L90 2 L98 5 L114 11 L130 19 L148 24 L166 25 L180 26 Z" fill="var(--accent-soft)" opacity="0.28"/>
+                  <path d="M0 26 L18 25 L34 23 L50 18 L66 10 L82 4 L90 2 L98 5 L114 11 L130 19 L148 24 L166 25 L180 26" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+                  <line x1="90" y1="1" x2="90" y2="27" stroke="var(--signal)" stroke-width="1.3" stroke-dasharray="2 2"/>
+                </svg>
+                <span class="ins-meta">P5–P95 音域 <b>D4–D5</b> · 中位偏差 <b>0 ct</b></span>
+              </div>
+            </div>
+            <div class="bento-body">
+              <h3>加权音域统计与音分直方图</h3>
+              <p>以第 5 至 95 百分位有效时长界定核心音域，滤除瞬态极端跳音干扰；点击音高柱或高频音符列表可直接跳转至最长持续片段。</p>
+            </div>
+          </li>
+        </ol>
+
+        <!-- Hardware I/O Format Matrix -->
+        <div class="format-strip scan-reveal" aria-label="支持的输入与导出媒体格式">
+          <div class="fmt-group">
+            <span class="fmt-label">输入解码</span>
+            <code>WAV</code><code>MP3</code><code>FLAC</code><code>M4A</code><code>MP4</code><code>WebM</code><code>LRC</code><code>SRT</code><code>TXT</code>
+          </div>
+          <div class="fmt-divider" aria-hidden="true"></div>
+          <div class="fmt-group">
+            <span class="fmt-label">输出封装</span>
+            <code>MP4 分析成片</code><code>PNG 轨迹图</code><code>CSV 逐帧表</code><code>MIDI 单旋律</code><code>WAV 独立分轨</code><code>ZIP 全轨包</code><code>LRC 同步词</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Telemetry Band 03 -->
+    <div class="telemetry-band" aria-hidden="true">
+      <div class="tb-inner">
+        <span class="tb-cross">+</span>
+        <span class="tb-code">[ SEC.03 // UNIFIED_COLOR_PIPELINE ]</span>
+        <span class="tb-ticks"></span>
+        <span class="tb-code hide-xs">WCAG ≥ 4.5∶1 · 24-BIN HUE CLUSTERING · CSS + CANVAS + WORKER</span>
+        <span class="tb-cross">+</span>
+      </div>
+    </div>
+
+    <!-- ===================== 03 / UNIFIED COLOR SYSTEM ===================== -->
+    <section class="section" id="themes" data-section="themes">
+      <div class="arch-frame">
+        <div class="section-head scan-reveal">
+          <span class="kicker">03 / UNIFIED COLOR SYSTEM · 统一色彩架构</span>
+          <h2>单一色彩真值，贯穿界面、画布与编码成片</h2>
+          <p>DOM 样式表、实时多频段频谱图与无 DOM 的后台视频渲染 Worker 共享同一套 sRGB 派生模型。点击下方任一方案即可实时重绘<strong>全站与顶部工作台</strong>。</p>
+        </div>
+
+        <div class="theme-studio scan-reveal">
+          <div class="theme-selectors" role="radiogroup" aria-label="选择 Phonalyze 色彩主题">
+            <button type="button" class="theme-opt is-active is-cycling" data-theme-card="midnight" role="radio" aria-checked="true">
+              <div class="opt-bar"><i></i></div>
+              <div class="opt-head">
+                <strong>星夜紫 · Midnight</strong>
+                <span class="opt-tag">默认暗室</span>
+              </div>
+              <p>深紫低照度底色配高饱和薄荷青基频轨迹，降低长时间审听与修音的视觉疲劳。</p>
+              <div class="opt-swatches">
+                <i style="background:#101116"></i><i style="background:#191a24"></i><i style="background:#b99fff"></i><i style="background:#5cead7"></i><i style="background:#ffb77e"></i><i style="background:#d78fe8"></i><i style="background:#ffe8c5"></i>
+              </div>
+            </button>
+
+            <button type="button" class="theme-opt" data-theme-card="glacier" role="radio" aria-checked="false">
+              <div class="opt-bar"><i></i></div>
+              <div class="opt-head">
+                <strong>冰川白 · Glacier</strong>
+                <span class="opt-tag">高明度浅色</span>
+              </div>
+              <p>冷白纸面质感配深青轨迹与钴蓝音块，适用于声乐教学演示、日光环境与文档截图。</p>
+              <div class="opt-swatches">
+                <i style="background:#edf3fa"></i><i style="background:#ffffff"></i><i style="background:#2057cd"></i><i style="background:#007470"></i><i style="background:#aa4706"></i><i style="background:#56a2ea"></i><i style="background:#153679"></i>
+              </div>
+            </button>
+
+            <button type="button" class="theme-opt" data-theme-card="studio" role="radio" aria-checked="false">
+              <div class="opt-bar"><i></i></div>
+              <div class="opt-head">
+                <strong>专业黑 · Studio</strong>
+                <span class="opt-tag">母带控制台</span>
+              </div>
+              <p>中性炭黑面板搭配暖琥珀金音块，跟唱对比轨以冷青色反向区分，层次分明。</p>
+              <div class="opt-swatches">
+                <i style="background:#101110"></i><i style="background:#1b1c1b"></i><i style="background:#ffb351"></i><i style="background:#ffdf8f"></i><i style="background:#72dfdc"></i><i style="background:#f29e32"></i><i style="background:#fff8d9"></i>
+              </div>
+            </button>
+
+            <button type="button" class="theme-opt" data-theme-card="sakura" role="radio" aria-checked="false">
+              <div class="opt-bar"><i></i></div>
+              <div class="opt-head">
+                <strong>霓虹樱 · Sakura</strong>
+                <span class="opt-tag">视频成片色</span>
+              </div>
+              <p>暗紫暮色基底配樱粉半音块与淡紫基频曲线，为横竖屏音乐可视化视频提供高辨识度色调。</p>
+              <div class="opt-swatches">
+                <i style="background:#191320"></i><i style="background:#251c2e"></i><i style="background:#ff99bc"></i><i style="background:#d4beff"></i><i style="background:#78ead9"></i><i style="background:#f0749e"></i><i style="background:#fff0e1"></i>
+              </div>
+            </button>
+
+            <button type="button" class="theme-opt theme-opt-album" data-theme-card="album" role="radio" aria-checked="false">
+              <div class="opt-bar"><i></i></div>
+              <div class="opt-head">
+                <strong>封面取色 · 24-Bin Hue Clustering</strong>
+                <span class="opt-tag">动态自适应</span>
+              </div>
+              <p>在本机对专辑封面进行 24 色相桶饱和度加权聚类，自动剔除阴影与近中性灰像素，派生完整界面与频谱色阶。</p>
+              <div class="opt-swatches">
+                <i style="background:#171320"></i><i style="background:#231b31"></i><i style="background:#a786e8"></i><i style="background:#5cead7"></i><i style="background:#f19ac2"></i><i style="background:#ffcf93"></i><i style="background:#fff1ca"></i>
+              </div>
+            </button>
+          </div>
+
+          <div class="theme-preview-panel">
+            <div class="tp-header">
+              <div class="tp-title">
+                <strong id="tpThemeName">星夜紫</strong>
+                <span id="tpThemeDesc">已同步至全站、工作台与成片预览</span>
+              </div>
+              <span class="tp-mode-badge" id="tpContrastBadge">对比度 11.7∶1</span>
+            </div>
+
+            <div class="tp-canvas-wrap">
+              <canvas id="themePreviewCanvas" aria-label="主题色板、钢琴卷帘与九阶频谱实时渲染预览"></canvas>
+            </div>
+
+            <div class="tp-custom">
+              <div class="tp-custom-label">
+                <span>自定义基频曲线色（自动校准 ≥ 4.5∶1 对比度）</span>
+                <small id="tpPitchHex">#5CEAD7 · 跟随主题</small>
+              </div>
+              <div class="tp-swatches">
+                <button type="button" class="curve-swatch active" data-pitch-color="" title="跟随当前主题默认信号色">默认</button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#5cead7" style="--c:#5cead7" aria-label="薄荷青"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#ffb351" style="--c:#ffb351" aria-label="琥珀金"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#ff7aa8" style="--c:#ff7aa8" aria-label="樱桃粉"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#7dd3fc" style="--c:#7dd3fc" aria-label="冰川蓝"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#a3e635" style="--c:#a3e635" aria-label="荧光绿"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#222330" style="--c:#222330" title="测试过暗色自动提亮保护" aria-label="低对比度自动修正测试"></button>
+                <label class="curve-picker" title="自选任意 sRGB 色值">
+                  <input type="color" id="customPitchInput" value="#5cead7" aria-label="自定义曲线色值选择器">
+                  <span>拾色器</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="tp-note">
+              视频导出任务支持「跟随工作台」或指定独立色板；编码任务启动时对色板拍平快照，工作台实时换肤不会导致成片中途跳色。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architectural Telemetry Band 04 -->
+    <div class="telemetry-band" aria-hidden="true">
+      <div class="tb-inner">
+        <span class="tb-cross">+</span>
+        <span class="tb-code">[ SEC.04 // NATIVE_DESKTOP_VIEWS ]</span>
+        <span class="tb-ticks"></span>
+        <span class="tb-code hide-xs">WIN32 WEBVIEW2 · MACOS WKWEBVIEW · SHARED AUDIO CLOCK</span>
+        <span class="tb-cross">+</span>
+      </div>
+    </div>
+
+    <!-- ===================== 04 / REAL NATIVE SCREENSHOTS ===================== -->
+    <section class="section" id="gallery" data-section="gallery">
+      <div class="arch-frame">
+        <div class="section-head scan-reveal">
+          <span class="kicker">04 / NATIVE WORKSPACES · 原生桌面实拍</span>
+          <h2>高分屏原生宿主渲染，多视图共享播放时钟</h2>
+          <p>以下为桌面发行版实际运行画面，切换工作区不会打断当前播放位置或人声分离缓存；点击图像可展开全尺寸检视。</p>
+        </div>
+
+        <div class="gallery-tabs scan-reveal" role="tablist" aria-label="桌面端工作区实拍切换">
+          <button type="button" role="tab" aria-selected="true" data-shot="workspace">01 · 音高分析工作台</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="appearance">02 · 外观与封面取色</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="insights">03 · 音域分布与统计</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="video">04 · 视频制作与编码</button>
+        </div>
+
+        <figure class="gallery-stage scan-reveal">
+          <div class="gallery-frame" id="galleryFrame" role="button" tabindex="0" aria-label="放大检视当前桌面截图">
+            <img id="galleryImg" src="assets/workspace.png" alt="星夜紫工作台中的音高曲线、音符、频谱和同步歌词" width="1440" height="900" loading="lazy">
+            <span class="gallery-zoom-hint">全尺寸检视 ↗</span>
+          </div>
+          <figcaption class="gallery-caption" id="galleryCaption">
+            <strong>星夜紫 · 音高分析主工作区</strong>
+            <span>同一视窗集成连续基频轨迹、整块音符置信度门限、三频段短时傅里叶频谱、逐字同步歌词与全曲波形导航。</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Architectural Telemetry Band 05 -->
+    <div class="telemetry-band" aria-hidden="true">
+      <div class="tb-inner">
+        <span class="tb-cross">+</span>
+        <span class="tb-code">[ SEC.05 // DISTRIBUTION_&_RUNTIME ]</span>
+        <span class="tb-ticks"></span>
+        <span class="tb-code hide-xs">RELEASE v1.5.0 · SHA-256 VERIFIED · OFFLINE ONNX RUNTIME</span>
+        <span class="tb-cross">+</span>
+      </div>
+    </div>
+
+    <!-- ===================== 05 / DOWNLOAD & MODEL DEPLOYMENT ===================== -->
+    <section class="section download-section" id="download" data-section="download">
+      <div class="arch-frame">
+        <div class="dl-stage scan-reveal">
+          <div class="dl-glow" aria-hidden="true"></div>
+          <div class="dl-head">
+            <span class="kicker dl-kicker">05 / DISTRIBUTION &amp; DEPLOYMENT · 获取与部署</span>
+            <h2>原生桌面发行包与离线模型校验</h2>
+            <p>所有二进制构建产物均托管于 GitHub Releases 并附带 SHA-256 校验清单，解压或安装后即可离线运行。</p>
+          </div>
+
+          <div class="dl-grid">
+            <article class="dl-card" id="dlWinCard">
+              <div class="dl-card-top">
+                <div class="dl-os">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 5.4 10.6 4.3v7.3H3V5.4Zm8.5-1.2L21 2.8v8.8h-9.5V4.2ZM3 12.4h7.6v7.3L3 18.6v-6.2Zm8.5 0H21v8.8l-9.5-1.4v-7.4Z"/></svg>
+                  <div>
+                    <h3>Windows 10 / 11 (x64)</h3>
+                    <span>MSVC 原生构建 · WebView2 运行时</span>
+                  </div>
+                </div>
+                <span class="dl-detect-badge" id="winDetectBadge" hidden>当前系统匹配</span>
+              </div>
+              <div class="dl-buttons">
+                <a class="dl-btn primary" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe">下载安装程序 (.exe)</a>
+                <a class="dl-btn secondary" href="https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip">绿色便携包 (.zip)</a>
+              </div>
+              <p class="dl-foot">
+                在程序同级目录新建空文件 <code>portable.ini</code> 即可启用独立便携曲库与配置。构建包默认未附商业代码签名，可对照
+                <a href="https://github.com/lululu0515/Phonalyze/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> 核验哈希。
+              </p>
+            </article>
+
+            <article class="dl-card" id="dlMacCard">
+              <div class="dl-card-top">
+                <div class="dl-os">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.36 12.68c.02 2.4 2.1 3.2 2.12 3.21-.02.06-.33 1.13-1.09 2.24-.66.96-1.35 1.92-2.43 1.94-1.06.02-1.4-.63-2.61-.63s-1.59.61-2.59.65c-1.04.04-1.83-1.04-2.5-2-.96-1.39-1.7-3.93-.71-5.65.49-.85 1.37-1.39 2.32-1.41 1.02-.02 1.98.69 2.61.69.62 0 1.79-.85 3.02-.72.51.02 1.96.21 2.88 1.56-.07.05-1.72 1-1.7 2.99l.68-.87ZM14.37 7.64c.55-.67.92-1.6.82-2.52-.8.03-1.76.53-2.33 1.2-.51.59-.96 1.54-.84 2.44.89.07 1.8-.45 2.35-1.12Z"/></svg>
+                  <div>
+                    <h3>macOS 14+ (Apple Silicon)</h3>
+                    <span>aarch64 原生构建 · WKWebView + AudioToolbox</span>
+                  </div>
+                </div>
+                <span class="dl-detect-badge" id="macDetectBadge" hidden>当前系统匹配</span>
+              </div>
+              <div class="dl-buttons">
+                <a class="dl-btn primary" href="https://github.com/lululu0515/Phonalyze/releases/latest">前往发布页下载 (.dmg)</a>
+                <a class="dl-btn secondary" href="https://github.com/lululu0515/Phonalyze#开发与构建">源码编译指南</a>
+              </div>
+              <p class="dl-foot">
+                打开 <code>Phonalyze-macOS-arm64.dmg</code> 拖入「应用程序」。默认采用本地签名而未经 Apple 公证；首次启动受拦截时，确认校验值与 <code>SHA256SUMS-macOS.txt</code> 一致后可在「隐私与安全性」中选择「仍要打开」。
+              </p>
+            </article>
+          </div>
+
+          <!-- Optional Offline MDX-Net Model Deployment -->
+          <div class="model-box" id="model">
+            <div class="model-head">
+              <div>
+                <h3>可选扩展：MDX-Net 本地人声分离模型</h3>
+                <p>基础安装包不含神经网络权重（约 67 MB）；一次部署校验通过后即可完全离线推理。</p>
+              </div>
+              <div class="model-tabs" role="tablist" aria-label="模型部署方式">
+                <button type="button" role="tab" aria-selected="true" data-model-tab="auto">应用内自动部署</button>
+                <button type="button" role="tab" aria-selected="false" data-model-tab="manual">手动部署与哈希核验</button>
+              </div>
+            </div>
+
+            <div class="model-panel" id="modelAutoPanel">
+              <ol class="model-steps">
+                <li><strong>切换分析引擎：</strong>启动桌面端，在顶栏分析模式中选择「AI 人声分离」。</li>
+                <li><strong>拉取与校验：</strong>点击「下载并启用」，程序调用系统 TLS 下载 <code>UVR-MDX-NET-Voc_FT.onnx</code> 并自动执行 SHA-256 完整性校验。</li>
+                <li><strong>永久离线复用：</strong>部署完成后重新导入曲目即可提取干声与伴奏；「快速分离」与「原音分析」无需此模型。</li>
+              </ol>
+            </div>
+
+            <div class="model-panel" id="modelManualPanel" hidden>
+              <ol class="model-steps">
+                <li><strong>获取权重文件：</strong>从 <a href="https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx">GitHub Releases</a> 下载并保持文件名 <code>UVR-MDX-NET-Voc_FT.onnx</code> 不变。</li>
+                <li><strong>放置目标路径：</strong>Windows 安装版置于 <code>%LOCALAPPDATA%\Programs\Phonalyze\models</code> · 便携版置于程序旁 <code>models\</code> · macOS 置于 <code>~/Library/Application Support/Phonalyze/models</code>，重启应用生效。</li>
+              </ol>
+              <div class="sha-row">
+                <span class="sha-label">SHA-256 摘要</span>
+                <code class="sha-val" id="modelSha">534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111</code>
+                <button type="button" class="copy-btn" data-copy="534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111">复制摘要</button>
+              </div>
+              <div class="cmd-grid">
+                <div class="cmd-chip">
+                  <small>Windows PowerShell 校验</small>
+                  <code>Get-FileHash .\models\UVR-MDX-NET-Voc_FT.onnx -Algorithm SHA256</code>
+                  <button type="button" class="copy-btn" data-copy="Get-FileHash .\models\UVR-MDX-NET-Voc_FT.onnx -Algorithm SHA256">复制</button>
+                </div>
+                <div class="cmd-chip">
+                  <small>macOS Terminal 校验</small>
+                  <code>shasum -a 256 "$HOME/Library/Application Support/Phonalyze/models/UVR-MDX-NET-Voc_FT.onnx"</code>
+                  <button type="button" class="copy-btn" data-copy='shasum -a 256 "$HOME/Library/Application Support/Phonalyze/models/UVR-MDX-NET-Voc_FT.onnx"'>复制</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="arch-frame footer-frame">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <a class="site-brand" href="#top">
+            <svg viewBox="0 0 40 40" class="brand-mark" aria-hidden="true">
+              <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="var(--accent)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
+            </svg>
+            <span class="brand-word">Phonalyze</span>
+          </a>
+          <p>原生桌面人声分离与亚半音级音高分析工作台 · 离线运行，数据留在本地。</p>
+        </div>
+
+        <div class="footer-links">
+          <a href="#download">发行版下载</a>
+          <a href="https://github.com/lululu0515/Phonalyze#readme" target="_blank" rel="noopener noreferrer">技术文档</a>
+          <a href="https://github.com/lululu0515/Phonalyze/releases" target="_blank" rel="noopener noreferrer">版本日志</a>
+          <a href="https://github.com/lululu0515/Phonalyze/blob/main/DESIGN.md" target="_blank" rel="noopener noreferrer">设计规范</a>
+          <a href="https://github.com/lululu0515/Phonalyze/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">参与贡献</a>
+          <a href="https://github.com/lululu0515/Phonalyze/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT 许可</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>Phonalyze 原创代码、界面与内置练习曲《暮色回声》遵循 MIT 许可；MDX-Net 模型权重源自 <a href="https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models" target="_blank" rel="noopener noreferrer">UVR 模型仓库</a>，使用与分发请遵守原发布方条款。</p>
+        <a href="#top" class="back-top">RETURN TO TOP ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-Resolution Screenshot Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="桌面端实拍全尺寸预览">
+    <button type="button" class="lb-close" id="lbClose" aria-label="关闭预览">×</button>
+    <img id="lbImg" alt="">
+    <p id="lbCaption"></p>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
