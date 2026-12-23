@@ -5,7 +5,7 @@ body {
   -webkit-font-smoothing:antialiased; user-select:none;
   min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
 }
-.shell { width:min(100% - 2 * var(--inset),1740px); margin:auto }
+.shell { width:calc(100% - 2 * var(--inset)); margin:auto }
 .site-bar { border-bottom:1px solid var(--border); background:var(--bg) }
 .header-row,.brand,.actions,.summary,.track,.track-name,.metadata,.metrics,.toolbar,.legend,.tools,.zoom,.transport,.time,.controls,.sound,#monitor,.recording,.dialog-title,.pref,.dialog-buttons { display:flex; align-items:center }
 .header-row { height:clamp(64px,8vh,82px); justify-content:space-between }
@@ -254,3 +254,21 @@ progress { width:100%; height:9px }
 
 #speed:hover { background:var(--hover); color:var(--fg) }
 #ab.waiting { color:var(--accent); background:var(--selected) }
+
+@media (min-width:761px) {
+  html, body { height:100dvh; overflow:hidden }
+  .site-bar { flex:none; overflow-x:clip }
+  main.shell { min-height:0; overflow:hidden }
+  .summary, .player, #lyricStrip, #jobs { flex:none }
+  .editor, #insights, #videoSetup { min-height:0 }
+  .visual { min-height:120px }
+  #insights { overflow:auto }
+}
+html[data-font-size=compact] body { font-size:13px }
+html[data-font-size=compact] #lyCurrent { font-size:16px }
+html[data-font-size=large] body { font-size:15.5px }
+html[data-font-size=large] #lyCurrent { font-size:20px }
+html[data-font-size=large] #lyList button { font-size:18px }
+html[data-font-size=xlarge] body { font-size:17px }
+html[data-font-size=xlarge] #lyCurrent { font-size:22px }
+html[data-font-size=xlarge] #lyList button { font-size:20px }
