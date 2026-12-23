@@ -11,7 +11,7 @@
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
   const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,ktvPreset:false,ktvPrev:null,
     keepView:true,hideLyricCredits:true,tolerance:50,ignoreOctave:false,sheetFormat:'note',ktvCutoff:80,ktvConfidence:35,autoKeyShift:true,lyricSource:'both',biliLimit:20,
-    uiScale:'auto',fontSize:'normal',aiGpu:true};
+    uiScale:'auto',fontSize:'normal',aiDevice:'auto'};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -30,10 +30,16 @@
     const factor=raw==='auto'?computeAutoScale():clamp(Number(raw)||1,0.75,1.25);
     if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
   }
+  function resolveAiDevicePref() {
+    if(s.prefs.aiDevice!=null) return String(s.prefs.aiDevice);
+    return s.prefs.aiGpu===false?'cpu':'auto';
+  }
   function syncMdxConfig() {
     if(!window.phonalyzeDesktop) return;
+    const raw=resolveAiDevicePref();
+    const device=raw==='cpu'?-1:raw==='auto'?-2:(Number.isInteger(Number(raw))&&Number(raw)>=0?Number(raw):-2);
     fetch('/engine/mdx/config',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},
-      body:JSON.stringify({gpu:s.prefs.aiGpu!==false})}).catch(()=>{});
+      body:JSON.stringify({device})}).catch(()=>{});
   }
   applyDisplayPrefs();
   syncMdxConfig();
@@ -140,7 +146,9 @@
       $('art').replaceChildren(img);
       summary.style.setProperty('--scape','url("'+track.cover+'")');
     }else summary.style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
-    const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?'AI 人声':'快速人声'):track.channels>1?'立体声':'单声道'];
+    const backendBadge=track.voice&&!track.demo&&track.mode==='mdx'&&track.backend
+      ?(track.backend.startsWith('DirectML')?' · GPU':' · CPU'):'';
+    const fields=s.live?['麦克风输入','最长 5 分钟']:[track.format,time(track.duration,false),track.voice&&!track.demo?(track.mode==='mdx'?'AI 人声'+backendBadge:'快速人声'):track.channels>1?'立体声':'单声道'];
     $('meta').title=track.elapsed!=null?'Rust 本地分析耗时 '+(track.elapsed/1000).toFixed(2)+' 秒'+(track.backend?' · '+track.backend:''):'';
     $('meta').replaceChildren();
     fields.forEach((field,i)=>{
@@ -765,7 +773,13 @@
       $('tolerance').value=String(Number(p.tolerance)||50);
       $('ignoreOctave').checked=!!p.ignoreOctave;
       $('sheetFormat').value=p.sheetFormat==='jianpu'?'jianpu':'note';
-      $('aiGpu').checked=p.aiGpu!==false;
+      const devVal=p.aiDevice!=null?String(p.aiDevice):(p.aiGpu===false?'cpu':'auto');
+      if($('aiDevice')) {
+        if(![...$('aiDevice').options].some(o=>o.value===devVal)) {
+          $('aiDevice').add(new Option('GPU '+devVal,devVal));
+        }
+        $('aiDevice').value=devVal;
+      }
       $('ktvCutoff').value=String(Number(p.ktvCutoff)||80);
       $('ktvConfidence').value=String(Number(p.ktvConfidence)||35);
       $('autoKeyShift').checked=p.autoKeyShift!==false;
@@ -773,6 +787,28 @@
       $('biliLimit').value=String(Number(p.biliLimit)||20);
     }
     fill(s.prefs);
+    if(window.phonalyzeDesktop && $('aiDevice')) {
+      fetch('/engine/mdx/devices',{headers:{'X-Phonalyze':'1'}}).then(r=>r.ok?r.json():null).then(data=>{
+        if(!data || !$('aiDevice')) return;
+        const cur=resolveAiDevicePref();
+        const sel=$('aiDevice');
+        sel.replaceChildren(new Option('自动选择最佳显卡（优先独显）','auto'));
+        for(const g of (data.gpus||[])) {
+          const gb=g.vram_mb>=1024?(g.vram_mb/1024).toFixed(1)+' GB':g.vram_mb+' MB';
+          const tag=g.discrete?'独显':'核显/共享';
+          sel.add(new Option(`GPU ${g.id} · ${g.name} (${gb} · ${tag})`,String(g.id)));
+        }
+        sel.add(new Option('仅使用 CPU','cpu'));
+        sel.value=[...sel.options].some(o=>o.value===cur)?cur:'auto';
+        const noteEl=$('aiDeviceStatus');
+        if(noteEl) {
+          const parts=[];
+          if(data.gpus?.length) parts.push('检测到 '+data.gpus.length+' 张显卡');
+          if(data.active) parts.push('上次运行：'+data.active);
+          if(parts.length){noteEl.hidden=false;noteEl.textContent=parts.join(' · ');}
+        }
+      }).catch(()=>{});
+    }
     $('reset').onclick=()=>fill(defaults);
     $('apply').onclick=()=>{
       const prevCut=s.prefs.cutoff;
@@ -793,7 +829,7 @@
         keepView:$('keepView').checked,uiScale:$('uiScale').value,fontSize:$('fontSize').value,
         hideLyricCredits:$('hideLyricCredits').checked,
         tolerance:+$('tolerance').value,ignoreOctave:$('ignoreOctave').checked,
-        sheetFormat:$('sheetFormat').value,aiGpu:$('aiGpu').checked,ktvCutoff:nextKtvCut,ktvConfidence:nextKtvConf,
+        sheetFormat:$('sheetFormat').value,aiDevice:$('aiDevice')?$('aiDevice').value:'auto',ktvCutoff:nextKtvCut,ktvConfidence:nextKtvConf,
         autoKeyShift:$('autoKeyShift').checked,lyricSource:$('lyricSource').value,
         biliLimit:+$('biliLimit').value,
         ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&nextMinConf>0};

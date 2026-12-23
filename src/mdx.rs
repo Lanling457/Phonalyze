@@ -2,41 +2,185 @@
 //! downloads a model. Analysis uses the verified local file and bundled DLL.
 use ort::{session::Session, value::Tensor};
 use rustfft::{num_complex::Complex32, FftPlanner};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
     f32::consts::TAU,
     fs,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, AtomicU8, Ordering},
+        atomic::{AtomicI32, Ordering},
         Mutex, OnceLock,
     },
     thread,
 };
 
-static GPU_ENABLED: AtomicBool = AtomicBool::new(true);
-static LAST_BACKEND: AtomicU8 = AtomicU8::new(0);
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct GpuAdapter {
+    pub id: i32,
+    pub name: String,
+    pub vendor_id: u32,
+    pub vram_mb: u64,
+    pub discrete: bool,
+}
+
+/// `-2` = auto (prefer discrete GPU), `-1` = CPU only, `>= 0` = specific DXGI adapter index.
+static DEVICE_PREF: AtomicI32 = AtomicI32::new(-2);
+static LAST_BACKEND: OnceLock<Mutex<String>> = OnceLock::new();
 static ORT_INIT: OnceLock<Result<(), String>> = OnceLock::new();
 static SESSION_CACHE: OnceLock<Mutex<Option<CachedSession>>> = OnceLock::new();
 
 struct CachedSession {
     path: PathBuf,
     len: u64,
-    use_gpu: bool,
-    backend: &'static str,
+    device_pref: i32,
+    backend: String,
+    is_gpu: bool,
     session: Session,
 }
 
-pub fn set_gpu_enabled(on: bool) {
-    GPU_ENABLED.store(on, Ordering::Relaxed);
+pub fn set_device_pref(pref: i32) {
+    let clean = if pref < -1 { -2 } else { pref };
+    DEVICE_PREF.store(clean, Ordering::Relaxed);
 }
 
-pub fn last_backend() -> &'static str {
-    match LAST_BACKEND.load(Ordering::Relaxed) {
-        1 => "DirectML GPU",
-        2 => "CPU",
-        _ => "",
+pub fn device_pref() -> i32 {
+    DEVICE_PREF.load(Ordering::Relaxed)
+}
+
+pub fn set_gpu_enabled(on: bool) {
+    set_device_pref(if on { -2 } else { -1 });
+}
+
+fn set_last_backend(label: String) {
+    let cell = LAST_BACKEND.get_or_init(|| Mutex::new(String::new()));
+    *cell.lock().unwrap_or_else(|e| e.into_inner()) = label;
+}
+
+pub fn last_backend() -> String {
+    LAST_BACKEND
+        .get_or_init(|| Mutex::new(String::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+pub fn pick_gpu_order(gpus: &[GpuAdapter]) -> Vec<GpuAdapter> {
+    let vendor_rank = |vid: u32| match vid {
+        0x10DE | 0x1002 => 2u8, // NVIDIA / AMD
+        0x8086 => 1u8,          // Intel
+        _ => 0u8,
+    };
+    let mut list = gpus.to_vec();
+    list.sort_by(|a, b| {
+        b.vram_mb
+            .cmp(&a.vram_mb)
+            .then_with(|| vendor_rank(b.vendor_id).cmp(&vendor_rank(a.vendor_id)))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    list
+}
+
+#[cfg(windows)]
+pub fn list_gpus() -> Vec<GpuAdapter> {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
     }
+    #[repr(C)]
+    struct DxgiAdapterDesc1 {
+        description: [u16; 128],
+        vendor_id: u32,
+        device_id: u32,
+        sub_sys_id: u32,
+        revision: u32,
+        dedicated_video_memory: usize,
+        dedicated_system_memory: usize,
+        shared_system_memory: usize,
+        adapter_luid: [u32; 2],
+        flags: u32,
+    }
+    #[link(name = "dxgi")]
+    extern "system" {
+        fn CreateDXGIFactory1(riid: *const Guid, factory: *mut *mut c_void) -> i32;
+    }
+    type ReleaseFn = unsafe extern "system" fn(*mut c_void) -> u32;
+    type EnumAdapters1Fn = unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32;
+    type GetDesc1Fn = unsafe extern "system" fn(*mut c_void, *mut DxgiAdapterDesc1) -> i32;
+
+    const IID_IDXGIFACTORY1: Guid = Guid {
+        data1: 0x770a_ae78,
+        data2: 0xf26f,
+        data3: 0x4dba,
+        data4: [0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87],
+    };
+    const DXGI_ADAPTER_FLAG_SOFTWARE: u32 = 2;
+
+    let mut out = Vec::new();
+    // SAFETY: Standard Windows DXGI COM enumeration; every acquired interface is released.
+    unsafe {
+        let mut factory: *mut c_void = std::ptr::null_mut();
+        if CreateDXGIFactory1(&IID_IDXGIFACTORY1, &mut factory) != 0 || factory.is_null() {
+            return out;
+        }
+        let fvtable = *(factory as *const *const usize);
+        let enum_adapters1: EnumAdapters1Fn = std::mem::transmute(*fvtable.add(12));
+        let release_factory: ReleaseFn = std::mem::transmute(*fvtable.add(2));
+
+        for idx in 0..32u32 {
+            let mut adapter: *mut c_void = std::ptr::null_mut();
+            if enum_adapters1(factory, idx, &mut adapter) != 0 || adapter.is_null() {
+                break;
+            }
+            let avtable = *(adapter as *const *const usize);
+            let get_desc1: GetDesc1Fn = std::mem::transmute(*avtable.add(10));
+            let release_adapter: ReleaseFn = std::mem::transmute(*avtable.add(2));
+            let mut desc = std::mem::zeroed::<DxgiAdapterDesc1>();
+            if get_desc1(adapter, &mut desc) == 0 {
+                let len = desc
+                    .description
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(desc.description.len());
+                let name = String::from_utf16_lossy(&desc.description[..len])
+                    .trim()
+                    .to_owned();
+                let vram_mb = (desc.dedicated_video_memory as u64) / (1024 * 1024);
+                let is_sw =
+                    (desc.flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0 || desc.vendor_id == 0x1414;
+                let lower = name.to_ascii_lowercase();
+                let is_virtual = vram_mb == 0
+                    && (lower.contains("virtual")
+                        || lower.contains("parsec")
+                        || lower.contains("oray")
+                        || lower.contains("mumu")
+                        || lower.contains("remote")
+                        || lower.contains("basic render"));
+                if !is_sw && !is_virtual && !name.is_empty() {
+                    out.push(GpuAdapter {
+                        id: idx as i32,
+                        name,
+                        vendor_id: desc.vendor_id,
+                        vram_mb,
+                        discrete: vram_mb >= 1024,
+                    });
+                }
+            }
+            release_adapter(adapter);
+        }
+        release_factory(factory);
+    }
+    out
+}
+
+#[cfg(not(windows))]
+pub fn list_gpus() -> Vec<GpuAdapter> {
+    Vec::new()
 }
 
 fn ensure_ort_init(dll: &Path) -> Result<(), String> {
@@ -46,21 +190,50 @@ fn ensure_ort_init(dll: &Path) -> Result<(), String> {
         .clone()
 }
 
-fn build_session(path: &Path, use_gpu: bool) -> Result<(Session, &'static str), String> {
+fn short_err(msg: &str) -> String {
+    let trimmed = msg.lines().next().unwrap_or(msg).trim();
+    trimmed.chars().take(60).collect()
+}
+
+fn build_session(path: &Path, pref: i32) -> Result<(Session, String, bool), String> {
+    #[allow(unused_mut)]
+    let mut fallback_reason = String::new();
     #[cfg(windows)]
-    if use_gpu {
-        let ep = ort::execution_providers::DirectMLExecutionProvider::default()
-            .build()
-            .error_on_failure();
-        if let Ok(builder) = Session::builder() {
-            if let Ok(session) = builder
-                .with_execution_providers([ep])
+    if pref != -1 {
+        let gpus = list_gpus();
+        let candidates: Vec<(i32, String)> = if pref >= 0 {
+            let label = gpus
+                .iter()
+                .find(|g| g.id == pref)
+                .map(|g| g.name.clone())
+                .unwrap_or_else(|| format!("GPU #{pref}"));
+            vec![(pref, label)]
+        } else {
+            let ordered = pick_gpu_order(&gpus);
+            if ordered.is_empty() {
+                vec![(0, "GPU 0".into())]
+            } else {
+                ordered.into_iter().map(|g| (g.id, g.name)).collect()
+            }
+        };
+        for (id, name) in candidates {
+            let ep = ort::execution_providers::DirectMLExecutionProvider::default()
+                .with_device_id(id)
+                .build()
+                .error_on_failure();
+            match Session::builder()
+                .and_then(|b| b.with_execution_providers([ep]))
                 .and_then(|b| b.with_memory_pattern(false))
                 .and_then(|b| b.with_parallel_execution(false))
                 .and_then(|b| b.with_intra_threads(1))
                 .and_then(|b| b.commit_from_file(path))
             {
-                return Ok((session, "DirectML GPU"));
+                Ok(session) => {
+                    return Ok((session, format!("DirectML · {name}"), true));
+                }
+                Err(e) => {
+                    fallback_reason = short_err(&e.to_string());
+                }
             }
         }
     }
@@ -74,7 +247,12 @@ fn build_session(path: &Path, use_gpu: bool) -> Result<(Session, &'static str), 
         .map_err(ort_error)?
         .commit_from_file(path)
         .map_err(ort_error)?;
-    Ok((session, "CPU"))
+    let label = if fallback_reason.is_empty() {
+        "CPU".to_owned()
+    } else {
+        format!("CPU（GPU 回退：{fallback_reason}）")
+    };
+    Ok((session, label, false))
 }
 
 const FFT: usize = 7680;
@@ -401,45 +579,49 @@ pub fn separate(
         })?
         .len();
     ensure_ort_init(&dll)?;
-    let want_gpu = GPU_ENABLED.load(Ordering::Relaxed);
+    let pref = DEVICE_PREF.load(Ordering::Relaxed);
     let cache = SESSION_CACHE.get_or_init(|| Mutex::new(None));
     let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
     let reuse = guard
         .as_ref()
-        .is_some_and(|c| c.path == path && c.len == len && c.use_gpu == want_gpu);
+        .is_some_and(|c| c.path == path && c.len == len && c.device_pref == pref);
     if !reuse {
         let verified = checked_model(home)?;
-        let (session, backend) = build_session(&verified, want_gpu)?;
+        let (session, backend, is_gpu) = build_session(&verified, pref)?;
         *guard = Some(CachedSession {
             path: verified,
             len,
-            use_gpu: want_gpu,
+            device_pref: pref,
             backend,
+            is_gpu,
             session,
         });
     }
     let cached = guard.as_mut().unwrap();
-    let active_backend = cached.backend;
+    let active_backend = cached.backend.clone();
+    let active_is_gpu = cached.is_gpu;
     let first = run_separation(&mut cached.session, left, right, progress);
     match first {
         Ok(voice) => {
-            LAST_BACKEND.store(if active_backend == "DirectML GPU" { 1 } else { 2 }, Ordering::Relaxed);
+            set_last_backend(active_backend);
             Ok(voice)
         }
-        Err(err) if active_backend == "DirectML GPU" && err != "已取消" => {
+        Err(err) if active_is_gpu && err != "已取消" => {
             // DirectML execution failed at runtime; rebuild on CPU and retry cleanly.
             let verified = guard.take().map(|c| c.path).unwrap_or(path);
-            let (session, _) = build_session(&verified, false)?;
+            let (session, _, _) = build_session(&verified, -1)?;
+            let label = format!("CPU（GPU 运行回退：{}）", short_err(&err));
             *guard = Some(CachedSession {
                 path: verified,
                 len,
-                use_gpu: false,
-                backend: "CPU",
+                device_pref: -1,
+                backend: label.clone(),
+                is_gpu: false,
                 session,
             });
             let cached = guard.as_mut().unwrap();
             let voice = run_separation(&mut cached.session, left, right, progress)?;
-            LAST_BACKEND.store(2, Ordering::Relaxed);
+            set_last_backend(label);
             Ok(voice)
         }
         Err(err) => Err(err),
@@ -460,6 +642,35 @@ mod tests {
 
         let split = "    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    http=127.0.0.1:8080;https=127.0.0.1:8443\n";
         assert_eq!(parse_windows_proxy(split).as_deref(), Some("http://127.0.0.1:8443"));
+    }
+
+    #[test]
+    fn picks_discrete_gpu_over_integrated() {
+        let igpu = GpuAdapter {
+            id: 0,
+            name: "Intel Iris Xe Graphics".into(),
+            vendor_id: 0x8086,
+            vram_mb: 128,
+            discrete: false,
+        };
+        let dgpu = GpuAdapter {
+            id: 1,
+            name: "NVIDIA GeForce RTX 4060 Laptop GPU".into(),
+            vendor_id: 0x10DE,
+            vram_mb: 8192,
+            discrete: true,
+        };
+        let ordered = pick_gpu_order(&[igpu, dgpu]);
+        assert_eq!(ordered[0].id, 1);
+        assert_eq!(ordered[1].id, 0);
+    }
+
+    #[test]
+    fn enumerates_local_dxgi_gpus() {
+        let gpus = list_gpus();
+        assert!(!gpus.is_empty(), "expected at least one hardware GPU via DXGI");
+        let ordered = pick_gpu_order(&gpus);
+        assert!(ordered[0].vram_mb >= ordered.last().unwrap().vram_mb);
     }
 
     #[test]

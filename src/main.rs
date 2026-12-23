@@ -332,11 +332,30 @@ mod desktop {
                     Err(err) => reply(resp, 422, plain, err),
                 });
             }
+            Some("mdx") if req.method() == "GET" && parts.get(3).copied() == Some("devices") => {
+                let json = serde_json::json!({
+                    "gpus": phonalyze::mdx::list_gpus(),
+                    "selected": phonalyze::mdx::device_pref(),
+                    "active": phonalyze::mdx::last_backend(),
+                });
+                reply(
+                    resp,
+                    200,
+                    "application/json; charset=utf-8",
+                    serde_json::to_vec(&json).unwrap_or_else(|_| b"{}".to_vec()),
+                );
+            }
             Some("mdx") if req.method() == "POST" && parts.get(3).copied() == Some("config") => {
                 let body = req.into_body();
                 let val: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
-                let gpu = val.get("gpu").and_then(|v| v.as_bool()).unwrap_or(true);
-                phonalyze::mdx::set_gpu_enabled(gpu);
+                let dev = if let Some(d) = val.get("device").and_then(|v| v.as_i64()) {
+                    d as i32
+                } else if val.get("gpu").and_then(|v| v.as_bool()) == Some(false) {
+                    -1
+                } else {
+                    -2
+                };
+                phonalyze::mdx::set_device_pref(dev);
                 reply(resp, 200, plain, "ok");
             }
             Some("install") => {

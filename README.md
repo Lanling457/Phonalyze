@@ -3,8 +3,8 @@
 在 Windows 上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。本仓库基于 [`lululu0515/Phonalyze`](https://github.com/lululu0515/Phonalyze)（MIT 许可）二次开发，**完整保留全部原有功能**（人声分离、音高曲线、同步歌词、曲库、音域统计、节拍器、调性、视频制作导出 MP4 等），并针对 **「网上音乐视频人声音高分析」** 与 **「KTV 带伴奏唱歌复盘」** 两大场景新增了在线原唱搜索、KTV 一键预设、升/降 Key 移调对比、双源在线搜歌词以及独立的 **「演唱复盘 / 歌词音高谱」** 工作区。
 
 - **本分支下载（KTV 练唱与人声复盘 · Windows x64 便携版）**：
-  - **[完整开箱版 ZIP（含 AI 模型，解压即用，推荐）](https://github.com/Lanling457/Phonalyze/releases/download/v1.5.0/Phonalyze-v1.5.0-Windows-x64-Full.zip)** —— 已内置 AI 人声分离模型（`UVR-MDX-NET-Voc_FT.onnx`）、DirectML GPU 运行库、网易云在线搜词与 B站搜索，**无需联网下载模型**。
-  - **[精简便携版 ZIP（不含 AI 模型，约 7.6 MB）](https://github.com/Lanling457/Phonalyze/releases/download/v1.5.0/Phonalyze-v1.5.0-Windows-x64.zip)** —— 首次使用 AI 分离时在软件内一键下载模型（也可[手动下载模型](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)放入 `models\` 目录）。
+  - **[完整开箱版 ZIP（含 AI 模型，解压即用，推荐）](https://github.com/Lanling457/Phonalyze/releases/download/v1.5.1/Phonalyze-v1.5.1-Windows-x64-Full.zip)** —— 已内置 AI 人声分离模型（`UVR-MDX-NET-Voc_FT.onnx`）、DirectML GPU 运行库（含新版 `DirectML.dll` v1.15.4）、网易云在线搜词与 B站搜索，**无需联网下载模型**。
+  - **[精简便携版 ZIP（不含 AI 模型）](https://github.com/Lanling457/Phonalyze/releases/download/v1.5.1/Phonalyze-v1.5.1-Windows-x64.zip)** —— 首次使用 AI 分离时在软件内一键下载模型（也可[手动下载模型](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)放入 `models\` 目录）。
   - [查看全部版本（Releases）](https://github.com/Lanling457/Phonalyze/releases/latest)
 - **上游原版下载（`lululu0515/Phonalyze`，不含上述新增功能）**：[原版 Windows x64 安装版](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Setup-x64.exe)　·　[原版便携 ZIP](https://github.com/lululu0515/Phonalyze/releases/latest/download/Phonalyze-Windows-x64.zip)
 
@@ -30,6 +30,7 @@
 | **一屏自适应与缩放（v1.4.3）** | 小屏/高 DPI 缩放易出现整页滚动条；歌词谱点行即单句循环 | 桌面端锁定一屏工作台（大屏外观不变，小屏仅卡片内滚动）；新增**原生界面缩放（`自动 / 75%–120%`，`Ctrl + - / + / 0`）与字号调节**；歌词音高谱改为**点击顺序播放 + 自动居中跟随**（点「循环」开关单句循环），内置**歌词偏移微调**并优化普通 LRC 有声帧对齐 |
 | **GPU 加速与歌词校准（v1.4.4）** | AI 分离纯 CPU 约 1–2 分钟；全屏左右留白过大；错版/Live 歌词越唱越漂 | 支持 **DirectML GPU 加速 + Session 常驻缓存**（自动回退 CPU，RTX 4060 Ti 实测提速约 **15×**，4 分钟歌曲约 9 秒）；取消全屏 `1740px` 宽度上限；歌词音高谱新增**「自动对齐」**（偏移+微速，兼容无前奏 KTV）、每句**「对齐到此」**分段锚点与**「撤销对齐」** |
 | **复盘三页签与悬浮曲线（v1.5.0）** | 跑调诊断信息拥挤、看不到具体跑调字、切页签看不到曲线 | 拆分为 **`整曲总览` \| `逐句精查` \| `歌词音高谱`**：新增 **`±25/±50/±75/>100 ct` 阶梯命中率、偏差直方图、低中高音区准确度**；逐句精查**默认逐字高亮跑调字**；新增可开关、可拖动的跨页签**「浮窗曲线」**小窗（默认关闭） |
+| **双显卡独显优先（v1.5.1）** | 双显卡笔记本默认固定 0 号设备易命中核显或回退 CPU | 通过 DXGI 自动枚举硬件显卡并**按独立显存优先选择独显**；设置新增 **`AI 加速设备`** 手动选卡下拉框与上次运行后端提示；便携包内置新版官方 **`DirectML.dll` v1.15.4**；曲目信息直观显示 `AI 人声 · GPU / CPU` |
 
 ### 一分钟 KTV 练歌复盘流程
 
