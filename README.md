@@ -232,7 +232,9 @@ cargo run --release --locked --features smoke --bin Phonalyze
 .\packaging\release.ps1
 ```
 
-脚本按需获取并校验 ONNX Runtime 1.23.2 和 NSIS 3.13，在 `dist` 下生成依赖声明、当前用户安装包、便携 ZIP 和 `SHA256SUMS.txt`。两个平台的发布包均排除本地模型和测试媒体。
+Windows 版可在「分析设置 → AI 加速设备」选择自动、指定显卡或仅 CPU。切换设备从下一次 AI 人声分离生效，当前任务不受影响。GPU 不可用时会自动回退到 CPU。
+
+脚本按需获取并校验 ONNX Runtime DirectML 1.24.4、DirectML 1.15.4 和 NSIS 3.13，在 `dist` 下生成依赖声明、当前用户安装包、便携 ZIP 和 `SHA256SUMS.txt`。两个平台的发布包均排除本地模型和测试媒体。
 
 ### 代码结构
 
@@ -249,4 +251,4 @@ cargo run --release --locked --features smoke --bin Phonalyze
 
 Phonalyze 的原创代码、图形和原创练习曲《暮色回声》采用 [MIT 许可](LICENSE)。本地演示曲《爱我还是他》和《孤独娱乐》的录音、封面和歌词归相应权利人所有，不在本项目的 MIT 许可范围内。交互设计参考了 [VocalPitchLab](https://github.com/Atal1a/VocalPitchLab/releases/tag/v1.3.0) 等音高分析工具的使用场景，界面与音高算法独立实现。
 
-Rust 依赖、WebView2 加载器与 [ONNX Runtime](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2) 的许可和声明见发布包内的 `THIRD-PARTY.txt`、`ONNX-LICENSE.txt` 和 `ONNX-NOTICES.txt`。外部模型的使用和再分发请遵守其发布方条款。
+Rust 依赖、WebView2 加载器与 [ONNX Runtime](https://github.com/microsoft/onnxruntime/releases) 的许可和声明见发布包内的 `THIRD-PARTY.txt`、`ONNX-LICENSE.txt` 和 `ONNX-NOTICES.txt`。Windows 包另含 DirectML-LICENSE.txt 和 DirectML-NOTICES.txt。外部模型的使用和再分发请遵守其发布方条款。

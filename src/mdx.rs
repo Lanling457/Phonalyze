@@ -73,10 +73,8 @@ fn schedule_idle_release(gen: u64) {
 
 pub fn set_device_pref(pref: i32) {
     let clean = if pref < -1 { -2 } else { pref };
-    let prev = DEVICE_PREF.swap(clean, Ordering::AcqRel);
-    if prev != clean {
-        release_session();
-    }
+    // WebView must never wait for inference. The next job validates the cache key.
+    DEVICE_PREF.store(clean, Ordering::Release);
 }
 
 pub fn device_pref() -> i32 {
@@ -603,8 +601,8 @@ pub fn separate(
     ensure_ort_init(&dll)?;
     // Prevent an idle-release timer from dropping the session while we use it.
     CACHE_GEN.fetch_add(1, Ordering::AcqRel);
-    let pref = device_pref();
     let mut guard = session_cache().lock().unwrap_or_else(|e| e.into_inner());
+    let pref = device_pref();
     let reuse = guard
         .as_ref()
         .is_some_and(|c| c.path == path && c.len == len && c.device_pref == pref);
@@ -685,7 +683,17 @@ mod tests {
         let prev = device_pref();
         set_device_pref(-99);
         assert_eq!(device_pref(), -2);
-        set_device_pref(-1);
+        // Simulate an active separation.
+        let guard = session_cache().lock().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = thread::spawn(move || {
+            set_device_pref(-1);
+            tx.send(()).unwrap();
+        });
+        let changed = rx.recv_timeout(Duration::from_secs(2));
+        drop(guard);
+        worker.join().unwrap();
+        changed.expect("device preference blocked on inference");
         assert_eq!(device_pref(), -1);
         let gen_before = CACHE_GEN.load(Ordering::Acquire);
         release_session();
@@ -755,7 +763,9 @@ mod tests {
     #[test]
     #[ignore = "requires local UVR-MDX-NET-Voc_FT.onnx and DirectML onnxruntime.dll"]
     fn bench_mdx_gpu_vs_cpu() {
-        let home = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/release");
+        let home = std::env::var_os("PHONALYZE_BENCH_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/release"));
         if !available(&home) {
             panic!("model or dll missing at {}", home.display());
         }

@@ -14,9 +14,8 @@ $stage = Join-Path $dist 'Phonalyze'
 $portable = Join-Path $dist 'Phonalyze-Windows-x64.zip'
 $setup = Join-Path $dist 'Phonalyze-Setup-x64.exe'
 
-function Get-PhonalyzeRuntime {
-    $archive = Join-Path $tools 'onnxruntime.zip'
-    $expected = '0B38DF9AF21834E41E73D602D90DB5CB06DBD1CA618948B8F1D66D607AC9F3CD'
+function Get-PhonalyzeRuntime($package, $version, $expected) {
+    $archive = Join-Path $tools "$package.$version.nupkg"
     if (Test-Path -LiteralPath $archive -PathType Leaf) {
         if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
             throw "Incorrect SHA-256 for $archive. Move the stale archive aside and retry."
@@ -26,7 +25,7 @@ function Get-PhonalyzeRuntime {
 
     [void][IO.Directory]::CreateDirectory($tools)
     $partial = "$archive.$([guid]::NewGuid().ToString('N')).part"
-    $url = 'https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-win-x64-1.23.2.zip'
+    $url = "https://api.nuget.org/v3-flatcontainer/$package/$version/$package.$version.nupkg"
     try {
         Invoke-WebRequest -Uri $url -OutFile $partial -UseBasicParsing -TimeoutSec 900
         if ((Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash -ne $expected) {
@@ -74,29 +73,45 @@ try {
         Copy-Item -LiteralPath $files[$name] -Destination (Join-Path $stage $name) -Force
     }
 
-    # Read only the three required entries from the verified archive, even
-    # when an older expanded copy happens to exist in the tool cache.
+    # Extract only Windows x64 redistributables and notices.
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $runtimeFiles = [ordered]@{
-        'onnxruntime.dll' = 'lib/onnxruntime.dll'
-        'ONNX-LICENSE.txt' = 'LICENSE'
-        'ONNX-NOTICES.txt' = 'ThirdPartyNotices.txt'
-    }
-    $runtime = [IO.Compression.ZipFile]::OpenRead((Get-PhonalyzeRuntime))
-    try {
-        foreach ($name in $runtimeFiles.Keys) {
-            $entry = $runtime.GetEntry('onnxruntime-win-x64-1.23.2/' + $runtimeFiles[$name])
-            if (!$entry) { throw "Missing ONNX Runtime entry for $name" }
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $stage $name), $true)
+    $packages = @(
+        @{
+            Archive = Get-PhonalyzeRuntime 'microsoft.ml.onnxruntime.directml' '1.24.4' '57E9F11B73437BEF7A309496135D4C1F96B1A8E9DDBA60013FA27BFC1D788681'
+            Files = [ordered]@{
+                'onnxruntime.dll' = 'runtimes/win-x64/native/onnxruntime.dll'
+                'onnxruntime_providers_shared.dll' = 'runtimes/win-x64/native/onnxruntime_providers_shared.dll'
+                'ONNX-LICENSE.txt' = 'LICENSE'
+                'ONNX-NOTICES.txt' = 'ThirdPartyNotices.txt'
+            }
         }
-    } finally {
-        $runtime.Dispose()
+        @{
+            Archive = Get-PhonalyzeRuntime 'microsoft.ai.directml' '1.15.4' '4E7CB7DDCE8CF837A7A75DC029209B520CA0101470FCDF275C1F49736A3615B9'
+            Files = [ordered]@{
+                'DirectML.dll' = 'bin/x64-win/DirectML.dll'
+                'DirectML-LICENSE.txt' = 'LICENSE.txt'
+                'DirectML-NOTICES.txt' = 'ThirdPartyNotices.txt'
+            }
+        }
+    )
+    $runtimeFiles = foreach ($package in $packages) {
+        $runtime = [IO.Compression.ZipFile]::OpenRead($package.Archive)
+        try {
+            foreach ($name in $package.Files.Keys) {
+                $entry = $runtime.GetEntry($package.Files[$name])
+                if (!$entry) { throw "Missing runtime entry for $name" }
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $stage $name), $true)
+                $name
+            }
+        } finally {
+            $runtime.Dispose()
+        }
     }
 
     # Never recurse through a staging directory. It can also contain local
     # models, test media or settings that must stay out of both packages.
-    $payload = @($files.Keys) + @($runtimeFiles.Keys) + @('THIRD-PARTY.txt')
+    $payload = @($files.Keys) + @($runtimeFiles) + @('THIRD-PARTY.txt')
     $temporaryZip = "$portable.$([guid]::NewGuid().ToString('N')).part"
     try {
         $zip = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)
