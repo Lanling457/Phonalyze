@@ -633,7 +633,7 @@ code { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px;
 }
 
 .hero-sublinks {

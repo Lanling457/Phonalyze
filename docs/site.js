@@ -2291,13 +2291,14 @@
       }
     });
 
-    // Magnetic primary CTA pull
+    // Subtle magnetic CTA pull — clamped so neighbouring buttons never collide.
     if (!reduceMotion) {
+      const clamp = (v, max) => Math.max(-max, Math.min(max, v));
       document.querySelectorAll('.magnetic').forEach(btn => {
         btn.addEventListener('pointermove', e => {
           const r = btn.getBoundingClientRect();
-          const dx = (e.clientX - (r.left + r.width / 2)) * 0.16;
-          const dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
+          const dx = clamp((e.clientX - (r.left + r.width / 2)) * 0.05, 4);
+          const dy = clamp((e.clientY - (r.top + r.height / 2)) * 0.06, 3);
           btn.style.setProperty('--tx', `${dx.toFixed(1)}px`);
           btn.style.setProperty('--ty', `${dy.toFixed(1)}px`);
         });
