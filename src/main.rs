@@ -80,6 +80,7 @@ mod desktop {
         fn shutdown(&self) {
             let _upload = self.upload.lock().unwrap().take();
             self.exports.lock().unwrap().clear();
+            phonalyze::mdx::release_session();
         }
 
         fn take_upload(&self, id: u64) -> Option<Upload> {
@@ -283,6 +284,44 @@ mod desktop {
                         Err(e) => reply(resp, 422, plain, e),
                     }
                 });
+            }
+            Some("mdx") if req.method() == "GET" && path == "/engine/mdx/devices" => {
+                let body = serde_json::json!({
+                    "pref": phonalyze::mdx::device_pref(),
+                    "backend": phonalyze::mdx::last_backend(),
+                    "gpus": phonalyze::mdx::list_gpus(),
+                    "directml": cfg!(windows),
+                });
+                reply(
+                    resp,
+                    200,
+                    "application/json; charset=utf-8",
+                    body.to_string(),
+                );
+            }
+            Some("mdx") if req.method() == "POST" && path == "/engine/mdx/config" => {
+                let body = req.into_body();
+                let parsed = serde_json::from_slice::<serde_json::Value>(&body).ok();
+                let pref = parsed
+                    .as_ref()
+                    .and_then(|v| v.get("pref").and_then(|p| p.as_i64()))
+                    .map(|p| p as i32)
+                    .or_else(|| {
+                        parsed
+                            .as_ref()
+                            .and_then(|v| v.get("gpu").and_then(|g| g.as_bool()))
+                            .map(|on| if on { -2 } else { -1 })
+                    });
+                if let Some(p) = pref {
+                    phonalyze::mdx::set_device_pref(p);
+                }
+                let out = serde_json::json!({ "pref": phonalyze::mdx::device_pref() });
+                reply(
+                    resp,
+                    200,
+                    "application/json; charset=utf-8",
+                    out.to_string(),
+                );
             }
             Some("install") if req.method() == "POST" => {
                 static BUSY: AtomicBool = AtomicBool::new(false);

@@ -2,13 +2,321 @@
 //! downloads a model. Analysis uses the verified local file and bundled DLL.
 use ort::{session::Session, value::Tensor};
 use rustfft::{num_complex::Complex32, FftPlanner};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
     f32::consts::TAU,
     fs,
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicI32, AtomicU64, Ordering},
+        Mutex, OnceLock,
+    },
     thread,
+    time::Duration,
 };
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct GpuAdapter {
+    pub id: i32,
+    pub name: String,
+    pub vendor_id: u32,
+    pub vram_mb: u64,
+    pub discrete: bool,
+}
+
+/// `-2` = auto (prefer discrete GPU), `-1` = CPU only, `>= 0` = specific DXGI adapter index.
+static DEVICE_PREF: AtomicI32 = AtomicI32::new(-2);
+static LAST_BACKEND: OnceLock<Mutex<String>> = OnceLock::new();
+static ORT_INIT: OnceLock<Result<(), String>> = OnceLock::new();
+static SESSION_CACHE: OnceLock<Mutex<Option<CachedSession>>> = OnceLock::new();
+static CACHE_GEN: AtomicU64 = AtomicU64::new(0);
+
+const SESSION_IDLE_SECS: u64 = 180;
+
+struct CachedSession {
+    path: PathBuf,
+    len: u64,
+    device_pref: i32,
+    backend: String,
+    is_gpu: bool,
+    session: Session,
+}
+
+fn session_cache() -> &'static Mutex<Option<CachedSession>> {
+    SESSION_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+/// Releases the cached ONNX Runtime session immediately to free RAM and GPU VRAM.
+pub fn release_session() {
+    CACHE_GEN.fetch_add(1, Ordering::AcqRel);
+    let dropped = session_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    drop(dropped);
+}
+
+fn schedule_idle_release(gen: u64) {
+    let _ = thread::Builder::new()
+        .name("mdx-idle-release".into())
+        .spawn(move || {
+            thread::sleep(Duration::from_secs(SESSION_IDLE_SECS));
+            if CACHE_GEN.load(Ordering::Acquire) == gen {
+                let mut guard = session_cache().lock().unwrap_or_else(|e| e.into_inner());
+                if CACHE_GEN.load(Ordering::Acquire) == gen {
+                    drop(guard.take());
+                }
+            }
+        });
+}
+
+pub fn set_device_pref(pref: i32) {
+    let clean = if pref < -1 { -2 } else { pref };
+    let prev = DEVICE_PREF.swap(clean, Ordering::AcqRel);
+    if prev != clean {
+        release_session();
+    }
+}
+
+pub fn device_pref() -> i32 {
+    DEVICE_PREF.load(Ordering::Acquire)
+}
+
+fn set_last_backend(label: String) {
+    let cell = LAST_BACKEND.get_or_init(|| Mutex::new(String::new()));
+    *cell.lock().unwrap_or_else(|e| e.into_inner()) = label;
+}
+
+pub fn last_backend() -> String {
+    LAST_BACKEND
+        .get_or_init(|| Mutex::new(String::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+pub fn pick_gpu_order(gpus: &[GpuAdapter]) -> Vec<GpuAdapter> {
+    let vendor_rank = |vid: u32| match vid {
+        0x10DE | 0x1002 => 2u8, // NVIDIA / AMD
+        0x8086 => 1u8,          // Intel
+        _ => 0u8,
+    };
+    let mut list = gpus.to_vec();
+    list.sort_by(|a, b| {
+        b.vram_mb
+            .cmp(&a.vram_mb)
+            .then_with(|| vendor_rank(b.vendor_id).cmp(&vendor_rank(a.vendor_id)))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    list
+}
+
+#[cfg(any(windows, test))]
+type GpuKey = (u32, u32, u32, u32, u64, String);
+
+/// Collapses duplicate DXGI entries that share the same hardware signature
+/// (Windows indirect/virtual display drivers allocate distinct LUIDs while
+/// mirroring the underlying render GPU).
+#[cfg(any(windows, test))]
+fn dedup_gpus(entries: Vec<(GpuKey, GpuAdapter)>) -> Vec<GpuAdapter> {
+    let mut seen = Vec::<GpuKey>::new();
+    let mut out = Vec::new();
+    for (key, gpu) in entries {
+        if !seen.contains(&key) {
+            seen.push(key);
+            out.push(gpu);
+        }
+    }
+    out
+}
+
+#[cfg(windows)]
+pub fn list_gpus() -> Vec<GpuAdapter> {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+    #[repr(C)]
+    struct DxgiAdapterDesc1 {
+        description: [u16; 128],
+        vendor_id: u32,
+        device_id: u32,
+        sub_sys_id: u32,
+        revision: u32,
+        dedicated_video_memory: usize,
+        dedicated_system_memory: usize,
+        shared_system_memory: usize,
+        adapter_luid: [u32; 2],
+        flags: u32,
+    }
+    #[link(name = "dxgi")]
+    extern "system" {
+        fn CreateDXGIFactory1(riid: *const Guid, factory: *mut *mut c_void) -> i32;
+    }
+    type ReleaseFn = unsafe extern "system" fn(*mut c_void) -> u32;
+    type EnumAdapters1Fn = unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32;
+    type GetDesc1Fn = unsafe extern "system" fn(*mut c_void, *mut DxgiAdapterDesc1) -> i32;
+
+    const IID_IDXGIFACTORY1: Guid = Guid {
+        data1: 0x770a_ae78,
+        data2: 0xf26f,
+        data3: 0x4dba,
+        data4: [0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87],
+    };
+    const DXGI_ADAPTER_FLAG_SOFTWARE: u32 = 2;
+
+    let mut entries = Vec::new();
+    // SAFETY: Standard Windows DXGI COM enumeration; every acquired interface is released.
+    unsafe {
+        let mut factory: *mut c_void = std::ptr::null_mut();
+        if CreateDXGIFactory1(&IID_IDXGIFACTORY1, &mut factory) != 0 || factory.is_null() {
+            return Vec::new();
+        }
+        let fvtable = *(factory as *const *const usize);
+        let enum_adapters1: EnumAdapters1Fn = std::mem::transmute(*fvtable.add(12));
+        let release_factory: ReleaseFn = std::mem::transmute(*fvtable.add(2));
+
+        for idx in 0..32u32 {
+            let mut adapter: *mut c_void = std::ptr::null_mut();
+            if enum_adapters1(factory, idx, &mut adapter) != 0 || adapter.is_null() {
+                break;
+            }
+            let avtable = *(adapter as *const *const usize);
+            let get_desc1: GetDesc1Fn = std::mem::transmute(*avtable.add(10));
+            let release_adapter: ReleaseFn = std::mem::transmute(*avtable.add(2));
+            let mut desc = std::mem::zeroed::<DxgiAdapterDesc1>();
+            if get_desc1(adapter, &mut desc) == 0 {
+                let len = desc
+                    .description
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(desc.description.len());
+                let name = String::from_utf16_lossy(&desc.description[..len])
+                    .trim()
+                    .to_owned();
+                let vram_mb = (desc.dedicated_video_memory as u64) / (1024 * 1024);
+                let is_sw =
+                    (desc.flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0 || desc.vendor_id == 0x1414;
+                let lower = name.to_ascii_lowercase();
+                let is_virtual = vram_mb == 0
+                    && (lower.contains("virtual")
+                        || lower.contains("parsec")
+                        || lower.contains("oray")
+                        || lower.contains("mumu")
+                        || lower.contains("remote")
+                        || lower.contains("basic render"));
+                if !is_sw && !is_virtual && !name.is_empty() {
+                    let key = (
+                        desc.vendor_id,
+                        desc.device_id,
+                        desc.sub_sys_id,
+                        desc.revision,
+                        vram_mb,
+                        name.clone(),
+                    );
+                    entries.push((
+                        key,
+                        GpuAdapter {
+                            id: idx as i32,
+                            name,
+                            vendor_id: desc.vendor_id,
+                            vram_mb,
+                            discrete: vram_mb >= 1024,
+                        },
+                    ));
+                }
+            }
+            release_adapter(adapter);
+        }
+        release_factory(factory);
+    }
+    dedup_gpus(entries)
+}
+
+#[cfg(not(windows))]
+pub fn list_gpus() -> Vec<GpuAdapter> {
+    Vec::new()
+}
+
+fn ensure_ort_init(dll: &Path) -> Result<(), String> {
+    let key = dll.to_string_lossy().into_owned();
+    ORT_INIT
+        .get_or_init(|| ort::init_from(key).commit().map(|_| ()).map_err(ort_error))
+        .clone()
+}
+
+fn short_err(msg: &str) -> String {
+    let trimmed = msg.lines().next().unwrap_or(msg).trim();
+    trimmed.chars().take(60).collect()
+}
+
+fn build_session(path: &Path, pref: i32) -> Result<(Session, String, bool), String> {
+    #[allow(unused_mut)]
+    let mut fallback_reason = String::new();
+    #[cfg(windows)]
+    if pref != -1 {
+        let gpus = list_gpus();
+        let candidates: Vec<(i32, String)> = if pref >= 0 {
+            let label = gpus
+                .iter()
+                .find(|g| g.id == pref)
+                .map(|g| g.name.clone())
+                .unwrap_or_else(|| format!("GPU #{pref}"));
+            vec![(pref, label)]
+        } else {
+            let ordered = pick_gpu_order(&gpus);
+            if ordered.is_empty() {
+                vec![(0, "GPU 0".into())]
+            } else {
+                ordered.into_iter().map(|g| (g.id, g.name)).collect()
+            }
+        };
+        for (id, name) in candidates {
+            let ep = ort::execution_providers::DirectMLExecutionProvider::default()
+                .with_device_id(id)
+                .build()
+                .error_on_failure();
+            match Session::builder()
+                .and_then(|b| b.with_execution_providers([ep]))
+                .and_then(|b| b.with_memory_pattern(false))
+                .and_then(|b| b.with_parallel_execution(false))
+                .and_then(|b| b.with_intra_threads(1))
+                .and_then(|b| b.commit_from_file(path))
+            {
+                Ok(session) => {
+                    return Ok((session, format!("DirectML · {name}"), true));
+                }
+                Err(e) => {
+                    fallback_reason = short_err(&e.to_string());
+                }
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = pref;
+    let threads = thread::available_parallelism()
+        .map_or(2, usize::from)
+        .saturating_sub(1)
+        .clamp(1, 6);
+    let session = Session::builder()
+        .map_err(ort_error)?
+        .with_intra_threads(threads)
+        .map_err(ort_error)?
+        .commit_from_file(path)
+        .map_err(ort_error)?;
+    let label = if fallback_reason.is_empty() {
+        "CPU".to_owned()
+    } else {
+        format!("CPU（GPU 回退：{fallback_reason}）")
+    };
+    Ok((session, label, false))
+}
 
 const FFT: usize = 7680;
 const HOP: usize = 1024;
@@ -180,29 +488,12 @@ fn ort_error(e: ort::Error) -> String {
     format!("ONNX Runtime 错误：{e}")
 }
 
-/// Fixed guard bands avoid using the most context-starved network predictions.
-/// Within each overlapping zone, complementary linear weights sum to one.
-pub fn separate(
-    home: &Path,
+fn run_separation(
+    session: &mut Session,
     left: &[f32],
     right: &[f32],
     progress: &mut dyn FnMut(f32) -> bool,
 ) -> Result<Vec<f32>, String> {
-    let dll = runtime_path(home)?;
-    let path = checked_model(home)?;
-    ort::init_from(dll.to_string_lossy())
-        .commit()
-        .map_err(ort_error)?;
-    let threads = thread::available_parallelism()
-        .map_or(2, usize::from)
-        .saturating_sub(1)
-        .clamp(1, 6);
-    let mut session = Session::builder()
-        .map_err(ort_error)?
-        .with_intra_threads(threads)
-        .map_err(ort_error)?
-        .commit_from_file(path)
-        .map_err(ort_error)?;
     let mut planner = FftPlanner::<f32>::new();
     let fft = planner.plan_fft_forward(FFT);
     let inv = planner.plan_fft_inverse(FFT);
@@ -288,4 +579,216 @@ pub fn separate(
         return Err("人声模型返回异常数值".into());
     }
     Ok(voice)
+}
+
+/// Fixed guard bands avoid using the most context-starved network predictions.
+/// Within each overlapping zone, complementary linear weights sum to one.
+/// Uses DirectML GPU acceleration on Windows when available and falls back to CPU.
+pub fn separate(
+    home: &Path,
+    left: &[f32],
+    right: &[f32],
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<f32>, String> {
+    let dll = runtime_path(home)?;
+    let path = model_read_path(home);
+    let len = fs::metadata(&path)
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => {
+                "找不到人声模型。请重启后选择「AI 人声分离」下载模型，或使用快速分离。".to_owned()
+            }
+            _ => format!("无法读取 {}，请检查文件权限。", path.display()),
+        })?
+        .len();
+    ensure_ort_init(&dll)?;
+    // Prevent an idle-release timer from dropping the session while we use it.
+    CACHE_GEN.fetch_add(1, Ordering::AcqRel);
+    let pref = device_pref();
+    let mut guard = session_cache().lock().unwrap_or_else(|e| e.into_inner());
+    let reuse = guard
+        .as_ref()
+        .is_some_and(|c| c.path == path && c.len == len && c.device_pref == pref);
+    if !reuse {
+        let verified = checked_model(home)?;
+        let (session, backend, is_gpu) = build_session(&verified, pref)?;
+        *guard = Some(CachedSession {
+            path: verified,
+            len,
+            device_pref: pref,
+            backend,
+            is_gpu,
+            session,
+        });
+    }
+    let cached = guard.as_mut().unwrap();
+    let active_backend = cached.backend.clone();
+    let active_is_gpu = cached.is_gpu;
+    let first = run_separation(&mut cached.session, left, right, progress);
+    let result = match first {
+        Ok(voice) => {
+            set_last_backend(active_backend);
+            Ok(voice)
+        }
+        Err(err) if active_is_gpu && err != "已取消" => {
+            // DirectML execution failed at runtime; drop GPU session, rebuild on CPU, and retry.
+            let verified = guard.take().map(|c| c.path).unwrap_or(path);
+            let (session, _, _) = build_session(&verified, -1)?;
+            let label = format!("CPU（GPU 运行回退：{}）", short_err(&err));
+            *guard = Some(CachedSession {
+                path: verified,
+                len,
+                device_pref: -1,
+                backend: label.clone(),
+                is_gpu: false,
+                session,
+            });
+            let cached = guard.as_mut().unwrap();
+            let voice = run_separation(&mut cached.session, left, right, progress)?;
+            set_last_backend(label);
+            Ok(voice)
+        }
+        Err(err) => Err(err),
+    };
+    drop(guard);
+    let gen = CACHE_GEN.fetch_add(1, Ordering::AcqRel) + 1;
+    schedule_idle_release(gen);
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_discrete_gpu_over_integrated() {
+        let igpu = GpuAdapter {
+            id: 0,
+            name: "Intel Iris Xe Graphics".into(),
+            vendor_id: 0x8086,
+            vram_mb: 128,
+            discrete: false,
+        };
+        let dgpu = GpuAdapter {
+            id: 1,
+            name: "NVIDIA GeForce RTX 4060 Laptop GPU".into(),
+            vendor_id: 0x10DE,
+            vram_mb: 8192,
+            discrete: true,
+        };
+        let ordered = pick_gpu_order(&[igpu, dgpu]);
+        assert_eq!(ordered[0].id, 1);
+        assert_eq!(ordered[1].id, 0);
+    }
+
+    #[test]
+    fn device_pref_change_and_release_session() {
+        let prev = device_pref();
+        set_device_pref(-99);
+        assert_eq!(device_pref(), -2);
+        set_device_pref(-1);
+        assert_eq!(device_pref(), -1);
+        let gen_before = CACHE_GEN.load(Ordering::Acquire);
+        release_session();
+        assert!(CACHE_GEN.load(Ordering::Acquire) > gen_before);
+        assert!(session_cache().lock().unwrap().is_none());
+        set_device_pref(prev);
+    }
+
+    #[test]
+    fn deduplicates_virtual_display_clones() {
+        let mk = |id: i32, name: &str, vid: u32, vram: u64| GpuAdapter {
+            id,
+            name: name.into(),
+            vendor_id: vid,
+            vram_mb: vram,
+            discrete: vram >= 1024,
+        };
+        let dgpu_key = (
+            0x10DE,
+            0x2803,
+            0x2803_6688,
+            161,
+            7949,
+            "NVIDIA GeForce RTX 4060 Ti".to_owned(),
+        );
+        let igpu_key = (
+            0x8086,
+            0xA7A0,
+            0x0000_0000,
+            4,
+            128,
+            "Intel Iris Xe Graphics".to_owned(),
+        );
+        let deduped = dedup_gpus(vec![
+            (
+                dgpu_key.clone(),
+                mk(0, "NVIDIA GeForce RTX 4060 Ti", 0x10DE, 7949),
+            ),
+            (
+                dgpu_key.clone(),
+                mk(1, "NVIDIA GeForce RTX 4060 Ti", 0x10DE, 7949),
+            ),
+            (dgpu_key, mk(2, "NVIDIA GeForce RTX 4060 Ti", 0x10DE, 7949)),
+            (igpu_key, mk(3, "Intel Iris Xe Graphics", 0x8086, 128)),
+        ]);
+        assert_eq!(deduped.len(), 2);
+        assert_eq!(deduped[0].id, 0);
+        assert_eq!(deduped[1].id, 3);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn enumerates_local_dxgi_gpus() {
+        let gpus = list_gpus();
+        println!("DXGI_GPUS: {gpus:?}");
+        assert!(
+            !gpus.is_empty(),
+            "expected at least one hardware GPU via DXGI"
+        );
+        let unique_ids: std::collections::HashSet<i32> = gpus.iter().map(|g| g.id).collect();
+        assert_eq!(unique_ids.len(), gpus.len());
+        let ordered = pick_gpu_order(&gpus);
+        assert!(ordered[0].vram_mb >= ordered.last().unwrap().vram_mb);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires local UVR-MDX-NET-Voc_FT.onnx and DirectML onnxruntime.dll"]
+    fn bench_mdx_gpu_vs_cpu() {
+        let home = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/release");
+        if !available(&home) {
+            panic!("model or dll missing at {}", home.display());
+        }
+        let n = 44100 * 30;
+        let left: Vec<f32> = (0..n)
+            .map(|i| (i as f32 * 440.0 * TAU / 44100.0).sin() * 0.2)
+            .collect();
+        let right = left.clone();
+
+        set_device_pref(-2);
+        let t0 = std::time::Instant::now();
+        let out_gpu = separate(&home, &left, &right, &mut |_| true).expect("gpu first run");
+        let gpu_cold = t0.elapsed();
+        let backend_gpu = last_backend();
+        let t1 = std::time::Instant::now();
+        let _ = separate(&home, &left, &right, &mut |_| true).expect("gpu cached run");
+        let gpu_warm = t1.elapsed();
+
+        set_device_pref(-1);
+        let t2 = std::time::Instant::now();
+        let out_cpu = separate(&home, &left, &right, &mut |_| true).expect("cpu run");
+        let cpu_time = t2.elapsed();
+        let backend_cpu = last_backend();
+        release_session();
+
+        assert_eq!(out_gpu.len(), n);
+        assert_eq!(out_cpu.len(), n);
+        assert!(out_gpu.iter().all(|v| v.is_finite()));
+        println!(
+            "BENCH_30S: gpu_backend={backend_gpu} cold={:.2}s warm={:.2}s | cpu_backend={backend_cpu} time={:.2}s",
+            gpu_cold.as_secs_f64(),
+            gpu_warm.as_secs_f64(),
+            cpu_time.as_secs_f64()
+        );
+    }
 }
