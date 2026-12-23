@@ -1,0 +1,58 @@
+name: Interface and desktop checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  themes:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node build.cjs
+      - run: git diff --exit-code -- Phonalyze.html
+      - run: node --test tests/*.test.cjs
+      - run: npm install --prefix .tools/qa --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: node tests/theme-layout.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-screens
+          path: .tools/theme-screens/*.png
+          retention-days: 7
+
+  macos:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo fetch --locked
+      - run: ./packaging/macos/release.sh
+      - run: cargo test --release --locked
+      - run: cd dist && shasum -a 256 -c SHA256SUMS-macOS.txt && codesign --verify --deep --strict Phonalyze.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: |
+            dist/Phonalyze-macOS-arm64.dmg
+            dist/Phonalyze-macOS-arm64.zip
+            dist/SHA256SUMS-macOS.txt
+          if-no-files-found: error
+          retention-days: 7
