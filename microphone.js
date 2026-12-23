@@ -1,40 +1,24 @@
 (() => {
   const installed = new WeakSet();
-  const processor = `
-    registerProcessor('phonalyze-pcm', class extends AudioWorkletProcessor {
-      constructor(options) {
-        super();
-        this.block = new Float32Array(options.processorOptions.size);
-        this.count = 0;
-        this.active = true;
-        this.port.onmessage = () => { this.active = false; };
-      }
-      process(inputs) {
-        const channel = inputs[0][0];
-        if (!this.active) return false;
-        if (!channel) return true;
-        for (let i = 0; i < channel.length; i++) {
-          this.block[this.count++] = channel[i];
-          if (this.count === this.block.length) {
-            this.port.postMessage(this.block);
-            this.count = 0;
-          }
-        }
-        return true;
-      }
-    });`;
 
   async function captureNode(ctx, size) {
     if (ctx.audioWorklet && globalThis.AudioWorkletNode) {
       try {
         if (!installed.has(ctx)) {
-          const url = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }));
-          try {
-            await ctx.audioWorklet.addModule(url);
-            installed.add(ctx);
-          } finally {
-            URL.revokeObjectURL(url);
+          const processor = document.getElementById('pcmWorklet');
+          if (globalThis.phonalyzeDesktop) {
+            await ctx.audioWorklet.addModule('/engine/worklet.js');
+          } else if (processor) {
+            const url = URL.createObjectURL(new Blob([processor.textContent], { type: 'text/javascript' }));
+            try {
+              await ctx.audioWorklet.addModule(url);
+            } finally {
+              URL.revokeObjectURL(url);
+            }
+          } else {
+            await ctx.audioWorklet.addModule('worklet.js');
           }
+          installed.add(ctx);
         }
         return new AudioWorkletNode(ctx, 'phonalyze-pcm', {
           channelCount: 1, channelCountMode: 'explicit', processorOptions: { size }

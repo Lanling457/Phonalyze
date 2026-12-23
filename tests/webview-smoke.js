@@ -410,6 +410,15 @@
     const lrc=new File(['[00:00.00]测试歌词一\n[00:04.00]测试歌词二'], 'tone.lrc');
     $('engine').click();document.querySelectorAll('.engine-option')[2].click();
     $('settings').click();$('remember').checked=false;$('apply').click();
+    // Lose the run request after uploading. The next import must still be able to start.
+    const originalFetch=window.fetch;
+    window.fetch=(url,opts)=>String(url).startsWith('/engine/analyze-run/')
+      ? Promise.reject(new Error('simulated transport failure')) : originalFetch(url,opts);
+    try{
+      selectFiles([new File([wav],'interrupted.wav',{type:'audio/wav'})]);
+      await wait(()=>$('jobs').hidden);
+      expect($('toast').textContent.includes('simulated transport failure'),'interrupted upload');
+    }finally{window.fetch=originalFetch}
     const progression=new Float32Array(16000*64);
     for(let i=0;i<64;i++){
       const triad=[[0,4,7],[5,9,12],[7,11,14],[0,4,7]][i%4];
