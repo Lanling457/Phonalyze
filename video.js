@@ -15,6 +15,7 @@ function filmProject(song,settings,lyrics,options,preview=false){
     track.notes=notes.map(({start,end,n,confidence})=>({start,end,n,confidence}));
   }
   return {
+    palette:(typeof module==='undefined'?Theme:require('./theme.js')).resolve(options.theme),
     track,prefs:{...settings,showConfidence:options.confidence??settings.showConfidence},stats:summarizePitch(track),
     title:options.title.trim()||song.title||song.name,artist:options.artist.trim(),
     bpm:song.bpm,lines:options.lyrics?lyrics.lines:[],delay:lyrics.delay,

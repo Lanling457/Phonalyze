@@ -1,9 +1,9 @@
 #exports { min-width:218px; max-height:66vh; overflow:auto }
-.video-choice { display:flex; gap:2px; align-items:center; margin-bottom:5px; border-bottom:1px solid #ffffff16; padding-bottom:5px }
-#videoQuick,#videoOptions { background:#b099ff18; color:#e6dfff; height:40px }
+.video-choice { display:flex; gap:2px; align-items:center; margin-bottom:5px; border-bottom:1px solid color-mix(in srgb,var(--fg) 9%,transparent); padding-bottom:5px }
+#videoQuick,#videoOptions { background:color-mix(in srgb,var(--accent) 9%,transparent); color:var(--accent); height:40px }
 #videoOptions { width:38px; flex:none; justify-content:center }
-#videoQuick small { color:#c7b5ff; font-weight:600 }
-#videoQuick:hover,#videoOptions:hover { background:#b099ff33 }
+#videoQuick small { color:var(--accent); font-weight:600 }
+#videoQuick:hover,#videoOptions:hover { background:color-mix(in srgb,var(--accent) 20%,transparent) }
 
 /* Video is a sibling workspace. Keep imports and the library available. */
 body.filming { height:100dvh; min-height:0; overflow:hidden }
@@ -12,72 +12,68 @@ body.filming main.shell > :not(#jobs,#videoSetup),body.filming #live { display:n
 body.filming #jobs { margin:0 }
 #videoSetup {
   --space:clamp(15px,1.65vw,25px); --pad:clamp(12px,1.85vh,24px);
-  --field:#13141d; --film-edge:#333443;
+  --field:var(--bg); --film-edge:var(--border);
   display:grid; grid-template-columns:minmax(0,1fr) clamp(324px,25vw,394px);
   gap:clamp(14px,1.45vw,24px); grid-template-rows:minmax(0,1fr);
   flex:1; min-height:0; line-height:1.45;
 }
-.film-monitor,.film-options { display:flex; flex-direction:column; min-width:0; min-height:0; background:#191a24; border-radius:16px; border:1px solid var(--film-edge); overflow:hidden }
+.film-monitor,.film-options { display:flex; flex-direction:column; min-height:0 }
 .film-top,.film-transport,.film-clock,.film-trim,.film-point,.film-field,.film-flags label,.film-line { display:flex; align-items:center }
 .film-top { gap:12px; height:clamp(48px,6.9vh,70px); padding:0 var(--space); border-bottom:1px solid var(--film-edge); flex:none }
 .film-top h2 { font-size:16px; font-weight:620; white-space:nowrap }
 #videoClose { margin-inline:-8px -4px; flex:none }
-#filmSong { color:#aaabbf; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; font-size:13px }
-#filmFormat { margin-left:auto; font:500 12px var(--num); color:#c4c4d6; white-space:nowrap }
-#filmReset,#filmToStart { margin-left:auto; gap:5px; color:#b8b6ca; font-size:13px; padding-block:5px }
-#filmReset:hover,#filmToStart:hover { color:var(--lav) }
+#filmSong { color:var(--muted); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; font-size:var(--font-label) }
+#filmFormat { margin-left:auto; font:500 12px var(--num); color:var(--secondary); white-space:nowrap }
+#filmReset,#filmToStart { margin-left:auto; gap:5px; color:var(--secondary); font-size:var(--font-label); padding-block:5px }
+#filmReset:hover,#filmToStart:hover { color:var(--accent) }
 #filmReset svg,#filmToStart svg,.film-point svg { width:16px; height:16px }
-.film-stage { position:relative; display:flex; flex:1 1 0; min-height:0; overflow:hidden; padding:clamp(9px,1.6vh,22px); background:radial-gradient(#34364060 .8px,transparent .9px) center/15px 15px,#0b0c12 }
+.film-stage { position:relative; display:flex; flex:1 1 0; min-height:0; overflow:hidden; padding:clamp(9px,1.6vh,22px); background:radial-gradient(color-mix(in srgb,var(--border) 38%,transparent) .8px,transparent .9px) center/15px 15px,var(--bg) }
 /* Override the app's absolute canvas positioning so the stage can't cover
    settings or intercept pointer events at any aspect ratio. */
-#filmPreview { position:static; display:block; object-fit:contain; width:100%; height:100%; min-width:0; min-height:0; pointer-events:none; filter:drop-shadow(0 4px 14px #0005) }
+#filmPreview { position:static; display:block; object-fit:contain; width:100%; height:100%; min-width:0; min-height:0; pointer-events:none; filter:drop-shadow(0 4px 14px color-mix(in srgb,var(--black) 33%,transparent)) }
 .film-transport { gap:clamp(5px,.65vw,12px); padding:clamp(8px,1.2vh,16px) var(--space); border-block:1px solid var(--film-edge); flex:none }
-#filmPlay { width:36px; height:36px; border-radius:50%; background:#c6afff; color:#211634; margin-right:3px }
-#filmPlay:hover { background:#dacaff }
+#filmPlay { width:36px; height:36px; border-radius:50%; background:var(--accent); color:var(--on-accent); margin-right:3px }
+#filmPlay:hover { background:var(--accent) }
 #filmPlay svg { width:18px; height:18px }
 .film-transport>.icon-btn { flex:none }
-.film-clock { font:500 14px var(--num); gap:9px; color:#a4a6bd; margin:0 auto 0 7px; font-variant-numeric:tabular-nums }
-#filmTime { color:var(--cyan) }
-#filmVolume { width:clamp(54px,6vw,94px); --fill:#b99fff }
+.film-clock { font:500 14px var(--num); gap:9px; color:var(--muted); margin:0 auto 0 7px; font-variant-numeric:tabular-nums }
+#filmTime { color:var(--signal) }
+#filmVolume { width:clamp(54px,6vw,94px); --fill:var(--accent) }
 #filmExpand { margin-left:5px }
 .film-timeline { padding:var(--pad) var(--space); flex:none }
-.film-wave { position:relative; height:clamp(58px,9vh,105px); background:#11131e; border-radius:8px; border:1px solid #333545; overflow:hidden }
+.film-wave { position:relative; height:clamp(58px,9vh,105px); background:var(--bg); border-radius:var(--radius-control); border:1px solid var(--border); overflow:hidden }
 #filmWave { pointer-events:none }
 #filmSeek { margin:0; width:100%; height:100%; position:absolute; inset:0; opacity:0; cursor:crosshair; touch-action:none }
 #filmSeek::-webkit-slider-thumb { width:1px; height:100% }
-.film-wave:focus-within { outline:1px solid #b59bff }
-.film-trim { gap:clamp(8px,1vw,18px); padding-top:var(--pad); font-size:13px }
-#videoSetup select,#videoSetup input:not([type]) { border:1px solid #393a4c; border-radius:8px; background:var(--field); font-size:14px; padding:0 10px; height:36px; width:100%; min-width:0; color:#f1f1fa }
+.film-wave:focus-within { outline:1px solid var(--accent) }
+.film-trim { gap:clamp(8px,1vw,18px); padding-top:var(--pad); font-size:var(--font-label) }
+#videoSetup select,#videoSetup input:not([type]) { border:1px solid var(--line); border-radius:var(--radius-control); background:var(--field); font-size:14px; padding:0 10px; height:36px; width:100%; min-width:0; color:var(--fg) }
 #videoSetup input:not([type]) { cursor:text; user-select:text }
-#videoSetup select:focus,#videoSetup input:not([type]):focus { outline:1px solid var(--lav); outline-offset:0 }
-#videoSetup #filmRange { width:113px; font-size:13px }
-.film-point { background:var(--field); border:1px solid #393a4c; border-radius:8px; overflow:hidden }
-.film-point button { height:34px; color:#cec5f0; font-size:13px; padding:0 9px; gap:5px; border-radius:0; background:#bda3ff0d }
-.film-point button:hover { background:#bda3ff26 }
+#videoSetup select:focus,#videoSetup input:not([type]):focus { outline:1px solid var(--accent); outline-offset:0 }
+#videoSetup #filmRange { width:113px; font-size:var(--font-label) }
+.film-point { background:var(--field); border:1px solid var(--line); border-radius:var(--radius-control); overflow:hidden }
+.film-point button { height:34px; color:var(--accent); font-size:var(--font-label); padding:0 9px; gap:5px; border-radius:0; background:color-mix(in srgb,var(--accent) 5%,transparent) }
+.film-point button:hover { background:color-mix(in srgb,var(--accent) 15%,transparent) }
 #videoSetup .film-point input:not([type]) { width:87px; font:13px var(--num); font-variant-numeric:tabular-nums; border:none; background:none; height:34px; text-align:center; padding:0 3px; outline-offset:-1px }
-.film-form { overflow:auto; scrollbar-width:thin; scrollbar-color:#47475e transparent; min-height:0; flex:1; display:flex; flex-direction:column; padding-inline:var(--space) }
+.film-form { overflow:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; min-height:0; flex:1; display:flex; flex-direction:column; padding-inline:var(--space) }
 .film-section { display:grid; gap:clamp(9px,1.35vh,16px); padding:clamp(14px,2.2vh,25px) 0; flex:none }
 .film-section+.film-section { border-top:1px solid var(--film-edge) }
 .film-section h3 { font-size:14px; font-weight:600; letter-spacing:.02em; margin:0 0 2px }
-.film-field,.film-pair label,.film-flags label { font-size:13px; color:#c0c0d1 }
+.film-field,.film-pair label,.film-flags label { font-size:var(--font-label); color:var(--secondary) }
 .film-field { white-space:nowrap; gap:18px }
 .film-layout,.film-pair,.film-flags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
-.film-layout button { height:44px; color:#c2c1d3; background:var(--field); border:1px solid #37394b; font-size:14px; gap:7px }
-.film-layout button:hover { border-color:#716387 }
-.film-layout button[aria-pressed=true] { color:#dacbff; border-color:#ab8eff; background:#a787ff1f }
+.film-layout button { height:44px; color:var(--secondary); background:var(--field); border:1px solid var(--line); font-size:14px; gap:7px }
+.film-layout button:hover { border-color:var(--wave) }
+.film-layout button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent) }
 .film-layout small { color:inherit; opacity:.84; font:12px var(--num) }
 .film-pair label { min-width:0; display:flex; gap:6px; flex-direction:column }
 .film-flags { gap:10px 22px }
 .film-flags label { min-height:25px; justify-content:space-between; gap:6px; cursor:pointer }
 .film-flags label:has(:disabled) { opacity:.45; cursor:default }
-.film-flags input { appearance:none; position:relative; width:32px; height:18px; border-radius:12px; background:#464755; transition:background .15s; flex:none }
-.film-flags input:checked { background:#ad8afa }
-.film-flags input:before { content:""; display:block; width:12px; height:12px; margin:3px; border-radius:50%; background:#fff; transition:transform .15s }
-.film-flags input:checked:before { transform:translateX(14px) }
-.film-output { flex:none; padding:var(--pad) var(--space); border-top:1px solid var(--film-edge); background:#1d1e29 }
-#filmSummary { text-align:center; font-size:13px; color:#bebed4; margin:0 0 11px; white-space:nowrap }
+.film-output { flex:none; padding:var(--pad) var(--space); border-top:1px solid var(--film-edge); background:var(--card) }
+#filmSummary { text-align:center; font-size:var(--font-label); color:var(--secondary); margin:0 0 11px; white-space:nowrap }
 #filmStart { width:100%; height:clamp(40px,5.6vh,52px); font-size:15px; font-weight:650; gap:9px }
-#filmStart small { font:700 11px var(--num); border:1px solid #2313334a; border-radius:4px; padding:1px 4px }
+#filmStart small { font:700 11px var(--num); border:1px solid color-mix(in srgb,var(--bg) 29%,transparent); border-radius:4px; padding:1px 4px }
 #filmJobSlot:has(#renderJob:not([hidden]))+#filmActions { display:none }
 #filmJobSlot #renderJob { position:static; width:100%; padding:0; border:0; background:none; box-shadow:none }
 #filmJobSlot .film-line { flex-wrap:wrap; gap:6px }
@@ -85,24 +81,24 @@ body.filming #jobs { margin:0 }
 #filmJobSlot .film-line button { padding:4px 5px }
 #filmJobSlot .film-line svg { display:none }
 #filmJobSlot #filmDetail { max-height:65px; overflow:auto; font-size:12px }
-#videoView.exporting::before { content:""; position:absolute; background:var(--cyan); width:6px; height:6px; border-radius:50%; right:1px; top:25% }
+#videoView.exporting::before { content:""; position:absolute; background:var(--signal); width:6px; height:6px; border-radius:50%; right:1px; top:25% }
 body.film-expanded :is(.site-bar,#jobs,.film-options,.film-top,.film-timeline) { display:none!important }
 body.film-expanded #videoSetup { display:flex }
 body.film-expanded .film-monitor { flex:1; border:none; border-radius:0 }
 body.film-expanded main.shell { padding:0; width:100%; max-width:none }
-body.film-expanded .film-stage { background:black; padding:0 }
+body.film-expanded .film-stage { background:var(--black); padding:0 }
 .film-line { gap:10px }
-#renderJob { position:fixed; bottom:clamp(108px,20vh,180px); right:var(--inset); width:min(430px,92vw); z-index:12; padding:14px 18px; background:linear-gradient(140deg,#29293b,#1c1c2b); border:1px solid #4b4962; border-radius:14px; box-shadow:0 16px 48px #0006 }
-.film-line strong { flex:1; color:#f6f5ff; font-size:15px }
-.film-line button { padding:4px 10px; color:#c7c8de; font-size:13px; background:#ffffff0b }
-.film-line button:hover { background:#ffffff17; color:white }
-#filmProgress { display:block; width:100%; height:8px; margin:10px 0 0; accent-color:var(--cyan) }
-#filmDetail { user-select:text; overflow-wrap:anywhere; margin-top:7px; font:13px/1.6 var(--num); color:#b9bcd5 }
-#renderJob[data-state=done] strong { color:var(--cyan) }
-#renderJob[data-state=error] strong { color:#ffaba3 }
+#renderJob { position:fixed; bottom:clamp(108px,20vh,180px); right:var(--inset); width:min(430px,92vw); z-index:12; padding:14px 18px; background:linear-gradient(140deg,var(--border),var(--card)); border:1px solid var(--line); border-radius:14px; box-shadow:0 16px 48px color-mix(in srgb,var(--black) 40%,transparent) }
+.film-line strong { flex:1; color:var(--fg); font-size:15px }
+.film-line button { padding:4px 10px; color:var(--secondary); font-size:var(--font-label); background:color-mix(in srgb,var(--fg) 4%,transparent) }
+.film-line button:hover { background:color-mix(in srgb,var(--fg) 9%,transparent); color:var(--fg) }
+#filmProgress { display:block; width:100%; height:8px; margin:10px 0 0; accent-color:var(--signal) }
+#filmDetail { user-select:text; overflow-wrap:anywhere; margin-top:7px; font:13px/1.6 var(--num); color:var(--secondary) }
+#renderJob[data-state=done] strong { color:var(--signal) }
+#renderJob[data-state=error] strong { color:var(--danger) }
 
 @media(max-width:1160px) {
-  .film-trim { gap:8px }
+  .film-trim { gap:var(--gap) }
   #filmToStart span { display:none }
   #filmToStart { padding:8px }
 }
@@ -133,7 +129,7 @@ body.film-expanded .film-stage { background:black; padding:0 }
   .film-top { height:44px }
   .film-section { padding-block:10px; gap:7px }
   #videoSetup { --pad:10px }
-  .film-section h3 { font-size:13px; margin:0 }
+  .film-section h3 { font-size:var(--font-label); margin:0 }
   #videoSetup .film-options :is(select,input:not([type])) { height:32px }
   .film-flags { row-gap:6px }
   .film-options .film-form { scrollbar-gutter:auto }

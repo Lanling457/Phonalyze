@@ -1,0 +1,56 @@
+/* Shared foundations. Colour roles are set by theme.js for DOM and canvas. */
+:root {
+  --num:"Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif;
+  --inset:clamp(24px,4vw,76px);
+  --gap:8px; --radius-control:8px; --radius-card:15px; --font-label:13px;
+}
+
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body,h1,h2,h3,p { margin:0 }
+svg { display:block; width:20px; height:20px; flex:none }
+button,input,select { font:inherit; color:inherit; margin:0; cursor:pointer; accent-color:var(--accent) }
+button { display:inline-flex; align-items:center; justify-content:center; gap:var(--gap); border:0; background:none; border-radius:var(--radius-control); padding:0; white-space:nowrap; transition:color .14s,background .14s,transform .14s,border-color .14s }
+button:disabled { cursor:default; opacity:.4 }
+button:active:not(:disabled) { transform:scale(.96) }
+button:focus-visible,canvas:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+.divider { height:20px; width:1px; flex:none; background:var(--line) }
+.btn { height:38px; border:1px solid var(--line); background:color-mix(in srgb,var(--fg) 3%,transparent); padding:0 16px; font-weight:500; letter-spacing:.2px }
+.btn svg { width:18px; height:18px; stroke-width:1.9 }
+.btn:not(:disabled):hover { background:var(--hover); border-color:var(--line) }
+.btn.primary { background:linear-gradient(132deg,var(--accent-soft),var(--accent) 65%,var(--accent)); box-shadow:inset 0 1px color-mix(in srgb,var(--white) 28%,transparent),0 3px 14px color-mix(in srgb,var(--accent) 12%,transparent); color:var(--on-accent); border-color:transparent; font-weight:600 }
+.btn.primary:not(:disabled):hover { background:var(--accent-hover) }
+.icon-btn { width:32px; height:34px; color:var(--secondary) }
+.icon-btn:hover:not(:disabled) { background:color-mix(in srgb,var(--fg) 5%,transparent); color:var(--fg) }
+.icon-btn[aria-pressed=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 8%,transparent) }
+.popover { position:absolute; right:0; top:calc(100% + 8px); min-width:184px; background:var(--raised); box-shadow:0 12px 35px color-mix(in srgb,var(--black) 40%,transparent); padding:6px; border:1px solid var(--line); border-radius:12px }
+.popover button { width:100%; padding:10px; font-size:var(--font-label); gap:10px; justify-content:flex-start }
+.popover button:hover { background:color-mix(in srgb,var(--fg) 4%,transparent) }
+.popover svg { width:17px; height:17px; color:var(--secondary) }
+.popover small { margin-left:auto; color:var(--muted) }
+.popover button[aria-pressed=true],.popover button[aria-pressed=true] svg { color:var(--accent) }
+h2 { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:600; letter-spacing:.02em; white-space:nowrap }
+h2 svg { width:22px; height:22px; color:var(--accent); stroke-width:2.1 }
+input[type=range] { width:96px; appearance:none; height:18px; background:linear-gradient(to right,var(--fill,var(--accent)) var(--percent),var(--line) var(--percent)) left/100% 4px no-repeat; border-radius:5px }
+input[type=range]::-webkit-slider-thumb { appearance:none; border:none; width:12px; height:12px; border-radius:50%; background:var(--fill,var(--accent)) }
+input[type=range]::-moz-range-thumb { border:none; width:12px; height:12px; border-radius:50%; background:var(--fill,var(--accent)) }
+dialog { border:1px solid var(--line); border-radius:18px; padding:26px; width:min(460px,92vw); color:var(--fg); background:linear-gradient(140deg,var(--raised),var(--card)); max-height:92dvh; scrollbar-width:thin; scrollbar-color:var(--wave) transparent; box-shadow:0 24px 75px color-mix(in srgb,var(--black) 47%,transparent) }
+dialog::backdrop { background:color-mix(in srgb,var(--black) 71%,transparent); backdrop-filter:blur(5px) }
+.dialog-title { justify-content:space-between; margin-bottom:12px }
+.dialog-title h2 { font-size:19px }
+h3 { font-size:15px; margin-top:18px }
+p { font-size:var(--font-label); line-height:1.85; margin:10px 0; color:var(--secondary) }
+.dialog-buttons { gap:10px; justify-content:flex-end; margin-top:23px }
+.pref { justify-content:space-between; min-height:58px; border-bottom:1px solid var(--border) }
+.pref select { width:160px; background:var(--raised); padding:6px; border:1px solid var(--line); border-radius:6px }
+.pref input { width:18px; height:18px }
+kbd { padding:3px 6px; background:var(--hover); border:1px solid var(--line); border-radius:5px; color:var(--fg) }
+
+.card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-card); overflow:hidden }
+.switch { appearance:none; display:block; position:relative; width:32px; height:18px; border-radius:12px; background:var(--wave); transition:background .15s; flex:none }
+.switch:before { content:""; display:block; width:12px; height:12px; margin:3px; border-radius:50%; background:var(--white); transition:transform .15s }
+.switch:checked,[aria-checked=true] .switch { background:var(--accent) }
+.switch:checked:before,[aria-checked=true] .switch:before { transform:translateX(14px); background:var(--on-accent) }
+@media(prefers-reduced-motion:reduce) {
+  button,.switch,.switch:before { transition:none }
+}

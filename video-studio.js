@@ -28,7 +28,7 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseRefere
     return range.value==='clip'?item.custom:[0,item.song.duration];
   }
   function settings(){
-    const opts={title:$('filmName').value,artist:$('filmArtist').value,
+    const opts={theme:$('filmTheme').value,title:$('filmName').value,artist:$('filmArtist').value,
       layout:item.layout,size:+$('filmSize').value,fps:+$('filmFps').value,
       source:source.value,lyrics:$('filmLyrics').checked,spectrum:$('filmSpec').checked,
       cover:$('filmCover').checked,confidence:$('filmConfidence').checked};
@@ -40,6 +40,7 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseRefere
     drafts.set(item.song,{opts:settings(),choice:range.value,custom:item.custom.slice(),at:item.t});
   }
   function drawWave(){
+    const paint=Theme.current;
     if(!item || !wave.clientWidth)return;
     const dpr=window.devicePixelRatio||1;
     const w=wave.clientWidth,h=wave.clientHeight;
@@ -67,20 +68,20 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseRefere
       item.wave=data;item.peak=peak||1;item.waveSource=source.value;
     }
     if(range.value!=='all'){
-      c.fillStyle='#a88cff13';c.fillRect(a,0,b-a,h);
-      c.fillStyle='#b59bff';c.fillRect(a-1,0,2,h);c.fillRect(b-1,0,2,h);
+      c.fillStyle=paint.accent+'13';c.fillRect(a,0,b-a,h);
+      c.fillStyle=paint.accent;c.fillRect(a-1,0,2,h);c.fillRect(b-1,0,2,h);
     }
     for(let i=0;i<count;i++){
       const pos=4*i+1;
-      c.fillStyle=pos<a||pos>b?'#393b50':pos<=now?'#6ce3d5':'#887ab8';
+      c.fillStyle=pos<a||pos>b?paint.line:pos<=now?paint.signal:paint.accentDeep;
       const height=2+(h-18)*(item.wave[i]/item.peak)**.78;
       c.fillRect(pos,(h-height)/2,2.4,height);
     }
     for(const key of song.keys||[]){
       if(!key.start)continue;
-      c.fillStyle='#ffca81';c.fillRect(x(key.start)-1,0,2,8);
+      c.fillStyle=paint.take;c.fillRect(x(key.start)-1,0,2,8);
     }
-    c.fillStyle='#fff';c.fillRect(now-1,0,2,h);
+    c.fillStyle=paint.fg;c.fillRect(now-1,0,2,h);
     c.beginPath();c.moveTo(now-5,0);c.lineTo(now+5,0);c.lineTo(now,6);c.fill();
   }
   new ResizeObserver(drawWave).observe(wave);
@@ -253,6 +254,7 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseRefere
     const opts=draft?.opts||defaults(song,lyric);
     $('filmName').value=opts.title;$('filmArtist').value=opts.artist;
     item.layout=opts.layout;
+    $('filmTheme').value=opts.theme||'follow';
     $('filmSize').value=opts.size;$('filmFps').value=opts.fps;
     range.options[2].disabled=!ab;
     range.value=draft?.choice==='ab'&&!ab?'all':draft?.choice||'all';

@@ -1,49 +1,49 @@
 #practice,#duetStart,#takePanel,#takeTools,.key-row { display:flex; align-items:center; gap:10px }
-#practice { background:linear-gradient(105deg,#242337,#1b1c28 65%); padding:7px 16px; color:#babbd0; font-size:13px; border-bottom:1px solid var(--border); flex-wrap:wrap; justify-content:space-between }
-#practice button { height:30px; padding:0 10px; border:1px solid #ffffff1a; background:#ffffff06; font-size:13px; color:#e3e3f3 }
-#practice button:hover,.key-row:hover { background:#ffffff12; color:white }
+#practice { background:linear-gradient(105deg,var(--selected),var(--card) 65%); padding:7px 16px; color:var(--secondary); font-size:var(--font-label); border-bottom:1px solid var(--border); flex-wrap:wrap; justify-content:space-between }
+#practice button { height:30px; padding:0 10px; border:1px solid color-mix(in srgb,var(--fg) 10%,transparent); background:color-mix(in srgb,var(--fg) 2%,transparent); font-size:var(--font-label); color:var(--fg) }
+#practice button:hover,.key-row:hover { background:color-mix(in srgb,var(--fg) 7%,transparent); color:var(--fg) }
 #practice svg,.key-row svg { width:16px;height:16px }
-#practice #keys { color:#c9badf; padding:0 4px; background:transparent; border:0 }
-#keys b { color:#e2d3ff; font-weight:600 }
+#practice #keys { color:var(--accent); padding:0 4px; background:transparent; border:0 }
+#keys b { color:var(--accent-soft); font-weight:600 }
 #keyCount:empty { display:none }
-#keyCount { color:#ffcd89; font-size:12px }
-#practice #sing { color:#ffd3b1; background:#ffab6b14; border-color:#ffab6b40 }
+#keyCount { color:var(--take); font-size:12px }
+#practice #sing { color:var(--take); background:color-mix(in srgb,var(--take) 8%,transparent); border-color:color-mix(in srgb,var(--take) 25%,transparent) }
 #practice:has(#takePanel:not([hidden])) { gap:5px 10px; justify-content:flex-start }
 #practice #keys { margin-right:auto }
 #takePanel { display:contents }
-.ref-dot,#takePitch { color:var(--cyan) }
-.take-tip { color:#ffbc85 }
-#practice #takeName { max-width:clamp(82px,17vw,320px); display:block; text-align:left; text-overflow:ellipsis; overflow:hidden; color:#ffbc85; border:none; background:none; padding:0 2px }
+.ref-dot,#takePitch { color:var(--pitch) }
+.take-tip { color:var(--take) }
+#practice #takeName { max-width:clamp(82px,17vw,320px); display:block; text-align:left; text-overflow:ellipsis; overflow:hidden; color:var(--take); border:none; background:none; padding:0 2px }
 .ref-dot:before,#takeName:before { content:"";display:inline-block; margin-right:6px; width:14px; height:3px; border-radius:3px; vertical-align:middle; background:currentColor }
-#takePitch { width:36px; text-align:right; color:#ffbc85 }
-#takeDelta { width:68px; font:600 13px var(--num); color:var(--cyan); text-align:center }
-#takeDelta.off { color:#ffa7a6 }
+#takePitch { width:36px; text-align:right; color:var(--take) }
+#takeDelta { width:68px; font:600 13px var(--num); color:var(--signal); text-align:center }
+#takeDelta.off { color:var(--danger) }
 #duetStats { font-size:12px; margin:0 5px }
 #takeTools { flex-basis:100%; flex-wrap:wrap; gap:6px 12px; padding-bottom:2px }
 #takeTools button { padding:0 7px }
 #listenModes,#mixLevel,.take-offset,.take-actions { display:flex; align-items:center; gap:5px }
-#listenModes { gap:2px; background:#13141f; padding:3px; border:1px solid #3c3c50; border-radius:9px }
-#listenModes button { border:0; height:27px; padding:0 12px; color:#bdbed0; background:none; border-radius:6px; font-weight:500 }
-#listenModes button:hover { background:#ffffff0c; color:white }
+#listenModes { gap:2px; background:var(--bg); padding:3px; border:1px solid var(--line); border-radius:9px }
+#listenModes button { border:0; height:27px; padding:0 12px; color:var(--secondary); background:none; border-radius:6px; font-weight:500 }
+#listenModes button:hover { background:color-mix(in srgb,var(--fg) 5%,transparent); color:var(--fg) }
 #listenModes #soloRef { min-width:89px }
-#listenModes #soloRef[aria-pressed=true] { background:#214143; color:#7df3e2 }
-#listenModes #soloTake[aria-pressed=true] { background:#50372c; color:#ffcc9f }
-#listenModes #audition[aria-pressed=true] { background:#413456; color:#e3d6ff }
-#takeSource { font-size:13px; color:#ffcc9f; background:#27212a; border:1px solid #59413b; border-radius:7px; padding:4px 6px; height:30px }
-#mixLevel { font-size:12px; gap:8px; margin-right:auto; white-space:nowrap }
-#refVolume { width:clamp(72px,8vw,135px); --fill:var(--cyan); --percent:25% }
-#refPercent { width:34px; color:var(--cyan); font:600 12px var(--num) }
-.take-actions { padding-left:10px; border-left:1px solid #ffffff20 }
-#duetOffset { font:13px var(--num); background:#10121c; border:1px solid #404051; border-radius:6px; width:84px; padding:5px; text-align:right }
-#practice #endSing { display:none; color:#ffaab2; background:#f45e7215; border-color:#ee81964d }
+#listenModes #soloRef[aria-pressed=true] { background:var(--signal-bg); color:var(--signal) }
+#listenModes #soloTake[aria-pressed=true] { background:var(--take-bg); color:var(--take) }
+#listenModes #audition[aria-pressed=true] { background:var(--selected); color:var(--accent-soft) }
+#takeSource { font-size:var(--font-label); color:var(--take); background:var(--take-bg); border:1px solid var(--take-bg); border-radius:7px; padding:4px 6px; height:30px }
+#mixLevel { font-size:12px; gap:var(--gap); margin-right:auto; white-space:nowrap }
+#refVolume { width:clamp(72px,8vw,135px); --fill:var(--signal); --percent:25% }
+#refPercent { width:34px; color:var(--signal); font:600 12px var(--num) }
+.take-actions { padding-left:10px; border-left:1px solid color-mix(in srgb,var(--fg) 13%,transparent) }
+#duetOffset { font:13px var(--num); background:var(--bg); border:1px solid var(--line); border-radius:6px; width:84px; padding:5px; text-align:right }
+#practice #endSing { display:none; color:var(--danger); background:color-mix(in srgb,var(--danger) 8%,transparent); border-color:color-mix(in srgb,var(--danger) 30%,transparent) }
 .singing #practice #endSing { display:inline-flex }
 .singing #takeTools,.listening #practice { display:none }
-.singing #takeName:before { background:#ff6472; width:8px; height:8px; border-radius:50% }
+.singing #takeName:before { background:var(--danger); width:8px; height:8px; border-radius:50% }
 #keyList { margin-top:18px; max-height:48vh; overflow:auto }
 .key-row { width:100%; justify-content:start; padding:11px 12px; font-variant-numeric:tabular-nums }
 .key-row small { margin-left:auto }
-.key-row span,.key-row small { color:#b9bbcf }
-.key-row[aria-current=true] { background:#b59bff19; color:#d8c5ff }
+.key-row span,.key-row small { color:var(--secondary) }
+.key-row[aria-current=true] { background:color-mix(in srgb,var(--accent) 10%,transparent); color:var(--accent) }
 @media(max-width:980px) {
   #practice:has(#takePanel:not([hidden])),#takeTools { gap:5px }
   #listenModes button { padding-inline:8px }
@@ -58,15 +58,15 @@
   .take-actions { margin-left:auto }
 }
 
-#metro { gap:5px; color:#bdbdd0; height:32px; padding:0 7px; font:12px var(--num) }
-#metro.enabled { background:#5cead716; color:var(--cyan) }
-#metroPanel { top:auto; bottom:calc(100% + 10px); width:256px; padding:14px; background:#222332; border-color:#404156; font-size:13px }
-#metroPanel label,#metroPanel div { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px }
-#metroPanel input:not([type=range]),#metroPanel select { background:#161622; border:1px solid #424057; padding:5px; border-radius:6px; text-align:center }
-#bpm { width:92px; font-weight:bold; color:var(--cyan) }
-#metroPanel button { justify-content:center; padding:7px; background:#ffffff09; margin:3px 0 }
-#metroPanel button:hover { background:#ffffff15 }
-#metroPanel #metroFree { color:var(--cyan); background:#5cead711 }
+#metro { gap:5px; color:var(--secondary); height:32px; padding:0 7px; font:12px var(--num) }
+#metro.enabled { background:color-mix(in srgb,var(--signal) 9%,transparent); color:var(--signal) }
+#metroPanel { top:auto; bottom:calc(100% + 10px); width:256px; padding:14px; background:var(--raised); border-color:var(--line); font-size:var(--font-label) }
+#metroPanel label,#metroPanel div { display:flex; align-items:center; justify-content:space-between; gap:var(--gap); min-height:38px }
+#metroPanel input:not([type=range]),#metroPanel select { background:var(--card); border:1px solid var(--line); padding:5px; border-radius:6px; text-align:center }
+#bpm { width:92px; font-weight:bold; color:var(--signal) }
+#metroPanel button { justify-content:center; padding:7px; background:color-mix(in srgb,var(--fg) 4%,transparent); margin:3px 0 }
+#metroPanel button:hover { background:color-mix(in srgb,var(--fg) 8%,transparent) }
+#metroPanel #metroFree { color:var(--signal); background:color-mix(in srgb,var(--signal) 7%,transparent) }
 @media(max-width:1180px){#tempoLabel {display:none} #metro {padding:0 3px}}
 @media(max-width:940px){.sound #volume {display:none} #metroPanel {right:-90px}}
 @media(max-width:760px){.sound .divider {display:none} #metroPanel {right:-112px}}

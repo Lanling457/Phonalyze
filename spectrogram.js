@@ -40,22 +40,26 @@ function initSpectrogram(){
     });
   }
 
-  const colors = [
-    [16,15,26], [23,18,42], [34,24,67], [59,35,109], [103,58,174],
-    [161,100,227], [215,143,232], [252,157,175], [255,232,197]
-  ];
-  const palette = new Uint8ClampedArray(256 * 4);
-  for (let i = 0; i < 256; i++) {
-    const pos = i * (colors.length - 1) / 255;
-    const j = Math.min(colors.length - 2, Math.floor(pos));
-    for (let k = 0; k < 3; k++) {
-      palette[i * 4 + k] = colors[j][k] + (colors[j + 1][k] - colors[j][k]) * (pos - j);
-    }
-    palette[i * 4 + 3] = 255;
-  }
-  const rgb = new Uint32Array(palette.buffer);
-
   globalThis.createSpectrogram = function createSpectrogram(samples, sampleRate) {
+    let lastPalette;
+    const rgba=new Uint8ClampedArray(256*4);
+    const rgb=new Uint32Array(rgba.buffer);
+    function recolor(stops){
+      const key=stops.join('');
+      if(key===lastPalette)return;
+      lastPalette=key;
+      lastView=null;
+      cache.clear();
+      const colors=stops.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
+      for(let i=0;i<256;i++){
+        const pos=i*(colors.length-1)/255;
+        const j=Math.min(colors.length-2,Math.floor(pos));
+        for(let k=0;k<3;k++){
+          rgba[i*4+k]=colors[j][k]+(colors[j+1][k]-colors[j][k])*(pos-j);
+        }
+        rgba[i*4+3]=255;
+      }
+    }
     const duration = samples.length / sampleRate;
     // Keep a fixed display gain as the timeline moves. Short probes of the
     // whole track lift quiet recordings without changing playback volume.
@@ -142,11 +146,12 @@ function initSpectrogram(){
     const strip = makeCanvas();
     strip.height = ROWS;
     let lastView;
-    function draw(ctx, x, y, width, height, startSeconds, endSeconds) {
+    function draw(ctx, x, y, width, height, startSeconds, endSeconds, stops) {
+      recolor(stops);
       const span = endSeconds - startSeconds;
       if (span <= 0 || width <= 0 || height <= 0) return;
       ctx.save();
-      ctx.fillStyle = '#100f1a';
+      ctx.fillStyle = stops[0];
       ctx.fillRect(x, y, width, height);
       const start = Math.max(0, startSeconds), end = Math.min(duration, endSeconds);
       if (end > start) {

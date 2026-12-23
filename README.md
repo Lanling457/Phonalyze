@@ -2,7 +2,7 @@
 
 在 Windows 与 macOS（Apple Silicon）上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。Phonalyze 把人声分离、音高曲线、同步歌词和片段循环放在同一条时间轴上。进入「视频制作」还可以把分析结果生成横屏或竖屏 MP4。Rust 引擎在本机处理音频，无需注册账号。
 
-[版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest) · [AI 人声分离模型](#安装-ai-人声分离模型可选) · [开发与构建](#开发与构建)
+[版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest) · [外观与主题](#外观与主题) · [AI 人声分离模型](#安装-ai-人声分离模型可选) · [开发与构建](#开发与构建) · [参与贡献](CONTRIBUTING.md)
 
 | 系统 | 获取与安装 |
 | --- | --- |
@@ -11,7 +11,7 @@
 
 Windows 发布包默认未签名。macOS 默认使用本地签名，未经 Apple 公证。可将安装包的 SHA-256 与同一版本的 `SHA256SUMS.txt`（Windows）或 `SHA256SUMS-macOS.txt`（macOS）对照。若 macOS 拦截首次启动，确认来源可信后，可在「系统设置 → 隐私与安全性」中选择「仍要打开」。
 
-![音高曲线、音符、频谱、同步歌词与分轨试听](assets/workspace.png)
+![星夜紫工作台中的音高曲线、音符、频谱和同步歌词](assets/workspace.png)
 
 > 公开版内置原创练习曲《暮色回声》。导入自己的歌曲后可分析人声音高、查看内嵌歌词和封面，并切换原曲、人声和伴奏。左上角 Phonalyze 旁显示版本号。
 
@@ -25,7 +25,25 @@ Windows 发布包默认未签名。macOS 默认使用本地签名，未经 Apple
 
 批量导入时，可在「曲库」查看或取消排队任务。切换歌曲后，可从「曲库」选择示例音频，或在帮助中点击「载入示例音频」。
 
-### 一键生成音乐分析视频
+## 外观与主题
+
+从 v1.5.0 起，点击顶栏设置旁的调色盘 **外观与主题**，选择缩略图即可预览。工作台、音高轨迹、双轨对比、频谱、波形和统计图一起切换，播放位置与分析结果保持不变。选择自动保存在本机。
+
+![外观与主题面板及封面取色效果](assets/appearance.png)
+
+| 主题 | 配色 |
+| --- | --- |
+| 星夜紫 | 深紫背景和薄荷绿曲线，默认主题 |
+| 冰川白 | 浅色背景、蓝色音块和深青色曲线 |
+| 专业黑 | 炭黑背景和琥珀金音块，跟唱轨用青色区分 |
+| 霓虹樱 | 暗紫背景、樱粉色音块和淡紫色曲线 |
+| 封面取色 | 在本机提取当前歌曲的封面主色。切歌时自动更新，无封面或无法取色时使用星夜紫 |
+
+点击 **音高曲线** 旁边的色块可以自定义主轨颜色。颜色与背景过于接近时，程序会调整亮度并显示实际使用的色值。「跟随主题」取消自定义颜色，切换主题也会使用新主题的默认曲线。「恢复默认」回到星夜紫。
+
+**视频可以单独配色。** 在「视频制作 → 画幅与音轨 → 视频主题」中选择「跟随工作台」或指定一种主题。跟随模式包含自定义曲线颜色。单独指定时，工作台换色不会影响成片。生成开始后，本次视频的配色保持固定。音高分析页的快捷导出默认跟随工作台。
+
+## 一键生成音乐分析视频
 
 ![视频制作页的成片预览、波形选段与画面设置](assets/video-studio.jpg)
 
@@ -188,7 +206,9 @@ cargo clippy --release --locked --all-targets -- -D warnings
 cargo run --release --locked --features smoke --bin Phonalyze
 ```
 
-最后一条命令在独立测试曲库中验证导入、中断恢复、播放、歌词、模拟录音、分轨导出、视频生成与取消。macOS 测试会打开窗口，请保持窗口可见直到自动退出。测试使用合成音源，真实麦克风授权需单独验证。带 `smoke` 特性的构建仅用于测试。
+最后一条命令在独立测试曲库中验证主题切换、导入、中断恢复、播放、歌词、模拟录音、分轨导出、视频生成与取消。macOS 测试会打开窗口，请保持窗口可见直到自动退出。测试使用合成音源，真实麦克风授权需单独验证。带 `smoke` 特性的构建仅用于测试。
+
+主题颜色、对比度及变量检查包含在 Node 测试中。多尺寸浏览器截图检查见[贡献指南](CONTRIBUTING.md)，组件用法和画布配色见[界面设计规范](DESIGN.md)。
 
 测试程序能找到运行库和模型时，还会验证 AI 分离。Windows 需要 `target/release/onnxruntime.dll` 和 `target/release/models/UVR-MDX-NET-Voc_FT.onnx`。macOS 可把打包生成的 `dist/Phonalyze.app/Contents/Frameworks/libonnxruntime.dylib` 复制到 `target/release/`，模型使用上文的用户目录。
 
@@ -220,6 +240,7 @@ cargo run --release --locked --features smoke --bin Phonalyze
 - `src/aac.rs` 封装 macOS 系统 `AudioToolbox` AAC-LC 编码与 ESDS 配置提取，与 `mp4.js` 配合补偿音频编码延迟，保持音画同步。
 - `src/pitch.rs` 进行并行频谱分析、谐波候选选择和跨帧跟踪。`src/separate.rs` 与 `src/mdx.rs` 分别处理快速分离和 ONNX 推理。
 - `src/chroma.rs` 提取原曲音级特征，`tonality.js` 估算调性变化，`duet.js` 处理双轨对齐、跟唱和试听。
+- `theme.js` 统一提供界面和画布配色，`components.css` 定义常用控件，`appearance.js` 与 `appearance.css` 负责外观面板。
 - `roll.js`、`spectrogram.js` 和 `insights.js` 负责音高图、分块频谱和音域统计。`studio.js` 管理任务与曲库，`lyrics.js` 管理歌词。
 - `video-studio.js` 实现独立的预览和选段工作区，`video.js` 管理任务。`video-scene.js` 为预览和成片绘制相同的画面。`video-worker.js` 在后台按音频时钟编码，`mp4.js` 构建 MP4 索引，`src/movie.rs` 校验视频索引并管理编码任务。
 - `src/export.rs` 为视频和其他文件提供分块写入、目录回退和重名保护。`worklet.js` 是桌面版和浏览器单文件版共用的录音处理器。

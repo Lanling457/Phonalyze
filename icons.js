@@ -1,5 +1,6 @@
 (() => {
   const paths = {
+    palette:'<path d="M12 3a9 9 0 1 0 0 18c1.8 0 2.7-1.6 1.7-3.1-1.1-1.7.1-3.9 2.1-3.9H18c2 0 3-1.5 3-3.3C21 6.7 17 3 12 3Z"/><path d="M7.3 12h.1m2-4h.1m4-1h.1m3.2 3h.1" stroke-width="2.8"/>',
     arrowLeft:'M20 12H4m7-7-7 7 7 7',
     reset:'M4 5v6h6M4 11a8.5 8.5 0 1 1 2 7',
     toStart:'M5 5v14M19 5 9 12l10 7Z',

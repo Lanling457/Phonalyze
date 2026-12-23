@@ -26,6 +26,11 @@
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
+  setupAppearance();
+  window.addEventListener('appearancechange',()=>{
+    render();
+    videoWorkspace.refresh();
+  });
   function setView(stats) {
     if (s.live || editor.hidden===stats) return;
     hideMenus();
@@ -90,6 +95,7 @@
     const track=s.track;
     $('movie').hidden=!track.video;
     audio.title=track.name;
+    Theme.setCover(track.cover || (track.demo?'data:image/svg+xml,'+encodeURIComponent(cover):null));
     $('art').hidden=!!track.video;
     $('song').textContent=track.name;
     $('song').title=track.name;

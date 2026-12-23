@@ -46,6 +46,9 @@
     expect(!$('videoSetup').hidden,'movie workspace');
     expect($('videoView').ariaPressed==='true' && !document.querySelector('.summary').offsetHeight,'distinct video page');
     expect($('filmStart').getBoundingClientRect().bottom<=innerHeight,'full export button in viewport');
+    $('filmTheme').value='glacier';
+    $('filmTheme').dispatchEvent(new Event('input',{bubbles:true}));
+    expect(document.documentElement.dataset.theme==='midnight','video theme independent');
     document.querySelector('[data-layout=tall]').click();
     $('filmAudio').value=source;
     if(source==='backing'){
@@ -111,6 +114,12 @@
   window.addEventListener('load',async()=>{
     report('WebView ready '+location.origin+' '+JSON.stringify(window.phonalyzeDesktop));
     expect($('version').textContent==='v'+window.phonalyzeDesktop.version && $('version').offsetWidth,'version badge');
+    $('appearance').click();
+    for(const mode of ['studio','sakura','glacier','album','midnight']){
+      document.querySelector('[data-palette='+mode+']').click();
+      expect(document.documentElement.dataset.theme===mode,'appearance '+mode);
+    }
+    $('appearanceClose').click();
     if(window.videoTestSong){
       // Optional long end-to-end test. The MP3 is supplied locally at runtime.
       const song=await fetch('/engine/video-test',{headers:{'X-Phonalyze':'1'}});

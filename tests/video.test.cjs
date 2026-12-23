@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const mux=require('../mp4.js');
+const Theme=require('../theme.js');
 const project=require('../video.js');
 const audio=require('../video-worker.js');
 const {readMovieTime,movieRange}=require('../video-studio.js');
@@ -48,7 +49,10 @@ test('movie snapshot freezes the displayed pitch and uses MP3 tags, timing and c
   assert.deepEqual([data.track.frames[0].value,data.track.frames[0].y,data.track.notes[0].n],[69,69,69]);
   assert.equal(data.stats.ranked[0].n,69);
   assert.equal(data.prefs.showConfidence,true);
-  const alternate=project(s,prefs,lyric,{...opts,layout:'tall',size:720,fps:60,title:' 片段 ',lyrics:false,spectrum:false,confidence:true});
+  const alternate=project(s,prefs,lyric,{...opts,layout:'tall',size:720,fps:60,title:' 片段 ',lyrics:false,spectrum:false,confidence:true,theme:'glacier'});
+  assert.equal(data.palette.name,'星夜紫');
+  assert.equal(alternate.palette.name,'冰川白');
+  assert.deepEqual(structuredClone(alternate.palette),Theme.palette('glacier'));
   assert.deepEqual([alternate.width,alternate.height,alternate.fps,alternate.title],[720,1280,60,'片段']);
   assert.deepEqual(alternate.lines,[]);
   assert.equal(alternate.showSpectrum,false);

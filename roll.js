@@ -1,9 +1,6 @@
 (() => {
   const {clamp, note, time, at, lower} = Music;
   const black = n => [1,3,6,8,10].includes(n % 12);
-  const ink = '#161721';
-  const mint = '#66ffe0';
-  const lavender = '#bda6ff';
   function surface(el) {
     const w = el.clientWidth, h = el.clientHeight;
     const scale = Math.min(2, window.devicePixelRatio || 1);
@@ -67,23 +64,24 @@
   }
 
   function piano(c,g,prefs,active) {
+    const paint=Theme.current;
     const {lo,hi,y,left,row,ruler,w,bottom,keyboard:k,small} = g;
     clip(c,0,ruler,w,bottom-ruler);
-    c.fillStyle='#1c1d25'; c.fillRect(0,ruler,left,bottom);
+    c.fillStyle=paint.raised; c.fillRect(0,ruler,left,bottom);
     for (let n=lo; n<=hi; n++) {
       const top = Math.round(y(n)-row*.5);
-      c.fillStyle=black(n)?'#12131d':'#191b27';
+      c.fillStyle=black(n)?paint.gridAlt:paint.grid;
       c.fillRect(left,top,w,Math.ceil(row));
-      c.fillStyle=n%12===11?'#343541':'#ffffff07';
+      c.fillStyle=n%12===11?paint.line:paint.fg+'07';
       c.fillRect(left,top,w,1);
       if (n===active) {
         const glow=c.createLinearGradient(left,0,w,0);
-        glow.addColorStop(0,'#ae8aff2c'); glow.addColorStop(.52,'#ac87ff1c'); glow.addColorStop(1,'#ac87ff0f');
+        glow.addColorStop(0,paint.accent+'2c'); glow.addColorStop(.52,paint.accent+'1c'); glow.addColorStop(1,paint.accent+'0f');
         c.fillStyle=glow; c.fillRect(left,top,w,Math.ceil(row));
-        c.fillStyle='#49386c'; c.fillRect(0,top,left,Math.ceil(row));
+        c.fillStyle=paint.selected; c.fillRect(0,top,left,Math.ceil(row));
       }
       if ((n===active || !black(n)) && (row>=9 || n%12===0 || n===active || (row>=6 && n%12===7))) {
-        text(c,note(n,prefs),k+(left-k)/2,y(n),n===active?'#decfff':n%12===0?'#e0dfec':'#a8a9ba',small?10:row<10?10:12,n===active?700:500);
+        text(c,note(n,prefs),k+(left-k)/2,y(n),n===active?paint.accentSoft:n%12===0?paint.fg:paint.muted,small?10:row<10?10:12,n===active?700:500);
       }
     }
     // Natural keys meet midway between their semitone positions. Accidentals
@@ -93,35 +91,36 @@
       const t = Math.round(y(n)-row*(black(n+1)?1:.5));
       const b = Math.round(y(n)+row*(black(n-1)?1:.5));
       const gr = c.createLinearGradient(0,t,k,b);
-      gr.addColorStop(0,n===active?'#9a76ed':'#bfc1cf');
-      gr.addColorStop(1,n===active?'#cfbaff':'#edeef7');
+      gr.addColorStop(0,n===active?paint.accentDeep:paint.keyEdge);
+      gr.addColorStop(1,n===active?paint.accentSoft:paint.keyWhite);
       rect(c,-1,t,k+1,b-t-1.1,[0,2,2,0],gr);
     }
     for (let n=lo; n<=hi; n++) if (black(n)) {
       const kh = row*.91;
-      rect(c,-2,y(n)-kh/2,k*.64+2,kh,[0,3,3,0],n===active?lavender:'#111218');
-      rect(c,-2,y(n)-kh/2+1,k*.64,kh*.64,2,n===active?'#d5bcff':'#252632');
+      rect(c,-2,y(n)-kh/2,k*.64+2,kh,[0,3,3,0],n===active?paint.accent:paint.keyBlack);
+      rect(c,-2,y(n)-kh/2+1,k*.64,kh*.64,2,n===active?paint.accentSoft:paint.keyShade);
     }
     c.restore();
   }
 
   function grid(c,g) {
+    const paint=Theme.current;
     const {w,left,start,end,ruler,x,px,bottom,h,spectrum,small,level} = g;
-    c.fillStyle=ink; c.fillRect(0,0,w,ruler);
-    c.fillStyle='#1c1d25'; c.fillRect(0,0,left,ruler);
-    text(c, '音名',left/2,ruler/2, '#9c9dae',small?10:12);
+    c.fillStyle=paint.card; c.fillRect(0,0,w,ruler);
+    c.fillStyle=paint.raised; c.fillRect(0,0,left,ruler);
+    text(c, '音名',left/2,ruler/2, paint.muted,small?10:12);
     if (spectrum||level) {
-      c.fillStyle='#171821'; c.fillRect(0,bottom,left,h-bottom);
+      c.fillStyle=paint.card; c.fillRect(0,bottom,left,h-bottom);
     }
     if (level) {
-      text(c,'电平',left/2,bottom+level/2-8,'#bcbdcb',small?10:12);
-      text(c,'dBFS',left/2,bottom+level/2+8,'#989aae',small?9:10);
-      c.fillStyle='#30313a'; c.fillRect(0,bottom+level,w,1);
+      text(c,'电平',left/2,bottom+level/2-8,paint.secondary,small?10:12);
+      text(c,'dBFS',left/2,bottom+level/2+8,paint.muted,small?9:10);
+      c.fillStyle=paint.line; c.fillRect(0,bottom+level,w,1);
     }
     if (spectrum) {
       for (const f of [4096,1024,256,65]) {
         const y=clamp(h-spectrum+spectrum*Math.log(4096/f)/Math.log(4096/65),h-spectrum+10,h-11);
-        text(c, f>1000?f/1024+' kHz':f+' Hz',left/2,y,'#989aae',small?10:11);
+        text(c, f>1000?f/1024+' kHz':f+' Hz',left/2,y,paint.muted,small?10:11);
       }
     }
     const step = [.01,.02,.05,.1,.2,.5,1,2,5,10,15,30,60].find(dt=>dt*px>=(small?57:78)) || 120;
@@ -132,38 +131,40 @@
     for (let i=Math.floor(start/step);i<=Math.ceil(end/step);i++) {
       const t=i*step;
       const xx=Math.round(x(t));
-      c.fillStyle='#ffffff10'; c.fillRect(xx,ruler,1,bottom-ruler);
-      c.fillStyle='#ffffff09'; c.fillRect(xx,bottom,1,h-bottom);
+      c.fillStyle=paint.fg+'10'; c.fillRect(xx,ruler,1,bottom-ruler);
+      c.fillStyle=paint.fg+'09'; c.fillRect(xx,bottom,1,h-bottom);
       if (t>=0 && xx>left+labelHalf && xx<w-labelHalf && Math.abs(xx-stamp)>half+labelHalf+4)
-        text(c,time(t,step<1),xx,ruler*.4,'#aaabbc',small?10:12);
+        text(c,time(t,step<1),xx,ruler*.4,paint.muted,small?10:12);
       for(let k=0; k<10;k++) {
         const len=k===0?7:k===5?5:3;
-        c.fillStyle=k===0?'#646570':'#383944';
+        c.fillStyle=k===0?paint.wave:paint.line;
         c.fillRect(Math.round(x(t+k*step/10)),ruler-len,1,len);
       }
     }
     c.restore();
-    c.fillStyle='#30313a'; c.fillRect(0,ruler-1,w,1);
+    c.fillStyle=paint.line; c.fillRect(0,ruler-1,w,1);
     c.fillRect(left-1,0,1,h); c.fillRect(0,bottom,w,1);
   }
 
   function levelGraph(c,g) {
+    const paint=Theme.current;
     const {left,w,bottom,level,first,last,x,track}=g;
     clip(c,left,bottom,w-left,level);
     const y=db=>bottom+3+clamp(-db/60,0,1)*(level-3);
     const shade=c.createLinearGradient(0,bottom,0,bottom+level);
-    shade.addColorStop(0,'#ffbf943f'); shade.addColorStop(1,'#ffbf9400');
-    c.fillStyle='#ffffff0c';
+    shade.addColorStop(0,paint.take+'3f'); shade.addColorStop(1,paint.take+'00');
+    c.fillStyle=paint.fg+'0c';
     for(const db of [-12,-24,-36,-48]) c.fillRect(left,y(db),w,1);
     c.beginPath();
     for(let i=first;i<last;i++) c.lineTo(x(track.frames[i].time),y(track.levels[i]));
-    c.strokeStyle='#ffbc92'; c.lineWidth=1.7; c.stroke();
+    c.strokeStyle=paint.take; c.lineWidth=1.7; c.stroke();
     c.lineTo(w,bottom+level); c.lineTo(left,bottom+level);
     c.fillStyle=shade; c.fill();
     c.restore();
   }
 
   function melody(c,s,g) {
+    const paint=Theme.current;
     const {row,x,y,left,w,ruler,bottom,start,end,first,last,small} = g;
     const {notes,frames} = s.track;
     clip(c,left,ruler,w-left,bottom-ruler);
@@ -177,11 +178,11 @@
         const on = !s.overview && block.start <= s.t && block.end >= s.t;
         if (s.blocks) {
           const gradient = c.createLinearGradient(0,cy-bh/2,0,cy+bh/2);
-          gradient.addColorStop(0,on?'#c4a2fff2':'#b694ffad');
-          gradient.addColorStop(.4,on?'#a275fcf0':'#9764fba6');
-          gradient.addColorStop(1,on?'#8754f3df':'#6946cc78');
+          gradient.addColorStop(0,on?paint.accent:paint.blockActive);
+          gradient.addColorStop(.4,on?paint.blockActive:paint.block);
+          gradient.addColorStop(1,on?paint.block:paint.block+'96');
           rect(c,l,cy-bh/2,bw,bh,Math.min(4,row/4),gradient);
-          c.strokeStyle=on?'#ebdbff':'#c9abffad'; c.lineWidth=1; c.stroke();
+          c.strokeStyle=on?paint.accentSoft:paint.accent+'ad'; c.lineWidth=1; c.stroke();
         }
         const visibleL=Math.max(left,l),visibleR=Math.min(w,l+bw);
         const center = (visibleL+visibleR)/2;
@@ -201,9 +202,9 @@
             top=p.top-height-2;
         }
         if(top<ruler || base-height-top>height+3) continue;
-        if(show) rect(c,cx-half,top,half*2,height,4,on?'#41375c':'#161721e8');
-        if(percent) text(c,percent,cx,top+(line+3)/2,mint,line-2,600);
-        if(name) text(c,name,cx,top+height-(line+3)/2,on?'#e2d6ff':'#c3acf9',line-2,600);
+        if(show) rect(c,cx-half,top,half*2,height,4,on?paint.selected:paint.card+'e8');
+        if(percent) text(c,percent,cx,top+(line+3)/2,paint.signal,line-2,600);
+        if(name) text(c,name,cx,top+height-(line+3)/2,on?paint.accentSoft:paint.accent,line-2,600);
         placed.push({right:cx+half+3,top});
       }
     }
@@ -221,23 +222,24 @@
       c.lineJoin='round'; c.lineCap='round';
       const thin=g.px<30;
       if(!thin){
-        c.strokeStyle='#4af7d613'; c.lineWidth=9; c.stroke();
-        c.strokeStyle='#57fce033'; c.lineWidth=small?4:5; c.stroke();
+        c.strokeStyle=paint.pitch+'13'; c.lineWidth=9; c.stroke();
+        c.strokeStyle=paint.pitch+'33'; c.lineWidth=small?4:5; c.stroke();
       }
-      c.strokeStyle=mint; c.lineWidth=thin?1.3:small?1.9:2.45; c.stroke();
+      c.strokeStyle=paint.pitch; c.lineWidth=thin?1.3:small?1.9:2.45; c.stroke();
     }
     c.restore();
   }
   function practiceLayer(c,s,g) {
+    const paint=Theme.current;
     const {left,ruler,w,bottom,x,y,start,end}=g;
     clip(c,left,ruler,w-left,bottom-ruler);
     for(const seg of s.track.keys||[]) {
       if(!seg.start || seg.start<start || seg.start>end) continue;
       const xx=x(seg.start);
-      c.fillStyle='#ffcf8977';c.fillRect(xx,ruler,1,bottom-ruler);
+      c.fillStyle=paint.take+'77';c.fillRect(xx,ruler,1,bottom-ruler);
       const mid=clamp(xx+40,left+39,w-39);
-      rect(c,mid-39,ruler+2,78,18,5,'#433427');
-      text(c,seg.name,mid,ruler+11,'#ffce97',11,600);
+      rect(c,mid-39,ruler+2,78,18,5,paint.takeBg);
+      text(c,seg.name,mid,ruler+11,paint.take,11,600);
     }
     const take=s.take;
     if(take) {
@@ -255,62 +257,64 @@
         prev=f;
       }
       c.lineCap='round'; c.lineJoin='round';
-      c.strokeStyle='#ffac7040'; c.lineWidth=5;c.stroke();
-      c.strokeStyle='#ffb174'; c.lineWidth=2;c.stroke();
+      c.strokeStyle=paint.take+'40'; c.lineWidth=5;c.stroke();
+      c.strokeStyle=paint.take; c.lineWidth=2;c.stroke();
       const cur=at(take,s.t-take.offset);
       if(cur?.y){
         c.beginPath();c.arc(x(s.t),y(cur.y),5,0,Math.PI*2);
-        c.strokeStyle='#ffbd89';c.lineWidth=2.5;c.stroke();
+        c.strokeStyle=paint.take;c.lineWidth=2.5;c.stroke();
       }
     }
     c.restore();
   }
   function markers(c,s,g,current) {
+    const paint=Theme.current;
     const {left,w,h,ruler,x,y,bottom,small}=g;
     if (s.a!=null) {
       clip(c,left,0,w-left,h);
-      c.fillStyle='#ffcb7e0f';
+      c.fillStyle=paint.take+'0f';
       if (s.b!=null) c.fillRect(x(s.a),ruler,x(s.b)-x(s.a),h);
       for (const [label,t] of [['A',s.a],['B',s.b]]) if (t!=null) {
-        c.fillStyle='#ffc885'; c.fillRect(x(t),0,1.5,h);
-        rect(c,x(t)-9,bottom-23,18,18,4,'#ffc885');
-        text(c,label,x(t),bottom-14,'#302033',11,700);
+        c.fillStyle=paint.take; c.fillRect(x(t),0,1.5,h);
+        rect(c,x(t)-9,bottom-23,18,18,4,paint.take);
+        text(c,label,x(t),bottom-14,paint.onAccent,11,700);
       }
       c.restore();
     }
     const xx=clamp(x(s.t),left+1,w-1);
     const bw=small?64:78;
     const mid=clamp(xx,left+bw/2+2,w-bw/2-2);
-    c.shadowColor='#e6dfff90'; c.shadowBlur=6;
-    c.fillStyle='#eee9ff'; c.fillRect(xx-.85,ruler-7,1.7,h);
+    c.shadowColor=paint.fg+'90'; c.shadowBlur=6;
+    c.fillStyle=paint.fg; c.fillRect(xx-.85,ruler-7,1.7,h);
     c.shadowBlur=0;
-    rect(c,mid-bw/2,3,bw,ruler-10,5,'#d5c4ff');
+    rect(c,mid-bw/2,3,bw,ruler-10,5,paint.accentSoft);
     c.beginPath();
     c.moveTo(xx-5,ruler-8); c.lineTo(xx,ruler); c.lineTo(xx+5,ruler-8); c.fill();
-    text(c,time(s.t),mid,ruler/2-1.5,'#211639',small?11:13,700);
+    text(c,time(s.t),mid,ruler/2-1.5,paint.onAccent,small?11:13,700);
     if(current?.y && y(current.y)>=ruler && y(current.y)<bottom) {
       const yy=y(current.y);
-      c.shadowColor=mint; c.shadowBlur=12;
-      c.fillStyle='#ebfffc'; c.beginPath(); c.arc(xx,yy,5.1,0,Math.PI*2); c.fill();
-      c.shadowBlur=0; c.lineWidth=2; c.strokeStyle='#49d8bf'; c.stroke();
+      c.shadowColor=paint.pitch; c.shadowBlur=12;
+      c.fillStyle=paint.white; c.beginPath(); c.arc(xx,yy,5.1,0,Math.PI*2); c.fill();
+      c.shadowBlur=0; c.lineWidth=2; c.strokeStyle=paint.pitch; c.stroke();
     }
   }
   // At song scale, reusing one transparent layer keeps per-frame work
   // independent of the number of pitch samples in the recording.
   let overviewCache;
   function draw(el,s) {
+    const paint=Theme.current;
     const {c,w,h}=surface(el);
     const g=camera(s,w,h);
     s.camera=g;
     const {left,ruler,bottom,spectrum,start,end}=g;
     const current=at(s.track,s.t);
-    c.fillStyle=ink; c.fillRect(0,0,w,h);
-    if (spectrum) s.track.spec.draw(c,left,h-spectrum,w-left,spectrum,start,end);
+    c.fillStyle=paint.card; c.fillRect(0,0,w,h);
+    if (spectrum) s.track.spec.draw(c,left,h-spectrum,w-left,spectrum,start,end,paint.spectrum);
     if (g.level) levelGraph(c,g);
     piano(c,g,s.prefs,Math.round(current?.value));
     grid(c,g);
     if (s.overview) {
-      const key=[el.width,el.height,w,h,g.lo,g.hi,spectrum,g.level,s.curve,s.blocks].join(':');
+      const key=[Theme.revision,el.width,el.height,w,h,g.lo,g.hi,spectrum,g.level,s.curve,s.blocks].join(':');
       if(overviewCache?.key!==key || overviewCache.track!==s.track || overviewCache.prefs!==s.prefs) {
         const layer=document.createElement('canvas');
         layer.width=el.width; layer.height=el.height;
@@ -329,6 +333,7 @@
     return current;
   }
   function waveform(el,s,stats) {
+    const paint=Theme.current;
     const {c,w,h}=surface(el);
     if (w===0) return;
     const track=s.track;
@@ -354,9 +359,9 @@
     const x=t=>w*t/track.duration, pos=x(s.t);
     // Rasterize the peaks only once per layout. Clip the played section
     // instead of stroking hundreds of rounded bars on every animation frame.
-    const key=el.width+':'+el.height;
+    const key=[Theme.revision,el.width,el.height].join(':');
     if(track.waveCache?.key!==key) {
-      const layers=['#555769','#bb9aff'].map(color=>{
+      const layers=[paint.wave,paint.accent].map(color=>{
         const layer=document.createElement('canvas');
         layer.width=el.width; layer.height=el.height;
         const ctx=layer.getContext('2d');
@@ -371,21 +376,21 @@
     }
     if(!stats && s.camera && s.camera.span<track.duration) {
       const l=x(s.camera.start),width=x(s.camera.span);
-      rect(c,l,.5,width,h-1,Math.min(6,width/2),'#b59bff10');
-      c.lineWidth=1; c.strokeStyle='#baa3ff50'; c.stroke();
+      rect(c,l,.5,width,h-1,Math.min(6,width/2),paint.accent+'10');
+      c.lineWidth=1; c.strokeStyle=paint.accent+'50'; c.stroke();
     }
     c.drawImage(track.waveCache.layers[0],0,0,w,h);
     clip(c,0,0,pos,h);
     c.drawImage(track.waveCache.layers[1],0,0,w,h);
     c.restore();
     for(const seg of track.keys||[]) if(seg.start){
-      c.fillStyle='#ffcd89';c.fillRect(x(seg.start),0,1.5,h);
+      c.fillStyle=paint.take;c.fillRect(x(seg.start),0,1.5,h);
     }
     for(const boundary of [s.a,s.b]) if(boundary!=null) {
-      c.fillStyle='#ffcc85'; c.fillRect(x(boundary)-1,0,2,h);
+      c.fillStyle=paint.take; c.fillRect(x(boundary)-1,0,2,h);
     }
-    rect(c,clamp(pos-1,0,w-2),1,2,h-2,1,'#e9deff');
-    c.fillStyle='#eee7ff'; c.beginPath(); c.arc(clamp(pos,4,w-4),4,4,0,Math.PI*2); c.fill();
+    rect(c,clamp(pos-1,0,w-2),1,2,h-2,1,paint.fg);
+    c.fillStyle=paint.fg; c.beginPath(); c.arc(clamp(pos,4,w-4),4,4,0,Math.PI*2); c.fill();
   }
   globalThis.Roll = {draw,waveform,black};
 })();

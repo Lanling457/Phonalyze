@@ -1,0 +1,41 @@
+#appearancePanel {
+  width:min(366px,94vw); padding:20px; margin:0;
+  inset:clamp(66px,9vh,92px) max(var(--inset),calc((100vw - 1740px)/2)) auto auto;
+  max-height:calc(100dvh - 104px); overflow:auto; overscroll-behavior:contain;
+  background:var(--card); box-shadow:0 12px 58px color-mix(in srgb,var(--black) 28%,transparent)
+}
+#appearancePanel::backdrop { background:transparent; backdrop-filter:none }
+#appearancePanel .dialog-title { margin-bottom:16px }
+#appearancePanel h2 { font-size:17px }
+.theme-choices { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+[data-palette] {
+  padding:5px; border-radius:11px; border:1px solid var(--line); background:var(--raised);
+  font-weight:550; font-size:var(--font-label)
+}
+.theme-choices button { flex-direction:column; gap:5px }
+.theme-choices svg { width:100%; height:auto; border-radius:6px; overflow:hidden }
+.theme-choices span { display:flex; justify-content:space-between; width:100%; padding:2px 6px }
+.theme-check { visibility:hidden; color:var(--accent); font:700 15px var(--num) }
+[data-palette]:hover { border-color:var(--accent) }
+[data-palette][aria-pressed=true] {
+  background:var(--selected); border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)
+}
+[data-palette][aria-pressed=true] .theme-check { visibility:visible }
+#albumTheme { width:100%; padding:10px; margin:12px 0 17px; text-align:left; gap:12px }
+.album-swatch { width:36px; height:36px; border-radius:7px }
+#albumHint { margin-top:1px; display:block; font-weight:400 }
+#albumTheme .theme-check { margin-left:auto; margin-right:2px }
+#appearancePanel small { font-size:12px; color:var(--secondary) }
+.theme-line,.theme-foot,.color-chip { display:flex; align-items:center; gap:var(--gap); font-size:var(--font-label) }
+.theme-line { border-top:1px solid var(--border); padding-top:16px }
+.theme-foot { justify-content:space-between; margin-top:16px }
+.theme-foot button,#pitchDefault { color:var(--accent); font-size:12px; gap:4px }
+.theme-foot svg { width:15px; height:15px }
+#pitchDefault { margin-left:auto }
+.color-chip { position:relative; padding:6px 9px; background:var(--raised); border:1px solid var(--line); border-radius:var(--radius-control); font:600 12px var(--num); cursor:pointer }
+.color-chip:before { content:''; width:16px; height:16px; background:var(--pitch); border-radius:50% }
+#pitchColor { position:absolute; inset:0; opacity:0; width:100%; height:100% }
+.color-chip:focus-within { outline:2px solid var(--accent) }
+@media(max-width:1250px) { .actions { gap:7px } }
+@media(max-width:930px) { .actions { gap:4px } .actions .icon-btn { width:28px } }
+@media(max-height:590px) { #appearancePanel { top:12px; max-height:calc(100dvh - 24px) } }
