@@ -484,7 +484,9 @@ fn detect(
         }
         report(0.96 * (first + batch.len()) as f32 / count as f32)?;
     }
+    let mut energy = Vec::new();
     if let Some((left, right)) = mix {
+        energy.resize(count, (0., 0.));
         // Reject faint stem bleed before path tracking. Compare against the
         // stereo residual so that off-centre instruments still count.
         for (i, row) in rows.iter_mut().enumerate() {
@@ -501,6 +503,7 @@ fn detect(
                 voice += v * v;
                 backing += (left[j] - v).powi(2) + (right[j] - v).powi(2);
             }
+            energy[i] = (voice, backing * 0.5);
             if voice < 0.025 * backing || voice < (end - start) as f32 * 0.000001 {
                 row.len = 0;
             }
@@ -516,17 +519,53 @@ fn detect(
                 frame.confidence = 0.;
             }
         }
-        for run in frames.chunk_by_mut(|a, b| (a.hz > 0.) == (b.hz > 0.)) {
-            if run.len() < 4 {
-                for f in run {
-                    f.hz = 0.;
-                    f.confidence = 0.;
-                }
-            }
-        }
+        reject_bleed(&mut frames, &energy);
     }
     report(1.)?;
     Ok(frames)
+}
+
+// Periodic instrument leakage can score highly even in a vocal rest.
+// Judge entire voiced runs, never individual pitches within a sung phrase.
+fn reject_bleed(frames: &mut [Frame], energy: &[(f32, f32)]) {
+    // Remove sub-64 ms spikes first so they cannot mask a nearby rest.
+    for run in frames.chunk_by_mut(|a, b| (a.hz > 0.) == (b.hz > 0.)) {
+        if run.len() < 4 {
+            for f in run {
+                f.hz = 0.;
+                f.confidence = 0.;
+            }
+        }
+    }
+    let mut i = 0;
+    let mut previous_end = None;
+    while i < frames.len() {
+        if frames[i].hz <= 0. {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        i += 1;
+        while i < frames.len() && frames[i].hz > 0. {
+            i += 1;
+        }
+        let len = i - start;
+        let isolated = previous_end.is_none_or(|end: usize| start - end >= 10)
+            && frames[i..].iter().take(10).all(|f| f.hz == 0.);
+        previous_end = Some(i);
+        let weak = len <= 8 && isolated && {
+            let (voice, backing) = energy[start..i]
+                .iter()
+                .fold((0., 0.), |(v, b), &(x, y)| (v + x, b + y));
+            voice < backing * 0.22
+        };
+        if weak {
+            for f in &mut frames[start..i] {
+                f.hz = 0.;
+                f.confidence = 0.;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -643,6 +682,24 @@ mod tests {
         let f = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
         assert!(f[20..43].iter().all(|f| cents(f.hz, 624.) < 10.));
         assert!(f[50..].iter().all(|f| cents(f.hz, 312.) < 10.));
+    }
+
+    #[test]
+    fn isolated_bleed_preserves_clear_attacks_and_connected_notes() {
+        let mut frames = vec![Frame::default(); 110];
+        let mut energy = vec![(0.16, 1.); 110];
+        for span in [1..3, 10..16, 30..37, 50..56, 70..77, 80..95] {
+            for f in &mut frames[span] {
+                f.hz = 523.;
+                f.confidence = 0.99;
+            }
+        }
+        energy[50..56].fill((1., 1.));
+        reject_bleed(&mut frames, &energy);
+        assert!(frames[..50]
+            .iter()
+            .all(|f| f.hz == 0. && f.confidence == 0.));
+        assert_eq!(frames.iter().filter(|f| f.hz > 0.).count(), 28);
     }
 
     #[test]
