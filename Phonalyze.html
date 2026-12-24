@@ -73,7 +73,7 @@ body {
   -webkit-font-smoothing:antialiased; user-select:none;
   min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
 }
-.shell { width:min(100% - 2 * var(--inset),1740px); margin:auto }
+.shell { width:calc(100% - 2 * var(--inset)); margin:auto }
 .site-bar { border-bottom:1px solid var(--border); background:var(--bg) }
 .header-row,.brand,.actions,.summary,.track,.track-name,.metadata,.metrics,.toolbar,.legend,.tools,.zoom,.transport,.time,.controls,.sound,#monitor,.recording,.dialog-title,.pref,.dialog-buttons { display:flex; align-items:center }
 .header-row { height:clamp(64px,8vh,82px); justify-content:space-between }
@@ -322,6 +322,24 @@ progress { width:100%; height:9px }
 
 #speed:hover { background:var(--hover); color:var(--fg) }
 #ab.waiting { color:var(--accent); background:var(--selected) }
+
+@media (min-width:761px) {
+  html, body { height:100dvh; overflow:hidden }
+  .site-bar { flex:none; overflow-x:clip }
+  main.shell { min-height:0; overflow:hidden }
+  .summary, .player, #lyricStrip, #jobs { flex:none }
+  .editor, #insights, #videoSetup { min-height:0 }
+  .visual { min-height:120px }
+  #insights { overflow:auto }
+}
+html[data-font-size=compact] body { font-size:13px }
+html[data-font-size=compact] #lyCurrent { font-size:16px }
+html[data-font-size=large] body { font-size:15.5px }
+html[data-font-size=large] #lyCurrent { font-size:20px }
+html[data-font-size=large] #lyList button { font-size:18px }
+html[data-font-size=xlarge] body { font-size:17px }
+html[data-font-size=xlarge] #lyCurrent { font-size:22px }
+html[data-font-size=xlarge] #lyList button { font-size:20px }
 
 </style>
   <style>
@@ -1532,6 +1550,8 @@ body.film-expanded .film-stage { background:var(--black); padding:0 }
     <label class="pref">低音过滤 <select id="cutoff"><option value="0">关闭</option><option value="80">忽略 80 Hz 以下</option><option value="100">忽略 100 Hz 以下</option><option value="125">忽略 125 Hz 以下</option><option value="150">忽略 150 Hz 以下</option><option value="180">忽略 180 Hz 以下</option></select></label>
     <label class="pref">音符名称 <input type="checkbox" id="labels"></label>
     <label class="pref">电平曲线（dBFS）<input type="checkbox" id="energy"></label>
+    <label class="pref" id="uiScaleRow" hidden>界面缩放 <select id="uiScale"><option value="auto">自动适配</option><option value="0.75">75%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
+    <label class="pref">字体大小 <select id="fontSize"><option value="compact">紧凑</option><option value="normal">标准</option><option value="large">偏大</option><option value="xlarge">特大</option></select></label>
     <label class="pref" id="mdxDeviceRow" hidden>AI 加速设备 <select id="mdxDevice"><option value="-2">自动（独显优先）</option><option value="-1">仅 CPU（兼容模式）</option></select></label>
     <div class="dialog-buttons"><button class="btn" id="reset">恢复默认</button><button class="btn primary" id="apply">应用</button></div>
   </template>
@@ -6833,13 +6853,26 @@ if(typeof module!=='undefined')module.exports=filmProject;
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal'};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
+  function computeAutoScale() {
+    const aw=window.screen?.availWidth||window.innerWidth;
+    const ah=window.screen?.availHeight||window.innerHeight;
+    if(aw>=1380 && ah>=780) return 1;
+    return clamp(Math.round(Math.min(aw/1380,ah/780)*20)/20,0.75,1);
+  }
+  function applyDisplayPrefs() {
+    document.documentElement.dataset.fontSize=['compact','normal','large','xlarge'].includes(s.prefs.fontSize)?s.prefs.fontSize:'normal';
+    const raw=s.prefs.uiScale??'auto';
+    const factor=raw==='auto'?computeAutoScale():clamp(Number(raw)||1,0.75,1.25);
+    if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
+  }
+  applyDisplayPrefs();
   const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
@@ -7528,6 +7561,9 @@ if(typeof module!=='undefined')module.exports=filmProject;
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
+      if($('uiScaleRow')) $('uiScaleRow').hidden=!window.phonalyzeDesktop;
+      if($('uiScale')) $('uiScale').value=p.uiScale==null?'auto':String(p.uiScale);
+      if($('fontSize')) $('fontSize').value=['compact','normal','large','xlarge'].includes(p.fontSize)?p.fontSize:'normal';
       if($('mdxDevice')){
         const val=String(pendingDevice);
         if(Array.from($('mdxDevice').options).some(o=>o.value===val)) $('mdxDevice').value=val;
@@ -7554,8 +7590,11 @@ if(typeof module!=='undefined')module.exports=filmProject;
     $('apply').onclick=()=>{
       s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
                smoothing:+$('smoothing').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
+               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked,
+               uiScale:$('uiScale')?$('uiScale').value:'auto',
+               fontSize:$('fontSize')?$('fontSize').value:'normal'};
       savePrefs();
+      applyDisplayPrefs();
       if(isWinDesktop && $('mdxDevice')){
         const next=parseInt($('mdxDevice').value,10);
         if(Number.isFinite(next)){
@@ -7676,6 +7715,18 @@ if(typeof module!=='undefined')module.exports=filmProject;
   window.addEventListener('pagehide',()=>{if(s.live) endMic(false)});
 
   document.addEventListener('keydown',e=>{
+    if((e.ctrlKey || e.metaKey) && !e.altKey && window.phonalyzeDesktop){
+      if(e.key==='-' || e.key==='=' || e.key==='+' || e.key==='0'){
+        e.preventDefault();
+        const cur=s.prefs.uiScale==='auto'?computeAutoScale():(Number(s.prefs.uiScale)||1);
+        const next=e.key==='0'?'auto':String(clamp(Math.round((cur+(e.key==='-'?-0.05:0.05))*20)/20,0.75,1.2));
+        s.prefs={...s.prefs,uiScale:next};
+        savePrefs();
+        applyDisplayPrefs();
+        toast(next==='auto'?'界面缩放：自动适配（'+Math.round(computeAutoScale()*100)+'%）':'界面缩放：'+Math.round(Number(next)*100)+'%');
+        return;
+      }
+    }
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();

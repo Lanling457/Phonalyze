@@ -9,13 +9,26 @@
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal'};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
     t:0, track:null, live:false, camera:null, zoom:45, spectrum:true, curve:true, blocks:true,
     loop:false, a:null, b:null, overview:false, prefs:{...defaults,...prefs}
   };
+  function computeAutoScale() {
+    const aw=window.screen?.availWidth||window.innerWidth;
+    const ah=window.screen?.availHeight||window.innerHeight;
+    if(aw>=1380 && ah>=780) return 1;
+    return clamp(Math.round(Math.min(aw/1380,ah/780)*20)/20,0.75,1);
+  }
+  function applyDisplayPrefs() {
+    document.documentElement.dataset.fontSize=['compact','normal','large','xlarge'].includes(s.prefs.fontSize)?s.prefs.fontSize:'normal';
+    const raw=s.prefs.uiScale??'auto';
+    const factor=raw==='auto'?computeAutoScale():clamp(Number(raw)||1,0.75,1.25);
+    if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
+  }
+  applyDisplayPrefs();
   const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
@@ -704,6 +717,9 @@
       $('labels').checked=p.labels;
       $('energy').checked=p.energy;
       $('remember').checked=p.remember;
+      if($('uiScaleRow')) $('uiScaleRow').hidden=!window.phonalyzeDesktop;
+      if($('uiScale')) $('uiScale').value=p.uiScale==null?'auto':String(p.uiScale);
+      if($('fontSize')) $('fontSize').value=['compact','normal','large','xlarge'].includes(p.fontSize)?p.fontSize:'normal';
       if($('mdxDevice')){
         const val=String(pendingDevice);
         if(Array.from($('mdxDevice').options).some(o=>o.value===val)) $('mdxDevice').value=val;
@@ -730,8 +746,11 @@
     $('apply').onclick=()=>{
       s.prefs={...s.prefs,tuning:parseInt($('tuning').value),notation:$('notation').value,
                smoothing:+$('smoothing').value,labels:$('labels').checked,
-               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked};
+               energy:$('energy').checked,cutoff:+$('cutoff').value,remember:$('remember').checked,
+               uiScale:$('uiScale')?$('uiScale').value:'auto',
+               fontSize:$('fontSize')?$('fontSize').value:'normal'};
       savePrefs();
+      applyDisplayPrefs();
       if(isWinDesktop && $('mdxDevice')){
         const next=parseInt($('mdxDevice').value,10);
         if(Number.isFinite(next)){
@@ -852,6 +871,18 @@
   window.addEventListener('pagehide',()=>{if(s.live) endMic(false)});
 
   document.addEventListener('keydown',e=>{
+    if((e.ctrlKey || e.metaKey) && !e.altKey && window.phonalyzeDesktop){
+      if(e.key==='-' || e.key==='=' || e.key==='+' || e.key==='0'){
+        e.preventDefault();
+        const cur=s.prefs.uiScale==='auto'?computeAutoScale():(Number(s.prefs.uiScale)||1);
+        const next=e.key==='0'?'auto':String(clamp(Math.round((cur+(e.key==='-'?-0.05:0.05))*20)/20,0.75,1.2));
+        s.prefs={...s.prefs,uiScale:next};
+        savePrefs();
+        applyDisplayPrefs();
+        toast(next==='auto'?'界面缩放：自动适配（'+Math.round(computeAutoScale()*100)+'%）':'界面缩放：'+Math.round(Number(next)*100)+'%');
+        return;
+      }
+    }
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();
