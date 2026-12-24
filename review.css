@@ -488,3 +488,19 @@
 .rv-float-canvas { position:relative; height:178px; border-radius:9px; border:1px solid var(--border); background:var(--bg); overflow:hidden }
 .rv-float-canvas canvas { position:absolute; inset:0; width:100%; height:100% }
 .rv-float-bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+
+.rv-advice-list { display:flex; flex-direction:column; gap:8px }
+.rv-advice-item {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:10px 12px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:var(--card);
+}
+.rv-advice-copy { min-width:0; flex:1 }
+.rv-advice-copy strong { display:block; color:var(--fg); font-size:13px; font-weight:600 }
+.rv-advice-copy small { display:block; margin-top:3px; color:var(--secondary); font-size:12px; line-height:1.45 }
+.rv-ptip { font-size:12px; color:var(--secondary); line-height:1.45 }

@@ -225,3 +225,48 @@ test('analyze computes multi-tier accuracy, histogram, zones, bias, stability an
   assert.ok(res.tagCounts.length >= 1);
   assert.ok(res.tagCounts.some(x => x.tag === '整体偏低'));
 });
+
+test('vibrato filter avoids false-flagging natural 6 Hz vibrato as pitch jitter', () => {
+  // Natural 6 Hz vibrato with +-60 ct amplitude around C4 (60)
+  const ref = makeTrack(2, () => 60);
+  const take = makeTrack(2, t => 60 + 0.60 * Math.sin(2 * Math.PI * 6 * t));
+  take.offset = 0;
+  take.shift = 0;
+  const lines = [{ start: 0, end: 2000, text: '自然颤音句' }];
+  const res = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 50 } });
+  assert.equal(res.phrases.length, 1);
+  assert.ok(!res.phrases[0].tags.includes('音高抖动'), 'natural 6 Hz vibrato should not be flagged as jitter');
+});
+
+test('targeted diagnostics detect entry drift, interval leap miss, sustain drop, and build recommendations', () => {
+  // Phrase 1 (0..2.5s): entry flat by -80 ct in first 0.25s, then spot-on
+  // Phrase 2 (3..5.5s): big leap C4(60) -> G4(67) at t=4.0s, landing flat by -75 ct
+  // Phrase 3 (6..8.5s): long sustained E4(64) dropping from 0 ct to -65 ct in second half
+  const ref = makeTrack(9, t => {
+    if (t <= 2.5) return 62;
+    if (t >= 3 && t <= 5.5) return t < 4.0 ? 60 : 67;
+    if (t >= 6 && t <= 8.5) return 64;
+    return 0;
+  });
+  const take = makeTrack(9, t => {
+    if (t <= 2.5) return t <= 0.26 ? 61.2 : 62;
+    if (t >= 3 && t <= 5.5) return t < 4.0 ? 60 : (t <= 4.35 ? 66.25 : 67);
+    if (t >= 6 && t <= 8.5) return t < 7.25 ? 64 : 63.35;
+    return 0;
+  });
+  take.offset = 0;
+  take.shift = 0;
+  const lines = [
+    { start: 0, end: 2500, text: '进唱句' },
+    { start: 3000, end: 5500, text: '大跳句' },
+    { start: 6000, end: 8500, text: '长音句' }
+  ];
+  const res = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 50 } });
+  assert.equal(res.phrases.length, 3);
+  assert.ok(res.phrases[0].tags.includes('进唱偏低'));
+  assert.ok(res.phrases[1].tags.includes('大跳偏低'));
+  assert.ok(res.phrases[1].tip.includes('C4 → G4'));
+  assert.ok(res.phrases[2].tags.includes('长音尾音下滑'));
+  assert.ok(res.recommendations.length >= 1 && res.recommendations.length <= 3);
+  assert.ok(res.recommendations.some(r => r.phraseIndex != null));
+});
