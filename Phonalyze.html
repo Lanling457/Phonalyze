@@ -1036,6 +1036,7 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
   font-size:var(--font-label);
   overflow:auto;
 }
+#review > * { flex-shrink:0 }
 .rv-head {
   display:flex;
   align-items:center;
@@ -1122,7 +1123,6 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
   display:grid;
   grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
   gap:14px;
-  min-height:0;
 }
 .rv-panel {
   border:1px solid var(--border);
@@ -1147,14 +1147,18 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 }
 .rv-chip[aria-pressed=true] { background:var(--selected); border-color:var(--accent-deep); color:var(--accent-soft) }
 
-.rv-top-list,.rv-all-list {
+.rv-top-list {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+.rv-all-list {
   display:flex;
   flex-direction:column;
   gap:7px;
   overflow:auto;
-  max-height:270px;
+  max-height:310px;
 }
-.rv-all-list { max-height:310px }
 .rv-row {
   width:100%;
   text-align:left;
