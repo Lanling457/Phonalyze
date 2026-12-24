@@ -286,6 +286,7 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseRefere
     seek.max=song.duration;
     $('pitchView').setAttribute('aria-pressed',false);
     $('statsView').setAttribute('aria-pressed',false);
+    if($('reviewView')) $('reviewView').setAttribute('aria-pressed',false);
     restore(drafts.get(song));
     current.art=await artwork(song);
     if(item===current && current.art)rebuild();
@@ -318,9 +319,12 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseRefere
     document.body.classList.remove('filming');
     view.hidden=true;
     document.body.append($('renderJob'));
-    const stats=document.querySelector('.editor').hidden;
-    $('pitchView').setAttribute('aria-pressed',!stats);
-    $('statsView').setAttribute('aria-pressed',stats);
+    const isPitch=!document.querySelector('.editor').hidden;
+    const isStats=!$('insights').hidden;
+    const isReview=$('review')?!$('review').hidden:false;
+    $('pitchView').setAttribute('aria-pressed',isPitch);
+    $('statsView').setAttribute('aria-pressed',isStats);
+    if($('reviewView')) $('reviewView').setAttribute('aria-pressed',isReview);
     $('videoView').setAttribute('aria-pressed',false);
   }
   function keydown(e){
