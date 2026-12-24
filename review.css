@@ -505,6 +505,21 @@
 .rv-float-canvas canvas { position:absolute; inset:0; width:100%; height:100% }
 .rv-float-bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
 
+.rv-profile-bar { display:flex; flex-wrap:wrap; gap:8px }
+.rv-profile-pill {
+  display:inline-flex;
+  align-items:center;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  border:1px solid var(--line);
+  background:var(--card);
+  color:var(--secondary);
+}
+.rv-profile-pill.good { border-color:color-mix(in srgb,var(--signal) 38%,transparent); background:var(--signal-bg); color:var(--signal) }
+.rv-profile-pill.warn { border-color:color-mix(in srgb,var(--take) 40%,transparent); background:var(--take-bg); color:var(--take) }
+.rv-profile-pill.bad { border-color:color-mix(in srgb,var(--danger) 42%,transparent); background:color-mix(in srgb,var(--danger) 15%,transparent); color:var(--danger) }
 .rv-advice-list { display:flex; flex-direction:column; gap:8px }
 .rv-advice-item {
   display:flex;

@@ -619,11 +619,23 @@
     return { tags, tip: tips[0] || '' };
   }
 
-  function buildRecommendations({ mode, shift, tolerance, overall, phrases, tagCounts, prefs }) {
-    if (!overall || !phrases.length) return [];
+  function buildProfileAndRecommendations({ mode, shift, tolerance, overall, phrases, tagCounts, prefs }) {
+    const empty = { profile: { trend: null, zone: null }, recommendations: [] };
+    if (!overall || !phrases.length) return empty;
     const recs = [];
+    const slices = overall.histograms || [];
+    const byKey = Object.fromEntries(slices.map(sl => [sl.key, sl]));
     const worstWithTag = tg => phrases.filter(p => p.tags.includes(tg)).sort((a, b) => b.severity - a.severity)[0];
+    const worstInWindow = (t0, t1) => {
+      const sub = phrases.filter(p => (p.start + p.end) * 0.5 >= t0 && (p.start + p.end) * 0.5 <= t1);
+      return (sub.length ? sub : phrases).slice().sort((a, b) => b.severity - a.severity)[0];
+    };
+    const worstInZone = (lo, hi) => {
+      const sub = phrases.filter(p => p.avgRef != null && p.avgRef >= lo && p.avgRef < hi);
+      return (sub.length ? sub : phrases).slice().sort((a, b) => b.severity - a.severity)[0];
+    };
 
+    // 1. Systemic key bias hint
     if (mode === 'dual' && shift === 0 && Math.abs(overall.medianBias) >= 70) {
       const st = (Math.abs(overall.medianBias) / 100).toFixed(1);
       recs.push({
@@ -634,26 +646,93 @@
       });
     }
 
-    if (overall.zones?.length >= 3) {
-      const validZones = overall.zones.filter(z => z.match != null && z.count >= 10);
-      if (validZones.length >= 2) {
-        const best = validZones.reduce((a, b) => (b.match > a.match ? b : a));
-        const worst = validZones.reduce((a, b) => (b.match < a.match ? b : a));
-        if (best.match - worst.match >= 15 && worst.match < 70) {
-          const rangeTxt = `${note(Math.round(worst.low), prefs)}–${note(Math.round(worst.high), prefs)}`;
-          const targetPhrase = phrases.slice().sort((a, b) => b.severity - a.severity)[0];
-          recs.push({
-            title: `${worst.label}（${rangeTxt}）最薄弱，命中率 ${Math.round(worst.match)}%`,
-            detail: worst.label === '高音区'
-              ? '中低音较稳但高音区明显吃力，建议先降 1–2 半音慢练高音段落，或重点磨合换声点。'
-              : `与表现最好的${best.label}（${Math.round(best.match)}%）差距较大，建议单独循环该音区乐句。`,
-            phraseIndex: targetPhrase ? targetPhrase.index : null,
-            tag: ''
-          });
-        }
+    // 2. Song timeline / stamina trend diagnosis (前段 / 中段 / 后段)
+    let trend = null;
+    const p1 = byKey.part1, p2 = byKey.part2, p3 = byKey.part3;
+    if (p1?.match != null && p2?.match != null && p3?.match != null && Math.min(p1.count, p2.count, p3.count) >= 8) {
+      const m1 = Math.round(p1.match), m2 = Math.round(p2.match), m3 = Math.round(p3.match);
+      const seq = `${m1}% → ${m2}% → ${m3}%`;
+      const laterBest = Math.max(p2.match, p3.match);
+      if (laterBest - p1.match >= 12 && p3.match >= p1.match + 8) {
+        trend = { kind: 'warmup', level: 'warn', label: `走势：开局慢热，越唱越稳（${seq}）` };
+        const sample = worstInWindow(p1.tStart ?? 0, p1.tEnd ?? Infinity);
+        recs.push({
+          title: `开局慢热、后半程更稳（前段 ${m1}% → 后段 ${m3}%）`,
+          detail: `前段（${p1.sub}）进歌找调偏慢，中后段明显回稳。建议开口前跟前奏多听稳基准音，先单独练熟前两句起音。`,
+          phraseIndex: sample ? sample.index : null,
+          tag: ''
+        });
+      } else if (p1.match - p3.match >= 12 || (p1.medianBias - p3.medianBias >= 25 && p3.medianBias <= -25 && p3.match < 75)) {
+        trend = { kind: 'fatigue', level: 'bad', label: `走势：前稳后疲，后半程衰减（${seq}）` };
+        const sample = worstInWindow(p3.tStart ?? 0, p3.tEnd ?? Infinity);
+        const dropBias = Math.round(p3.medianBias);
+        recs.push({
+          title: `前稳后疲，后段气息/体力略衰减（前段 ${m1}% → 后段 ${m3}%）`,
+          detail: `前段表现不错，但后段（${p3.sub}，中位偏移 ${dropBias > 0 ? '+' : ''}${dropBias} ct）下滑明显。建议中后段留出换气余量、减少喉部硬顶。`,
+          phraseIndex: sample ? sample.index : null,
+          tag: ''
+        });
+      } else if (Math.min(p1.match, p3.match) - p2.match >= 10 && p2.match < 75) {
+        trend = { kind: 'mid_dip', level: 'warn', label: `走势：中段副歌起伏偏大（${seq}）` };
+        const sample = worstInWindow(p2.tStart ?? 0, p2.tEnd ?? Infinity);
+        recs.push({
+          title: `中段波动最明显（中段 ${m2}%，低于前段 ${m1}% / 后段 ${m3}%）`,
+          detail: `中段（${p2.sub}）往往是情绪拉升或副歌集中区，建议单独放慢 0.75× 逐句磨合中段高潮句。`,
+          phraseIndex: sample ? sample.index : null,
+          tag: ''
+        });
+      } else {
+        trend = {
+          kind: 'steady',
+          level: overall.match >= 75 ? 'good' : 'warn',
+          label: `走势：全程起伏均衡（${seq}）`
+        };
       }
     }
 
+    // 3. Low / Mid / High pitch zone diagnosis
+    let zone = null;
+    const zLow = byKey.low, zMid = byKey.mid, zHigh = byKey.high;
+    const validZones = [zLow, zMid, zHigh].filter(z => z && z.match != null && z.count >= 8);
+    if (validZones.length >= 2) {
+      const best = validZones.reduce((a, b) => (b.match > a.match || (Math.abs(b.match - a.match) < 0.5 && (b.meanAbs || 0) < (a.meanAbs || 0)) ? b : a));
+      const worst = validZones.reduce((a, b) => (b.match < a.match || (Math.abs(b.match - a.match) < 0.5 && (b.meanAbs || 0) > (a.meanAbs || 0)) ? b : a));
+      const zSummary = validZones.map(z => `${z.label[0]} ${Math.round(z.match)}%`).join(' / ');
+      if (best.match - worst.match >= 12 && worst.match < 75) {
+        const bias = Math.round(worst.medianBias);
+        const dirWord = bias <= -20 ? '偏低' : bias >= 20 ? '偏高' : '不稳';
+        zone = { kind: worst.key, level: worst.match < 50 ? 'bad' : 'warn', label: `音区：${worst.label}${dirWord}（${zSummary}）` };
+        const sample = worstInZone(worst.vLow ?? -Infinity, worst.vHigh ?? Infinity);
+        let detail;
+        if (worst.key === 'high') {
+          detail = bias <= -20
+            ? `低/中音更稳，但高音区（${worst.sub}）中位偏低 ${bias} ct，建议先降 1–2 半音慢练高音段落或磨合换声点。`
+            : bias >= 20
+              ? `高音区（${worst.sub}）容易推得偏高 +${bias} ct，注意放松喉位避免挤卡。`
+              : `高音区（${worst.sub}）稳定性弱于中低音，建议放慢单独循环该音区乐句。`;
+        } else if (worst.key === 'low') {
+          detail = bias >= 20
+            ? `低音区（${worst.sub}）容易下沉不够、偏高 +${bias} ct，可尝试放松喉位用胸声托住，或整体升 1–2 半音。`
+            : `低音区（${worst.sub}）命中率低于${best.label}，注意低音气息下沉与咬字清晰度。`;
+        } else {
+          detail = `中音区（${worst.sub}）命中率 ${Math.round(worst.match)}%，低于${best.label}（${Math.round(best.match)}%），建议先稳住主歌中音主干音。`;
+        }
+        recs.push({
+          title: `${worst.label}（${worst.sub}）最薄弱，命中率 ${Math.round(worst.match)}%`,
+          detail,
+          phraseIndex: sample ? sample.index : null,
+          tag: ''
+        });
+      } else {
+        zone = {
+          kind: 'balanced',
+          level: overall.match >= 75 ? 'good' : 'warn',
+          label: `音区：低中高均衡（${zSummary}）`
+        };
+      }
+    }
+
+    // 4. Top specific technique patterns
     const priorityTags = [
       ['大跳偏低', '大跳音程落点偏低', '旋律大幅上行时容易没够到目标音，建议把起跳音和落点音单独慢速交替练。'],
       ['大跳偏高', '大跳音程落点偏高', '大跳时容易用力过猛冲过头，建议放慢 0.75× 听清落点音高再连唱。'],
@@ -667,7 +746,7 @@
       ['音高抖动', '部分乐句音心不够稳', '已尽量排除自然颤音，建议用单音长音（啊/呜）练稳定后再带入歌词。']
     ];
     for (const [tg, title, detail] of priorityTags) {
-      if (recs.length >= 3) break;
+      if (recs.length >= 4) break;
       const entry = tagCounts.find(x => x.tag === tg);
       if (!entry) continue;
       const sample = worstWithTag(tg);
@@ -689,7 +768,10 @@
         tag: ''
       });
     }
-    return recs.slice(0, 3);
+    return { profile: { trend, zone }, recommendations: recs.slice(0, 4) };
+  }
+  function buildRecommendations(args) {
+    return buildProfileAndRecommendations(args).recommendations;
   }
 
   function analyze({ ref, take = null, lyricLines = [], lyricDelayMs = 0, prefs = {} }) {
@@ -699,7 +781,7 @@
     const hideCredits = prefs?.hideLyricCredits !== false;
     const activeTol = dual ? dualTol : 25;
     if (!ref?.frames?.length) {
-      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], tagCounts: [], recommendations: [], hasLyrics: false };
+      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], tagCounts: [], profile: { trend: null, zone: null }, recommendations: [], hasLyrics: false };
     }
     const shift = dual ? (take.shift || 0) : 0;
     const refRange = trackRange(ref);
@@ -787,6 +869,7 @@
       for (const tg of tags) tagMap.set(tg, (tagMap.get(tg) || 0) + 1);
       const severity = (100 - match) + Math.min(meanAbs, 180) * 0.35;
 
+      const avgRef = refVals.length ? refVals.reduce((a, b) => a + b, 0) / refVals.length - shift : null;
       phrases.push({
         index: phrases.length,
         start: seg.start,
@@ -797,6 +880,7 @@
         match,
         meanAbs,
         bias,
+        avgRef,
         tags,
         tip,
         level: rateLevel(match),
@@ -833,7 +917,7 @@
       });
     }
 
-    const makeHistSlice = (key, label, sub, list) => {
+    const makeHistSlice = (key, label, sub, list, extra = {}) => {
       const cnt = list.length;
       const counts = Array(13).fill(0);
       let hits = 0, absSum = 0;
@@ -849,6 +933,7 @@
         key,
         label,
         sub,
+        ...extra,
         count: cnt,
         match: cnt ? 100 * hits / cnt : null,
         meanAbs: cnt ? absSum / cnt : null,
@@ -866,16 +951,16 @@
       const tMin = zoneSamples.reduce((m, sm) => Math.min(m, sm.t), Infinity);
       const tMax = zoneSamples.reduce((m, sm) => Math.max(m, sm.t), -Infinity);
       const tSpan = tMax - tMin;
-      histograms.push(makeHistSlice('all', '全曲', `${time(tMin, false)}–${time(tMax, false)}`, zoneSamples));
+      histograms.push(makeHistSlice('all', '全曲', `${time(tMin, false)}–${time(tMax, false)}`, zoneSamples, { tStart: tMin, tEnd: tMax }));
       if (tSpan >= 6) {
         const t1 = tMin + tSpan / 3;
         const t2 = tMin + (tSpan * 2) / 3;
         const p1 = zoneSamples.filter(sm => sm.t < t1);
         const p2 = zoneSamples.filter(sm => sm.t >= t1 && sm.t < t2);
         const p3 = zoneSamples.filter(sm => sm.t >= t2);
-        if (p1.length) histograms.push(makeHistSlice('part1', '前段', `${time(tMin, false)}–${time(t1, false)}`, p1));
-        if (p2.length) histograms.push(makeHistSlice('part2', '中段', `${time(t1, false)}–${time(t2, false)}`, p2));
-        if (p3.length) histograms.push(makeHistSlice('part3', '后段', `${time(t2, false)}–${time(tMax, false)}`, p3));
+        if (p1.length) histograms.push(makeHistSlice('part1', '前段', `${time(tMin, false)}–${time(t1, false)}`, p1, { tStart: tMin, tEnd: t1 }));
+        if (p2.length) histograms.push(makeHistSlice('part2', '中段', `${time(t1, false)}–${time(t2, false)}`, p2, { tStart: t1, tEnd: t2 }));
+        if (p3.length) histograms.push(makeHistSlice('part3', '后段', `${time(t2, false)}–${time(tMax, false)}`, p3, { tStart: t2, tEnd: tMax }));
       }
       if (refRange && refRange.high - refRange.low >= 2) {
         const span = refRange.high - refRange.low;
@@ -888,7 +973,7 @@
           const subset = zoneSamples.filter(sm => sm.v >= lo && sm.v < hi);
           if (subset.length) {
             const sub = `${note(Math.round(dLo), prefs)}–${note(Math.round(dHi), prefs)}`;
-            histograms.push(makeHistSlice(k, lb, sub, subset));
+            histograms.push(makeHistSlice(k, lb, sub, subset, { vLow: lo, vHigh: hi }));
           }
         }
       }
@@ -932,7 +1017,7 @@
       .sort((a, b) => b.severity - a.severity)
       .slice(0, 5);
 
-    const recommendations = buildRecommendations({
+    const { profile, recommendations } = buildProfileAndRecommendations({
       mode: dual ? 'dual' : 'single',
       shift,
       tolerance: activeTol,
@@ -942,7 +1027,7 @@
       prefs
     });
 
-    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, recommendations, hasLyrics };
+    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, profile, recommendations, hasLyrics };
   }
 
   function toCsv(result) {
@@ -1778,10 +1863,15 @@
         ? `<div class="rv-tag-summary">${res.tagCounts.map(x => `<button class="rv-chip rv-tag-jump" data-tag="${x.tag}">${x.tag} <b>${x.count} 句</b></button>`).join('')}</div>`
         : '<div class="rv-empty" style="padding:8px 0">整首未触发明显错误标签</div>';
 
-      const adviceHtml = res.recommendations?.length
+      const profilePills = [res.profile?.trend, res.profile?.zone].filter(Boolean);
+      const profileHtml = profilePills.length
+        ? `<div class="rv-profile-bar">${profilePills.map(p => `<span class="rv-profile-pill ${p.level}">${p.label}</span>`).join('')}</div>`
+        : '';
+      const adviceHtml = (res.recommendations?.length || profilePills.length)
         ? `<section class="rv-panel">
-            <div class="rv-panel-head"><h3>练唱建议（供练习参考）</h3></div>
-            <div class="rv-advice-list">${res.recommendations.map((rec, i) => `
+            <div class="rv-panel-head"><h3>演唱画像与练唱建议（供练习参考）</h3></div>
+            ${profileHtml}
+            ${res.recommendations?.length ? `<div class="rv-advice-list">${res.recommendations.map((rec, i) => `
               <div class="rv-advice-item">
                 <div class="rv-advice-copy">
                   <strong>${i + 1}. ${rec.title}</strong>
@@ -1792,7 +1882,7 @@
                   : rec.phraseIndex != null
                     ? `<button class="rv-mini-act rv-rec-jump" data-idx="${rec.phraseIndex}" data-tag="${rec.tag || ''}">去练典型句</button>`
                     : ''}
-              </div>`).join('')}</div>
+              </div>`).join('')}</div>` : ''}
           </section>`
         : '';
 

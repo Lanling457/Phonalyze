@@ -267,7 +267,7 @@ test('targeted diagnostics detect entry drift, interval leap miss, sustain drop,
   assert.ok(res.phrases[1].tags.includes('大跳偏低'));
   assert.ok(res.phrases[1].tip.includes('C4 → G4'));
   assert.ok(res.phrases[2].tags.includes('长音尾音下滑'));
-  assert.ok(res.recommendations.length >= 1 && res.recommendations.length <= 3);
+  assert.ok(res.recommendations.length >= 1 && res.recommendations.length <= 4);
   assert.ok(res.recommendations.some(r => r.phraseIndex != null));
 });
 
@@ -295,4 +295,24 @@ test('overall.histograms slices pitch error distribution by song section and pit
   assert.equal(byKey.low.count + byKey.mid.count + byKey.high.count, byKey.all.count);
   assert.ok(byKey.high.medianBias < -100);
   assert.ok(Math.abs(byKey.low.medianBias - 10) < 5);
+  assert.equal(res.profile.trend?.kind, 'fatigue');
+  assert.equal(res.profile.zone?.kind, 'high');
+});
+
+test('profile detects warmup trend (shaky opening, steady finish) and weak low zone', () => {
+  // 9s song: 0..3s weak opening (55, +90 ct), 3..6s steady mid (64, +5 ct), 6..9s steady high (74, +5 ct)
+  const ref = makeTrack(9, t => (t < 3 ? 55 : t < 6 ? 64 : 74));
+  const take = makeTrack(9, t => (t < 3 ? 55.9 : t < 6 ? 64.05 : 74.05));
+  take.offset = 0;
+  take.shift = 0;
+  const lines = [
+    { start: 0, end: 3000, text: '开头句' },
+    { start: 3000, end: 6000, text: '中段句' },
+    { start: 6000, end: 9000, text: '后段句' }
+  ];
+  const res = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 50 } });
+  assert.equal(res.profile.trend?.kind, 'warmup');
+  assert.equal(res.profile.zone?.kind, 'low');
+  assert.ok(res.recommendations.some(r => r.title.includes('开局慢热')));
+  assert.ok(res.recommendations.some(r => r.title.includes('低音区')));
 });
