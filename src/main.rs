@@ -26,7 +26,7 @@ mod desktop {
         collections::HashMap,
         path::PathBuf,
         sync::{
-            atomic::{AtomicBool, AtomicU32, Ordering},
+            atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
             Arc, Mutex,
         },
         thread,
@@ -323,13 +323,40 @@ mod desktop {
                     out.to_string(),
                 );
             }
-            Some("install") if req.method() == "POST" => {
+            Some("install") => {
                 static BUSY: AtomicBool = AtomicBool::new(false);
+                static INSTALL_STAGE: AtomicU32 = AtomicU32::new(0);
+                static INSTALL_DONE: AtomicU64 = AtomicU64::new(0);
+                static INSTALL_TOTAL: AtomicU64 = AtomicU64::new(66_731_884);
+                if req.method() == "GET" && parts.get(3).copied() == Some("status") {
+                    let json = serde_json::json!({
+                        "stage": INSTALL_STAGE.load(Ordering::Relaxed),
+                        "downloaded": INSTALL_DONE.load(Ordering::Relaxed),
+                        "total": INSTALL_TOTAL.load(Ordering::Relaxed),
+                    });
+                    return reply(
+                        resp,
+                        200,
+                        "application/json; charset=utf-8",
+                        json.to_string(),
+                    );
+                }
+                if req.method() != "POST" {
+                    return reply(resp, 404, plain, "Not found");
+                }
                 if BUSY.swap(true, Ordering::AcqRel) {
                     return reply(resp, 409, plain, "正在下载模型");
                 }
+                INSTALL_STAGE.store(1, Ordering::Relaxed);
+                INSTALL_DONE.store(0, Ordering::Relaxed);
                 thread::spawn(move || {
-                    let result = phonalyze::mdx::install(&home);
+                    let result =
+                        phonalyze::mdx::install_with_progress(&home, |downloaded, total, stage| {
+                            INSTALL_DONE.store(downloaded, Ordering::Relaxed);
+                            INSTALL_TOTAL.store(total.max(1), Ordering::Relaxed);
+                            INSTALL_STAGE.store(u32::from(stage), Ordering::Relaxed);
+                        });
+                    INSTALL_STAGE.store(0, Ordering::Relaxed);
                     BUSY.store(false, Ordering::Release);
                     match result {
                         Ok(()) => reply(resp, 200, plain, "ok"),
