@@ -450,42 +450,246 @@
     };
   }
 
-  function diagnoseDual(errors, refVals, tailErrors, userHigh, ignoreOctave = false) {
+  // Periodic 4.0-8.5 Hz symmetric pitch oscillation is normal vocal vibrato,
+  // not pitch instability. Filter it out before flagging jitter.
+  function isVibratoLike(residual, stepSec = 0.02) {
+    if (!Array.isArray(residual) || residual.length < 16 || stepSec <= 0) return false;
+    const dur = residual.length * stepSec;
+    if (dur < 0.35) return false;
+    let pos = 0, neg = 0, crossings = 0, prevSign = 0, peak = 0;
+    for (const v of residual) {
+      const av = Math.abs(v);
+      if (av > peak) peak = av;
+      if (v > 12) pos++;
+      else if (v < -12) neg++;
+      const sign = v > 12 ? 1 : v < -12 ? -1 : 0;
+      if (sign && prevSign && sign !== prevSign) crossings++;
+      if (sign) prevSign = sign;
+    }
+    const active = pos + neg;
+    if (active < 10 || peak > 115) return false;
+    const balance = pos / active;
+    if (balance < 0.3 || balance > 0.7) return false;
+    const hz = (crossings / 2) / dur;
+    return hz >= 3.8 && hz <= 8.8;
+  }
+
+  function detectEntryDrift(samples) {
+    if (samples.length < 12) return null;
+    const t0 = samples[0].t;
+    const head = samples.filter(s => s.t - t0 <= 0.28).map(s => s.err);
+    const mid = samples.filter(s => s.t - t0 > 0.32 && s.t - t0 <= 1.2).map(s => s.err);
+    if (head.length < 3 || mid.length < 5) return null;
+    const headMean = head.reduce((a, b) => a + b, 0) / head.length;
+    const midMean = mid.reduce((a, b) => a + b, 0) / mid.length;
+    if (Math.abs(headMean) >= 60 && Math.abs(midMean) <= 35 && Math.abs(headMean - midMean) >= 45) {
+      return { dir: headMean < 0 ? 'flat' : 'sharp', cents: Math.round(headMean) };
+    }
+    return null;
+  }
+
+  function detectLeapMiss(samples, prefs) {
+    if (samples.length < 10) return null;
+    let worst = null;
+    for (let i = 0; i < samples.length - 4; i++) {
+      const a = samples[i];
+      let jumpIdx = -1;
+      for (let j = i + 1; j < samples.length && samples[j].t - a.t <= 0.35; j++) {
+        if (Math.abs(samples[j].ref - a.ref) >= 5) {
+          jumpIdx = j;
+          break;
+        }
+      }
+      if (jumpIdx < 0) continue;
+      const b = samples[jumpIdx];
+      const land = samples.filter(s => s.t >= b.t + 0.04 && s.t <= b.t + 0.34 && Math.abs(s.ref - b.ref) <= 1.5);
+      if (land.length < 3) continue;
+      const landMean = land.reduce((acc, s) => acc + s.err, 0) / land.length;
+      if (Math.abs(landMean) >= 55 && (!worst || Math.abs(landMean) > Math.abs(worst.cents))) {
+        worst = {
+          dir: landMean < 0 ? 'flat' : 'sharp',
+          cents: Math.round(landMean),
+          from: note(Math.round(a.ref), prefs),
+          to: note(Math.round(b.ref), prefs)
+        };
+      }
+      i = jumpIdx + 2;
+    }
+    return worst;
+  }
+
+  function detectSustainDrop(samples) {
+    if (samples.length < 18) return null;
+    let runStart = 0;
+    for (let i = 1; i <= samples.length; i++) {
+      const cont = i < samples.length
+        && samples[i].t - samples[i - 1].t <= 0.12
+        && Math.abs(samples[i].ref - samples[runStart].ref) <= 1.2;
+      if (cont) continue;
+      const seg = samples.slice(runStart, i);
+      if (seg.length >= 16 && seg[seg.length - 1].t - seg[0].t >= 0.75) {
+        const half = seg.length >> 1;
+        const firstMean = seg.slice(0, half).reduce((a, s) => a + s.err, 0) / half;
+        const secondMean = seg.slice(half).reduce((a, s) => a + s.err, 0) / (seg.length - half);
+        if (firstMean - secondMean >= 35 && secondMean <= -35) {
+          return { drop: Math.round(firstMean - secondMean), endCents: Math.round(secondMean) };
+        }
+      }
+      runStart = i;
+    }
+    return null;
+  }
+
+  function diagnoseDual(samples, refVals, tailErrors, userHigh, ignoreOctave = false, stepSec = 0.02, prefs = {}) {
+    const errors = samples.map(s => s.err);
     const tags = [];
+    const tips = [];
     const med = median(errors);
     const absErrs = errors.map(Math.abs);
     const octaves = absErrs.filter(e => Math.abs(e - 1200) <= 120).length;
     if (!ignoreOctave && errors.length >= 6 && octaves / errors.length >= 0.35) {
       tags.push('疑似八度跳变');
+      tips.push('存在整八度落差，若是有意低/高八度唱可在设置中开启「忽略八度」');
     }
-    if (med > 45) tags.push('整体偏高');
-    else if (med < -45) tags.push('整体偏低');
+    if (med > 45) {
+      tags.push('整体偏高');
+      tips.push(`整句中位偏高 +${Math.round(med)} ct，可放慢 0.75× 对照原唱压低落点`);
+    } else if (med < -45) {
+      tags.push('整体偏低');
+      tips.push(`整句中位偏低 ${Math.round(med)} ct，注意提高起音位置与气息支撑`);
+    }
 
-    if (tailErrors.length >= 4 && errors.length >= 8) {
+    const entry = detectEntryDrift(samples);
+    if (entry) {
+      const label = entry.dir === 'flat' ? '进唱偏低' : '进唱偏高';
+      tags.push(label);
+      tips.push(`句首前 0.3s ${entry.dir === 'flat' ? '偏低' : '偏高'} ${Math.abs(entry.cents)} ct 后迅速回稳，建议起音前先默听首个音`);
+    }
+
+    const leap = detectLeapMiss(samples, prefs);
+    if (leap) {
+      const label = leap.dir === 'flat' ? '大跳偏低' : '大跳偏高';
+      tags.push(label);
+      tips.push(`${leap.from} → ${leap.to} 大跳落点${leap.dir === 'flat' ? '偏低' : '偏高'} ${Math.abs(leap.cents)} ct，建议单独慢速练这两音跨度`);
+    }
+
+    const sustain = detectSustainDrop(samples);
+    if (sustain) {
+      tags.push('长音尾音下滑');
+      tips.push(`长音后半段下滑约 ${sustain.drop} ct，注意收尾时保持腹式气息支撑`);
+    } else if (tailErrors.length >= 4 && errors.length >= 8) {
       const midSlice = errors.slice(Math.floor(errors.length * 0.25), Math.floor(errors.length * 0.7));
       const midMean = midSlice.length ? midSlice.reduce((a, b) => a + b, 0) / midSlice.length : 0;
       const tailMean = tailErrors.reduce((a, b) => a + b, 0) / tailErrors.length;
-      if (midMean - tailMean >= 35 && tailMean <= -40) tags.push('尾音掉音');
+      if (midMean - tailMean >= 35 && tailMean <= -40) {
+        tags.push('尾音掉音');
+        tips.push('句尾收音偏低，注意收尾前保持气息不断');
+      }
     }
     if (userHigh != null && refVals.length) {
       const refTop = percentile(refVals, 0.9);
       const meanErr = errors.reduce((a, b) => a + b, 0) / errors.length;
-      if (refTop != null && refTop > userHigh + 0.5 && meanErr < -35) tags.push('高音吃力');
+      if (refTop != null && refTop > userHigh + 0.5 && meanErr < -35) {
+        tags.push('高音吃力');
+        tips.push('该句高音超出当前舒适音域，可先降 1–2 半音练习过渡');
+      }
     }
     const residual = errors.map(e => e - med);
-    if (errors.length >= 6 && stddev(residual) > 52) {
+    if (errors.length >= 6 && stddev(residual) > 52 && !isVibratoLike(residual, stepSec)) {
       tags.push('音高抖动');
+      if (!tips.length) tips.push('句内音高起伏偏大（已排除常规颤音），建议放慢逐字跟唱稳住音心');
     }
-    return tags;
+    return { tags, tip: tips[0] || '' };
   }
 
-  function diagnoseSingle(errors) {
+  function diagnoseSingle(errors, stepSec = 0.02) {
     const tags = [];
-    if (errors.length < 4) return tags;
+    const tips = [];
+    if (errors.length < 4) return { tags, tip: '' };
     const med = median(errors);
-    if (Math.abs(med) >= 25) tags.push(med > 0 ? '偏高倾向' : '偏低倾向');
-    if (stddev(errors) >= 26) tags.push('音高抖动');
-    return tags;
+    if (Math.abs(med) >= 25) {
+      tags.push(med > 0 ? '偏高倾向' : '偏低倾向');
+      tips.push(`相对十二平均律${med > 0 ? '偏高 +' : '偏低 '}${Math.round(med)} ct`);
+    }
+    const residual = errors.map(e => e - med);
+    if (stddev(errors) >= 26 && !isVibratoLike(residual, stepSec)) {
+      tags.push('音高抖动');
+      if (!tips.length) tips.push('单音稳定性略弱（已排除常规颤音），可放慢长音练习稳住音心');
+    }
+    return { tags, tip: tips[0] || '' };
+  }
+
+  function buildRecommendations({ mode, shift, tolerance, overall, phrases, tagCounts, prefs }) {
+    if (!overall || !phrases.length) return [];
+    const recs = [];
+    const worstWithTag = tg => phrases.filter(p => p.tags.includes(tg)).sort((a, b) => b.severity - a.severity)[0];
+
+    if (mode === 'dual' && shift === 0 && Math.abs(overall.medianBias) >= 70) {
+      const st = (Math.abs(overall.medianBias) / 100).toFixed(1);
+      recs.push({
+        title: `整曲系统性${overall.medianBias > 0 ? '偏高' : '偏低'}约 ${st} 半音`,
+        detail: '可能是移调演唱或伴奏定调差异，建议先点上方「自动匹配」对齐调性后再复盘具体句。',
+        phraseIndex: null,
+        action: 'autokey'
+      });
+    }
+
+    if (overall.zones?.length >= 3) {
+      const validZones = overall.zones.filter(z => z.match != null && z.count >= 10);
+      if (validZones.length >= 2) {
+        const best = validZones.reduce((a, b) => (b.match > a.match ? b : a));
+        const worst = validZones.reduce((a, b) => (b.match < a.match ? b : a));
+        if (best.match - worst.match >= 15 && worst.match < 70) {
+          const rangeTxt = `${note(Math.round(worst.low), prefs)}–${note(Math.round(worst.high), prefs)}`;
+          const targetPhrase = phrases.slice().sort((a, b) => b.severity - a.severity)[0];
+          recs.push({
+            title: `${worst.label}（${rangeTxt}）最薄弱，命中率 ${Math.round(worst.match)}%`,
+            detail: worst.label === '高音区'
+              ? '中低音较稳但高音区明显吃力，建议先降 1–2 半音慢练高音段落，或重点磨合换声点。'
+              : `与表现最好的${best.label}（${Math.round(best.match)}%）差距较大，建议单独循环该音区乐句。`,
+            phraseIndex: targetPhrase ? targetPhrase.index : null,
+            tag: ''
+          });
+        }
+      }
+    }
+
+    const priorityTags = [
+      ['大跳偏低', '大跳音程落点偏低', '旋律大幅上行时容易没够到目标音，建议把起跳音和落点音单独慢速交替练。'],
+      ['大跳偏高', '大跳音程落点偏高', '大跳时容易用力过猛冲过头，建议放慢 0.75× 听清落点音高再连唱。'],
+      ['长音尾音下滑', '长音后半段容易掉音', '长音收尾气息支撑略松，练习时可在句尾刻意保持腹式支点直到换气。'],
+      ['尾音掉音', '句尾收音偏低', '句尾容易提前泄气导致掉音，建议收尾音多保持半拍再轻收。'],
+      ['进唱偏低', '进唱找音偏慢（从下往上滑）', '句首前 0.3 秒偏低、随后恢复正常，建议进唱前在心里先默唱第一个音。'],
+      ['进唱偏高', '进唱起音偏高', '句首起音略冲，建议放松起音、先听准前奏基准音再进入。'],
+      ['高音吃力', '高音段落偏低', '高音接近音域上限，可尝试降 1–2 半音或打开共鸣空间减轻喉部压力。'],
+      ['整体偏低', '多句存在整体偏低', '建议对照原唱 0.75× 慢速跟唱，重点校准每句的核心主干音。'],
+      ['整体偏高', '多句存在整体偏高', '情绪或气息推得略紧导致偏高，可稍微放松音量、以原唱为锚点回落。'],
+      ['音高抖动', '部分乐句音心不够稳', '已尽量排除自然颤音，建议用单音长音（啊/呜）练稳定后再带入歌词。']
+    ];
+    for (const [tg, title, detail] of priorityTags) {
+      if (recs.length >= 3) break;
+      const entry = tagCounts.find(x => x.tag === tg);
+      if (!entry) continue;
+      const sample = worstWithTag(tg);
+      recs.push({
+        title: `${title}（共 ${entry.count} 句）`,
+        detail: sample?.tip ? `${sample.tip}。${detail}` : detail,
+        phraseIndex: sample ? sample.index : null,
+        tag: tg
+      });
+    }
+
+    if (!recs.length && overall.match >= 80) {
+      recs.push({
+        title: `整体音准表现很稳（±${tolerance} ct 命中率 ${Math.round(overall.match)}%）`,
+        detail: tolerance > 25
+          ? '已达到不错的水准，可在「分析设置」中把音准容差切到 ±25 ct（严格）进一步打磨细节。'
+          : '在 ±25 ct 严格标准下依然很稳，可结合歌词音高谱细调情感与咬字过渡。',
+        phraseIndex: null,
+        tag: ''
+      });
+    }
+    return recs.slice(0, 3);
   }
 
   function analyze({ ref, take = null, lyricLines = [], lyricDelayMs = 0, prefs = {} }) {
@@ -495,7 +699,7 @@
     const hideCredits = prefs?.hideLyricCredits !== false;
     const activeTol = dual ? dualTol : 25;
     if (!ref?.frames?.length) {
-      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], tagCounts: [], hasLyrics: false };
+      return { mode: dual ? 'dual' : 'single', shift: 0, tolerance: activeTol, ignoreOctave, overall: null, refRange: null, takeRange: null, phrases: [], topIssues: [], tagCounts: [], recommendations: [], hasLyrics: false };
     }
     const shift = dual ? (take.shift || 0) : 0;
     const refRange = trackRange(ref);
@@ -514,13 +718,14 @@
     for (let i = 0; i < rawPhrases.length; i++) {
       const seg = rawPhrases[i];
       const errors = [];
+      const samples = [];
       const tailErrors = [];
       const refVals = [];
       const tailStart = seg.start + (seg.end - seg.start) * 0.7;
+      const stepSec = Math.max(0.016, (dual ? take.hop : ref.hop) || 0.016);
 
       if (dual) {
-        const step = Math.max(0.016, take.hop || 0.016);
-        for (let t = seg.start; t <= seg.end; t += step) {
+        for (let t = seg.start; t <= seg.end; t += stepSec) {
           const mf = at(take, t - (take.offset || 0));
           const rf = at(ref, t);
           if (!mf?.value || !rf?.value) continue;
@@ -528,6 +733,7 @@
           const err = signedErrorCents(mf.value, target, ignoreOctave);
           const absErr = Math.abs(err);
           errors.push(err);
+          samples.push({ t, err, ref: target, take: mf.value });
           allErrors.push(err);
           zoneSamples.push({ v: rf.value, err });
           refVals.push(target);
@@ -545,13 +751,13 @@
           else gFlat++;
         }
       } else {
-        const step = Math.max(0.016, ref.hop || 0.016);
-        for (let t = seg.start; t <= seg.end; t += step) {
+        for (let t = seg.start; t <= seg.end; t += stepSec) {
           const rf = at(ref, t);
           if (!rf?.value) continue;
           const err = (rf.value - Math.round(rf.value)) * 100;
           const absErr = Math.abs(err);
           errors.push(err);
+          samples.push({ t, err, ref: rf.value, take: rf.value });
           allErrors.push(err);
           zoneSamples.push({ v: rf.value, err });
           refVals.push(rf.value);
@@ -574,9 +780,10 @@
       const match = 100 * hits / errors.length;
       const meanAbs = errors.reduce((a, b) => a + Math.abs(b), 0) / errors.length;
       const bias = median(errors);
-      const tags = dual
-        ? diagnoseDual(errors, refVals, tailErrors, takeRange?.high ?? null, ignoreOctave)
-        : diagnoseSingle(errors);
+      const diag = dual
+        ? diagnoseDual(samples, refVals, tailErrors, takeRange?.high ?? null, ignoreOctave, stepSec, prefs)
+        : diagnoseSingle(errors, stepSec);
+      const { tags, tip } = diag;
       for (const tg of tags) tagMap.set(tg, (tagMap.get(tg) || 0) + 1);
       const severity = (100 - match) + Math.min(meanAbs, 180) * 0.35;
 
@@ -591,6 +798,7 @@
         meanAbs,
         bias,
         tags,
+        tip,
         level: rateLevel(match),
         severity
       });
@@ -662,7 +870,17 @@
       .sort((a, b) => b.severity - a.severity)
       .slice(0, 5);
 
-    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, hasLyrics };
+    const recommendations = buildRecommendations({
+      mode: dual ? 'dual' : 'single',
+      shift,
+      tolerance: activeTol,
+      overall,
+      phrases,
+      tagCounts,
+      prefs
+    });
+
+    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, recommendations, hasLyrics };
   }
 
   function toCsv(result) {
@@ -682,7 +900,7 @@
     return new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
   }
 
-  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, autoAlignLyrics, signedErrorCents, KEY_NAMES };
+  globalThis.ReviewEngine = { segmentPhrases, analyze, toCsv, formatPitch, tokenizeLyric, buildLyricSheet, sheetToText, isCreditLine, filterLyricLines, autoAlignLyrics, signedErrorCents, isVibratoLike, buildRecommendations, KEY_NAMES };
 
   globalThis.createReview = function ({ s, lyrics, practice, audio, seek, selectAB, resetAB, play, showPitch, setSpeed, download, toast }) {
     const $ = id => document.getElementById(id);
@@ -1481,6 +1699,24 @@
         ? `<div class="rv-tag-summary">${res.tagCounts.map(x => `<button class="rv-chip rv-tag-jump" data-tag="${x.tag}">${x.tag} <b>${x.count} 句</b></button>`).join('')}</div>`
         : '<div class="rv-empty" style="padding:8px 0">整首未触发明显错误标签</div>';
 
+      const adviceHtml = res.recommendations?.length
+        ? `<section class="rv-panel">
+            <div class="rv-panel-head"><h3>练唱建议（供练习参考）</h3></div>
+            <div class="rv-advice-list">${res.recommendations.map((rec, i) => `
+              <div class="rv-advice-item">
+                <div class="rv-advice-copy">
+                  <strong>${i + 1}. ${rec.title}</strong>
+                  <small>${rec.detail}</small>
+                </div>
+                ${rec.action === 'autokey'
+                  ? '<button class="rv-mini-act rv-rec-autokey">自动匹配调性</button>'
+                  : rec.phraseIndex != null
+                    ? `<button class="rv-mini-act rv-rec-jump" data-idx="${rec.phraseIndex}" data-tag="${rec.tag || ''}">去练典型句</button>`
+                    : ''}
+              </div>`).join('')}</div>
+          </section>`
+        : '';
+
       root.innerHTML = `
         ${renderHeader(res.mode, res.shift)}
         ${hint}
@@ -1490,6 +1726,7 @@
           <div class="rv-card"><span>偏高 / 偏低占比</span><strong>${o ? Math.round(o.sharpPct) + '% / ' + Math.round(o.flatPct) + '%' : '—'}</strong><small>${o ? '整体抖动 σ = ' + Math.round(o.stability) + ' ct' : '超出容差帧分布'}</small></div>
           <div class="rv-card"><span>需重点练习</span><strong class="${res.topIssues.length ? 'warn' : 'good'}">${res.topIssues.length} 句</strong><small>共切分 ${res.phrases.length} 句</small></div>
         </div>
+        ${adviceHtml}
         ${tiersHtml}
         <div class="rv-grid">
           ${histHtml}
@@ -1511,6 +1748,22 @@
       bindHeader(res, lastSheet);
 
       if ($('rvGoPhrases')) $('rvGoPhrases').onclick = () => { viewTab = 'phrases'; tagFilter = ''; filterMode = 'all'; refresh(); };
+      root.querySelectorAll('.rv-rec-autokey').forEach(btn => {
+        btn.onclick = () => practice.autoKey();
+      });
+      root.querySelectorAll('.rv-rec-jump').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.idx);
+          selectedIdx = Number.isFinite(idx) ? idx : 0;
+          viewTab = 'phrases';
+          filterMode = 'all';
+          tagFilter = btn.dataset.tag || '';
+          refresh();
+          setFloatOpen(true, selectedIdx);
+          const p = res.phrases[selectedIdx];
+          if (p) loopPhrase(p);
+        };
+      });
       root.querySelectorAll('.rv-tag-jump').forEach(btn => {
         btn.onclick = () => {
           viewTab = 'phrases';
@@ -1697,7 +1950,14 @@
           })
         );
 
-        card.append(top, lyricEl, actions);
+        if (p.tip) {
+          const tipEl = document.createElement('div');
+          tipEl.className = 'rv-ptip';
+          tipEl.textContent = '建议：' + p.tip;
+          card.append(top, lyricEl, tipEl, actions);
+        } else {
+          card.append(top, lyricEl, actions);
+        }
         card.onclick = () => {
           selectedIdx = p.index;
           resetAB?.();
