@@ -84,7 +84,7 @@
   }
   globalThis.Duet={align,alignWithKey,signedErrorCents,measure,vocalPreview};
 
-  globalThis.createPractice=function({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download}){
+  globalThis.createPractice=function({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,onChange,onReview}){
     const $=id=>document.getElementById(id), dialog=$('dialog'), player=$('takeAudio');
     let keyWorker=null, mic=null, url=null, ctl=null, recordingRate=1, anchor=null, autoOffset=null, autoShift=0;
     let listening='ref', keys=null, lastKey;
@@ -193,6 +193,7 @@
       $('duetStart').hidden=false;
       $('live').disabled=false;
       $('statsView').disabled=false;
+      onChange?.();
     }
     function shiftText(n){ return n===0?'原调':(n>0?'升 ':'降 ')+Math.abs(n); }
     function report(){
@@ -205,6 +206,7 @@
       if($('duetKey')) $('duetKey').textContent=shiftText(shift);
       $('duetStats').textContent=stats.count?'±'+tol+' ct 内 '+Math.round(stats.match)+'% · 平均偏差 '+Math.round(stats.mean)+' ct'+(shift?' · '+shiftText(shift):'')+(ignoreOctave?' · 忽略八度':''):'暂无重合音高';
       $('duetStats').title='仅统计两轨同时有音高的片段 · '+stats.seconds.toFixed(1)+' 秒';
+      onChange?.();
     }
     function setShift(next){
       const take=s.take;
@@ -424,6 +426,7 @@
     if($('keyDown')) $('keyDown').onclick=()=>setShift((s.take?.shift||0)-1);
     if($('keyUp')) $('keyUp').onclick=()=>setShift((s.take?.shift||0)+1);
     if($('keyAuto')) $('keyAuto').onclick=autoKey;
+    if($('openReview')) $('openReview').onclick=()=>onReview?.();
     $('takeName').onclick=()=>seek(s.take.offset);
     for(const event of ['pause','seeking','ratechange','ended','waiting']){
       audio.addEventListener(event,()=>{
@@ -441,7 +444,7 @@
       toast('演唱音源无法播放，请更换音源或重新导入');
     });
     window.addEventListener('pagehide',()=>{mic?.cancel();mic=null;player.pause()});
-    return {load,tick,finish,beforePlay(){if(listening==='take')cueTake()},refresh(){
+    return {load,tick,finish,setShift,autoKey,listen,beforePlay(){if(listening==='take')cueTake()},refresh(){
       if(!s.take||mic)return;
       if(s.take.recorded){
         for(const f of s.take.frames)f.value=f.y=midi(f.hz,s.prefs.tuning);

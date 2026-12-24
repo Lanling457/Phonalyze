@@ -260,15 +260,27 @@ progress { width:100%; height:9px }
   .site-bar { flex:none; overflow-x:clip }
   main.shell { min-height:0; overflow:hidden }
   .summary, .player, #lyricStrip, #jobs { flex:none }
-  .editor, #insights, #videoSetup { min-height:0 }
+  .editor, #insights, #review, #videoSetup { min-height:0 }
   .visual { min-height:120px }
   #insights { overflow:auto }
+  #review { flex:1 1 0 }
 }
 html[data-font-size=compact] body { font-size:13px }
 html[data-font-size=compact] #lyCurrent { font-size:16px }
+html[data-font-size=compact] .rv-tok .t-word { font-size:14px }
 html[data-font-size=large] body { font-size:15.5px }
 html[data-font-size=large] #lyCurrent { font-size:20px }
+html[data-font-size=large] .rv-row-title { font-size:15px }
+html[data-font-size=large] .rv-tok .t-word { font-size:18px }
+html[data-font-size=large] .rv-tok .t-ref,
+html[data-font-size=large] .rv-tok .t-take { font-size:12.5px }
+html[data-font-size=large] .rv-tok .t-ct { font-size:11px }
 html[data-font-size=large] #lyList button { font-size:18px }
 html[data-font-size=xlarge] body { font-size:17px }
 html[data-font-size=xlarge] #lyCurrent { font-size:22px }
+html[data-font-size=xlarge] .rv-row-title { font-size:16.5px }
+html[data-font-size=xlarge] .rv-tok .t-word { font-size:20px }
+html[data-font-size=xlarge] .rv-tok .t-ref,
+html[data-font-size=xlarge] .rv-tok .t-take { font-size:13.5px }
+html[data-font-size=xlarge] .rv-tok .t-ct { font-size:11.5px }
 html[data-font-size=xlarge] #lyList button { font-size:20px }

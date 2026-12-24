@@ -9,7 +9,7 @@
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note'};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -29,11 +29,14 @@
     if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
   }
   applyDisplayPrefs();
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>videoWorkspace.lyricsChanged(song)});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
-  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download});
+  const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
+    onChange:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh()},
+    onReview:()=>{videoWorkspace.close();setView('review')}});
+  const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
   const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
@@ -42,22 +45,29 @@
   setupAppearance();
   window.addEventListener('appearancechange',()=>{
     render();
+    if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
     videoWorkspace.refresh();
   });
-  function setView(stats) {
-    if (s.live || editor.hidden===stats) return;
+  function setView(next) {
+    if (s.live) return;
+    const target=typeof next==='boolean'?(next?'stats':'pitch'):next;
+    const isPitch=target==='pitch', isStats=target==='stats', isReview=target==='review';
     hideMenus();
-    editor.hidden=stats;
-    $('insights').hidden=!stats;
-    $('pitchView').setAttribute('aria-pressed',!stats);
-    $('statsView').setAttribute('aria-pressed',stats);
-    document.querySelector('[data-save=png]').hidden=stats;
-    if(stats) insights.load(s.track,s.prefs);
+    editor.hidden=!isPitch;
+    $('insights').hidden=!isStats;
+    $('review').hidden=!isReview;
+    $('pitchView').setAttribute('aria-pressed',isPitch);
+    $('statsView').setAttribute('aria-pressed',isStats);
+    if($('reviewView')) $('reviewView').setAttribute('aria-pressed',isReview);
+    document.querySelector('[data-save=png]').hidden=!isPitch;
+    if(isStats) insights.load(s.track,s.prefs);
+    if(isReview) review.refresh();
     render();
   }
-  function showPitch(){ setView(false) }
+  function showPitch(){ setView('pitch') }
   $('pitchView').onclick=()=>{videoWorkspace.close();showPitch()};
-  $('statsView').onclick=()=>{videoWorkspace.close();setView(true)};
+  $('statsView').onclick=()=>{videoWorkspace.close();setView('stats')};
+  if($('reviewView')) $('reviewView').onclick=()=>{videoWorkspace.close();setView('review')};
 
   function toast(message, delay=2600) {
     clearTimeout(toastTimeout);
@@ -190,8 +200,9 @@
     practice.tick();
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
-      insights.tick(s.t);
+      if(!$('insights').hidden) insights.tick(s.t);
     } else if(plot.clientWidth) updatePitch(Roll.draw(plot,s));
+    if(!$('review').hidden || review.isFloatOpen?.()) review.tick();
     if (!s.live) {
       lyrics.tick(s.t);
       Roll.waveform(wave,s,editor.hidden);
@@ -392,6 +403,13 @@
       hideMenus();
     };
     $('rates').append(b);
+  }
+  function setSpeed(rate) {
+    const match=Array.from($('rates').children).find(opt=>Math.abs(Number(opt.value)-rate)<.01);
+    if(match) { match.click(); return; }
+    audio.playbackRate=audio.defaultPlaybackRate=rate;
+    audio.preservesPitch=true;
+    $('speed').firstElementChild.textContent=rate.toFixed(2).replace(/0$/,'')+'×';
   }
   $('rates').children[2].click();
 
@@ -698,7 +716,8 @@
     prepareSong(s.track);
     practice.refresh();
     s.camera=null;
-    if(editor.hidden) insights.load(s.track,s.prefs);
+    if(!$('insights').hidden) insights.load(s.track,s.prefs);
+    if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
     pitchSummary();
     render();
     videoWorkspace.refresh();
@@ -746,6 +765,8 @@
       if($('tolerance')) $('tolerance').value=String(Number(p.tolerance)||50);
       if($('ignoreOctave')) $('ignoreOctave').checked=!!p.ignoreOctave;
       if($('autoKeyShift')) $('autoKeyShift').checked=!!p.autoKeyShift;
+      if($('hideLyricCredits')) $('hideLyricCredits').checked=p.hideLyricCredits!==false;
+      if($('sheetFormat')) $('sheetFormat').value=p.sheetFormat==='jianpu'?'jianpu':'note';
       if($('uiScaleRow')) $('uiScaleRow').hidden=!window.phonalyzeDesktop;
       if($('uiScale')) $('uiScale').value=p.uiScale==null?'auto':String(p.uiScale);
       if($('fontSize')) $('fontSize').value=['compact','normal','large','xlarge'].includes(p.fontSize)?p.fontSize:'normal';
@@ -780,6 +801,8 @@
                tolerance:$('tolerance')?+$('tolerance').value:50,
                ignoreOctave:$('ignoreOctave')?$('ignoreOctave').checked:false,
                autoKeyShift:$('autoKeyShift')?$('autoKeyShift').checked:false,
+               hideLyricCredits:$('hideLyricCredits')?$('hideLyricCredits').checked:true,
+               sheetFormat:$('sheetFormat')?$('sheetFormat').value:'note',
                ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&s.prefs.minConfidence>0,
                uiScale:$('uiScale')?$('uiScale').value:'auto',
                fontSize:$('fontSize')?$('fontSize').value:'normal'};
@@ -795,9 +818,11 @@
         }
       }
       prepareSong(s.track);
+      review.syncPrefs();
       practice.refresh();
       s.camera=null;
-      if(editor.hidden) insights.load(s.track,s.prefs);
+      if(!$('insights').hidden) insights.load(s.track,s.prefs);
+      if(!$('review').hidden || review.isFloatOpen?.()) review.refresh();
       describe();render();videoWorkspace.refresh();dialog.close();
     };
   };

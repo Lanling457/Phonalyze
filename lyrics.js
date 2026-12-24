@@ -218,7 +218,7 @@
     </button>`;
     const list = $('lyList'), editor = $('lyEditor'), field = $('lyText'), current = $('lyCurrent');
     let track, key, source = '', lines = [], delay = 0, visible = false, original = false;
-    let active = -2, lastWord = -2, activeRow, followAfter = 0, importId = 0;
+    let active = -2, lastWord = -2, activeRow, followAfter = 0, importId = 0, alignUndo = null;
     const now = () => Math.round(getTime() * 1000);
     const storageKey = songKey => 'phonalyze-lyrics:' + songKey;
     function notify(text = '') {
@@ -431,6 +431,66 @@
       showRows();
       persist();
     }
+    function commitTransformed(nextLines, prevSource, prevDelay) {
+      alignUndo = { source: prevSource, delay: prevDelay };
+      const cleaned = [];
+      for (let i = 0; i < nextLines.length; i++) {
+        const l = nextLines[i];
+        const nextStart = nextLines[i + 1]?.start ?? Infinity;
+        const end = Number.isFinite(l.end) ? Math.min(l.end, nextStart) : nextStart;
+        cleaned.push({ ...l, end: Math.max(l.start, end) });
+      }
+      source = exportLrc(cleaned, 0);
+      lines = parse(source).lines;
+      delay = 0;
+      original = false;
+      active = -2;
+      activeRow = null;
+      if (panel.open) showRows();
+      persist();
+      tick(getTime());
+    }
+    function applyTimeTransform(rate, offsetMs) {
+      if (!lines.length) return false;
+      const r = Number(rate) || 1;
+      const off = Number(offsetMs) || 0;
+      const transformed = lines.map(l => {
+        const start = Math.max(0, Math.round((l.start + delay) * r + off));
+        const end = Number.isFinite(l.end) ? Math.max(start + 100, Math.round((l.end + delay) * r + off)) : Infinity;
+        const words = (l.words || []).map(w => ({ ...w, start: Math.max(0, Math.round((w.start + delay) * r + off)) }));
+        return { start, end, text: l.text, words };
+      });
+      commitTransformed(transformed, source, delay);
+      return true;
+    }
+    function alignFromLine(rawIndex, targetMs) {
+      if (rawIndex < 0 || rawIndex >= lines.length || !Number.isFinite(targetMs)) return null;
+      const curStart = lines[rawIndex].start + delay;
+      const deltaMs = Math.round(targetMs - curStart);
+      const transformed = lines.map((l, i) => {
+        const shiftMs = i >= rawIndex ? delay + deltaMs : delay;
+        const start = Math.max(0, Math.round(l.start + shiftMs));
+        const end = Number.isFinite(l.end) ? Math.max(start + 100, Math.round(l.end + shiftMs)) : Infinity;
+        const words = (l.words || []).map(w => ({ ...w, start: Math.max(0, Math.round(w.start + shiftMs)) }));
+        return { start, end, text: l.text, words };
+      });
+      commitTransformed(transformed, source, delay);
+      return { deltaMs };
+    }
+    function undoAlign() {
+      if (!alignUndo) return false;
+      const snap = alignUndo;
+      alignUndo = null;
+      source = snap.source;
+      delay = snap.delay;
+      try { lines = parse(source).lines; } catch { lines = []; }
+      active = -2;
+      activeRow = null;
+      if (panel.open) showRows();
+      persist();
+      tick(getTime());
+      return true;
+    }
     function mark() {
       const result = markLine(field.value, field.selectionStart, now());
       if (!result) return notify('请将光标放在要标记的歌词行');
@@ -515,6 +575,9 @@
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
     return {load, tick, importFile, attachFile, toggle, hide,
+      shiftBy:deltaMs=>shift(delay+deltaMs),
+      resetDelay:()=>shift(0),
+      applyTimeTransform, alignFromLine, undoAlign, canUndoAlign:()=>!!alignUndo,
       snapshot:()=>({lines,delay,visible})};
   };
 })();
