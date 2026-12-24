@@ -379,6 +379,18 @@
 .rv-tier-legend span { display:inline-flex; align-items:center; gap:5px }
 .rv-tier-legend i { display:inline-block; width:9px; height:9px; border-radius:2px }
 
+.rv-hist-tabs { display:flex; flex-wrap:wrap; gap:5px }
+.rv-hchip {
+  height:22px;
+  padding:0 8px;
+  font-size:11px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  color:var(--secondary);
+  background:color-mix(in srgb,var(--fg) 3%,transparent);
+}
+.rv-hchip:hover { border-color:var(--accent); color:var(--fg) }
+.rv-hchip[aria-pressed=true] { background:var(--selected); border-color:var(--accent-deep); color:var(--accent-soft); font-weight:600 }
 .rv-hist { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:5px; height:146px; align-items:stretch; padding-top:6px }
 .rv-hcol { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0 }
 .rv-hbar-wrap { flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:1px solid var(--line) }
