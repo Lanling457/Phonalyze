@@ -270,3 +270,29 @@ test('targeted diagnostics detect entry drift, interval leap miss, sustain drop,
   assert.ok(res.recommendations.length >= 1 && res.recommendations.length <= 3);
   assert.ok(res.recommendations.some(r => r.phraseIndex != null));
 });
+
+test('overall.histograms slices pitch error distribution by song section and pitch zone', () => {
+  // 9s song: 0..3s low (55, +10 ct), 3..6s mid (64, +60 ct), 6..9s high (74, -120 ct)
+  const ref = makeTrack(9, t => (t < 3 ? 55 : t < 6 ? 64 : 74));
+  const take = makeTrack(9, t => (t < 3 ? 55.1 : t < 6 ? 64.6 : 72.8));
+  take.offset = 0;
+  take.shift = 0;
+  const lines = [
+    { start: 0, end: 3000, text: '前段低音' },
+    { start: 3000, end: 6000, text: '中段中音' },
+    { start: 6000, end: 9000, text: '后段高音' }
+  ];
+  const res = ReviewEngine.analyze({ ref, take, lyricLines: lines, prefs: { tolerance: 50 } });
+  const slices = res.overall.histograms;
+  assert.ok(Array.isArray(slices));
+  const byKey = Object.fromEntries(slices.map(s => [s.key, s]));
+  for (const k of ['all', 'part1', 'part2', 'part3', 'low', 'mid', 'high']) {
+    assert.ok(byKey[k], 'missing slice ' + k);
+    assert.equal(byKey[k].bins.length, 13);
+    assert.equal(byKey[k].bins.reduce((a, b) => a + b.count, 0), byKey[k].count);
+  }
+  assert.equal(byKey.part1.count + byKey.part2.count + byKey.part3.count, byKey.all.count);
+  assert.equal(byKey.low.count + byKey.mid.count + byKey.high.count, byKey.all.count);
+  assert.ok(byKey.high.medianBias < -100);
+  assert.ok(Math.abs(byKey.low.medianBias - 10) < 5);
+});

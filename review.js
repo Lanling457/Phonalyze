@@ -735,7 +735,7 @@
           errors.push(err);
           samples.push({ t, err, ref: target, take: mf.value });
           allErrors.push(err);
-          zoneSamples.push({ v: rf.value, err });
+          zoneSamples.push({ t, v: rf.value, err });
           refVals.push(target);
           if (t >= tailStart) tailErrors.push(err);
           gCount++;
@@ -759,7 +759,7 @@
           errors.push(err);
           samples.push({ t, err, ref: rf.value, take: rf.value });
           allErrors.push(err);
-          zoneSamples.push({ v: rf.value, err });
+          zoneSamples.push({ t, v: rf.value, err });
           refVals.push(rf.value);
           gCount++;
           gAbsSum += absErr;
@@ -833,6 +833,67 @@
       });
     }
 
+    const makeHistSlice = (key, label, sub, list) => {
+      const cnt = list.length;
+      const counts = Array(13).fill(0);
+      let hits = 0, absSum = 0;
+      const errs = [];
+      for (const sm of list) {
+        const ae = Math.abs(sm.err);
+        absSum += ae;
+        if (ae <= activeTol) hits++;
+        errs.push(sm.err);
+        counts[clamp(Math.round((sm.err + 150) / 25), 0, 12)]++;
+      }
+      return {
+        key,
+        label,
+        sub,
+        count: cnt,
+        match: cnt ? 100 * hits / cnt : null,
+        meanAbs: cnt ? absSum / cnt : null,
+        medianBias: cnt ? median(errs) : 0,
+        bins: counts.map((count, i) => ({
+          center: -150 + i * 25,
+          count,
+          pct: cnt ? 100 * count / cnt : 0
+        }))
+      };
+    };
+
+    const histograms = [];
+    if (zoneSamples.length) {
+      const tMin = zoneSamples.reduce((m, sm) => Math.min(m, sm.t), Infinity);
+      const tMax = zoneSamples.reduce((m, sm) => Math.max(m, sm.t), -Infinity);
+      const tSpan = tMax - tMin;
+      histograms.push(makeHistSlice('all', '全曲', `${time(tMin, false)}–${time(tMax, false)}`, zoneSamples));
+      if (tSpan >= 6) {
+        const t1 = tMin + tSpan / 3;
+        const t2 = tMin + (tSpan * 2) / 3;
+        const p1 = zoneSamples.filter(sm => sm.t < t1);
+        const p2 = zoneSamples.filter(sm => sm.t >= t1 && sm.t < t2);
+        const p3 = zoneSamples.filter(sm => sm.t >= t2);
+        if (p1.length) histograms.push(makeHistSlice('part1', '前段', `${time(tMin, false)}–${time(t1, false)}`, p1));
+        if (p2.length) histograms.push(makeHistSlice('part2', '中段', `${time(t1, false)}–${time(t2, false)}`, p2));
+        if (p3.length) histograms.push(makeHistSlice('part3', '后段', `${time(t2, false)}–${time(tMax, false)}`, p3));
+      }
+      if (refRange && refRange.high - refRange.low >= 2) {
+        const span = refRange.high - refRange.low;
+        const zDefs = [
+          ['low', '低音区', -Infinity, refRange.low + span / 3, refRange.low, refRange.low + span / 3],
+          ['mid', '中音区', refRange.low + span / 3, refRange.low + (span * 2) / 3, refRange.low + span / 3, refRange.low + (span * 2) / 3],
+          ['high', '高音区', refRange.low + (span * 2) / 3, Infinity, refRange.low + (span * 2) / 3, refRange.high]
+        ];
+        for (const [k, lb, lo, hi, dLo, dHi] of zDefs) {
+          const subset = zoneSamples.filter(sm => sm.v >= lo && sm.v < hi);
+          if (subset.length) {
+            const sub = `${note(Math.round(dLo), prefs)}–${note(Math.round(dHi), prefs)}`;
+            histograms.push(makeHistSlice(k, lb, sub, subset));
+          }
+        }
+      }
+    }
+
     const overall = gCount ? {
       count: gCount,
       seconds: gCount * ((dual ? take.hop : ref.hop) || 0.016),
@@ -858,6 +919,7 @@
         count,
         pct: 100 * count / gCount
       })),
+      histograms,
       zones
     } : null;
 
@@ -913,6 +975,7 @@
     let sortMode = 'time'; // 'time' | 'bad' | 'mean'
     let slowMode = false;
     let viewTab = 'overview'; // 'overview' | 'phrases' | 'sheet'
+    let histSlice = 'all';
     let pitchFormat = s.prefs?.sheetFormat === 'jianpu' ? 'jianpu' : 'note'; // 'note' | 'jianpu'
     let showCents = true;
     let onlyIssues = false;
@@ -1652,16 +1715,32 @@
           </div>
         </section>`;
 
-        const maxBin = Math.max(1, ...o.histogram.map(b => b.pct));
-        histHtml = `<section class="rv-panel">
-          <div class="rv-panel-head"><h3>音分偏差分布（−150 ~ +150 ct）</h3><small>中心线 = 零偏差</small></div>
-          <div class="rv-hist">${o.histogram.map(b => {
+        const slices = o.histograms?.length ? o.histograms : [{ key: 'all', label: '全曲', sub: '', count: o.count, match: o.match, meanAbs: o.meanAbs, medianBias: o.medianBias, bins: o.histogram }];
+        if (!slices.some(sl => sl.key === histSlice)) histSlice = 'all';
+        const activeSlice = slices.find(sl => sl.key === histSlice) || slices[0];
+        const buildBarsHtml = sl => {
+          const maxBin = Math.max(1, ...sl.bins.map(b => b.pct));
+          return sl.bins.map(b => {
             const h = Math.max(b.count ? 4 : 0, (b.pct / maxBin) * 100);
             const cls = Math.abs(b.center) <= 25 ? 'good' : Math.abs(b.center) <= 75 ? 'mid' : 'bad';
             const lbl = (b.center === -150 || b.center === -100 || b.center === -50 || b.center === 0 || b.center === 50 || b.center === 100 || b.center === 150)
               ? (b.center > 0 ? '+' + b.center : String(b.center)) : '';
-            return `<div class="rv-hcol" title="${b.center > 0 ? '+' : ''}${b.center} ct · ${b.pct.toFixed(1)}% (${b.count} 帧)"><div class="rv-hbar-wrap"><i class="rv-hbar ${cls}" style="height:${h.toFixed(1)}%"></i></div><span>${lbl}</span></div>`;
-          }).join('')}</div>
+            return `<div class="rv-hcol" title="${sl.label} · ${b.center > 0 ? '+' : ''}${b.center} ct · ${b.pct.toFixed(1)}% (${b.count} 帧)"><div class="rv-hbar-wrap"><i class="rv-hbar ${cls}" style="height:${h.toFixed(1)}%"></i></div><span>${lbl}</span></div>`;
+          }).join('');
+        };
+        const buildMetaText = sl => {
+          const parts = [];
+          if (sl.sub) parts.push(sl.sub);
+          if (sl.match != null) parts.push(`命中率 ${Math.round(sl.match)}%`);
+          parts.push(`中位 ${sl.medianBias > 0 ? '+' : ''}${Math.round(sl.medianBias)} ct`);
+          return parts.join(' · ');
+        };
+        histHtml = `<section class="rv-panel" id="rvHistPanel">
+          <div class="rv-panel-head"><h3>音分偏差分布（−150 ~ +150 ct）</h3><small id="rvHistMeta">${buildMetaText(activeSlice)}</small></div>
+          ${slices.length > 1 ? `<div class="rv-hist-tabs" role="group" aria-label="偏差分布维度">${slices.map(sl =>
+            `<button class="rv-hchip" data-hkey="${sl.key}" aria-pressed="${sl.key === activeSlice.key}" title="${sl.sub || sl.label}">${sl.label}</button>`
+          ).join('')}</div>` : ''}
+          <div class="rv-hist" id="rvHistBars">${buildBarsHtml(activeSlice)}</div>
         </section>`;
 
         zonesHtml = o.zones.length
@@ -1748,6 +1827,36 @@
       bindHeader(res, lastSheet);
 
       if ($('rvGoPhrases')) $('rvGoPhrases').onclick = () => { viewTab = 'phrases'; tagFilter = ''; filterMode = 'all'; refresh(); };
+      if (o?.histograms?.length) {
+        root.querySelectorAll('.rv-hchip').forEach(btn => {
+          btn.onclick = () => {
+            const key = btn.dataset.hkey;
+            const sl = o.histograms.find(x => x.key === key);
+            if (!sl) return;
+            histSlice = key;
+            root.querySelectorAll('.rv-hchip').forEach(b => b.setAttribute('aria-pressed', b === btn));
+            const maxBin = Math.max(1, ...sl.bins.map(b => b.pct));
+            const bars = $('rvHistBars');
+            if (bars) {
+              bars.innerHTML = sl.bins.map(b => {
+                const h = Math.max(b.count ? 4 : 0, (b.pct / maxBin) * 100);
+                const cls = Math.abs(b.center) <= 25 ? 'good' : Math.abs(b.center) <= 75 ? 'mid' : 'bad';
+                const lbl = (b.center === -150 || b.center === -100 || b.center === -50 || b.center === 0 || b.center === 50 || b.center === 100 || b.center === 150)
+                  ? (b.center > 0 ? '+' + b.center : String(b.center)) : '';
+                return `<div class="rv-hcol" title="${sl.label} · ${b.center > 0 ? '+' : ''}${b.center} ct · ${b.pct.toFixed(1)}% (${b.count} 帧)"><div class="rv-hbar-wrap"><i class="rv-hbar ${cls}" style="height:${h.toFixed(1)}%"></i></div><span>${lbl}</span></div>`;
+              }).join('');
+            }
+            const metaEl = $('rvHistMeta');
+            if (metaEl) {
+              const parts = [];
+              if (sl.sub) parts.push(sl.sub);
+              if (sl.match != null) parts.push(`命中率 ${Math.round(sl.match)}%`);
+              parts.push(`中位 ${sl.medianBias > 0 ? '+' : ''}${Math.round(sl.medianBias)} ct`);
+              metaEl.textContent = parts.join(' · ');
+            }
+          };
+        });
+      }
       root.querySelectorAll('.rv-rec-autokey').forEach(btn => {
         btn.onclick = () => practice.autoKey();
       });
