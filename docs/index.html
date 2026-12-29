@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="midnight">
+<html lang="zh-CN" data-theme="aurora">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101116">
+  <meta name="theme-color" content="#05060d">
   <title>Phonalyze · 原生桌面音高分析与人声分离工作台</title>
   <meta name="description" content="Phonalyze 将本地人声分离、16 ms 亚半音级基频追踪、逐字同步歌词与音画同步 MP4 视频编码整合于同一时间轴。Rust 原生音频引擎驱动，支持 Windows 与 macOS（Apple Silicon），无需账号，音频零上传。">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23171820' width='40' height='40' rx='10'/%3E%3Cpath d='M6 16v8m7-15v22m7-17v12m7-18v24m7-16v8' stroke='%23b99fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%230b0d18' width='40' height='40' rx='10'/%3E%3Cpath d='M6 16v8m7-15v22m7-17v12m7-18v24m7-16v8' stroke='%2348f5d6' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="site.css">
   <script defer src="site.js"></script>
 </head>
@@ -63,8 +63,8 @@
       <nav class="header-nav" aria-label="主导航">
         <a href="#metrics">引擎规格</a>
         <a href="#features">核心工作流</a>
-        <a href="#themes">色彩系统</a>
-        <a href="#gallery">原生工作区</a>
+        <a href="#themes">全新主题</a>
+        <a href="#gallery">主题实拍</a>
         <a href="#model">模型部署</a>
         <a href="#download">获取软件</a>
       </nav>
@@ -73,14 +73,14 @@
         <div class="theme-menu-wrap">
           <button type="button" class="icon-pill" id="headerThemeBtn" aria-haspopup="true" aria-expanded="false" aria-label="切换全站与工作台主题">
             <span class="theme-orb" aria-hidden="true"></span>
-            <span class="theme-btn-label" id="headerThemeLabel">星夜紫</span>
+            <span class="theme-btn-label" id="headerThemeLabel">棱镜极光</span>
           </button>
-          <div class="theme-popover" id="themePopover" hidden role="menu" aria-label="选择主题色板">
-            <button type="button" role="menuitemradio" data-set-theme="midnight" aria-checked="true"><i style="--sw:#b99fff;--sw2:#5cead7"></i>星夜紫 <small>默认</small></button>
-            <button type="button" role="menuitemradio" data-set-theme="glacier" aria-checked="false"><i style="--sw:#2057cd;--sw2:#007470"></i>冰川白 <small>浅色</small></button>
-            <button type="button" role="menuitemradio" data-set-theme="studio" aria-checked="false"><i style="--sw:#ffb351;--sw2:#72dfdc"></i>专业黑 <small>暗室</small></button>
-            <button type="button" role="menuitemradio" data-set-theme="sakura" aria-checked="false"><i style="--sw:#ff99bc;--sw2:#d4beff"></i>霓虹樱 <small>暖调</small></button>
-            <button type="button" role="menuitemradio" data-set-theme="album" aria-checked="false"><i style="--sw:#8968d7;--sw2:#f19ac2"></i>封面取色 <small>聚类</small></button>
+          <div class="theme-popover" id="themePopover" hidden role="menu" aria-label="选择全新主题">
+            <button type="button" role="menuitemradio" data-set-theme="aurora" aria-checked="true"><i style="--sw:#48f5d6;--sw2:#a98bff"></i>棱镜极光 <small>默认</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="vfd" aria-checked="false"><i style="--sw:#00f5d4;--sw2:#ff5a1f"></i>荧光示波 · 钛金 <small>暗夜</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="vfd-ceramic" aria-checked="false"><i style="--sw:#dfded8;--sw2:#ff5a1f"></i>荧光示波 · 陶瓷银 <small>浅灰</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="chromatic" aria-checked="false"><i style="--sw:#f4f1ea;--sw2:#7c3aed"></i>联觉画廊 · 宣白 <small>浅色</small></button>
+            <button type="button" role="menuitemradio" data-set-theme="chromatic-velvet" aria-checked="false"><i style="--sw:#0e0d12;--sw2:#a855f7"></i>联觉画廊 · 夜幕 <small>深色</small></button>
           </div>
         </div>
         <a class="icon-link" href="https://github.com/lululu0515/Phonalyze" target="_blank" rel="noopener noreferrer" aria-label="GitHub 开源仓库" title="GitHub">
@@ -97,8 +97,8 @@
     <div class="mobile-drawer" id="mobileDrawer" hidden>
       <a href="#metrics">01 · 引擎规格</a>
       <a href="#features">02 · 核心工作流</a>
-      <a href="#themes">03 · 色彩系统</a>
-      <a href="#gallery">04 · 原生工作区</a>
+      <a href="#themes">03 · 全新三大主题</a>
+      <a href="#gallery">04 · 主题实拍</a>
       <a href="#model">05 · 离线模型部署</a>
       <a href="#download">06 · 下载与校验</a>
       <a href="https://github.com/lululu0515/Phonalyze" target="_blank" rel="noopener noreferrer">GitHub 源码仓库 ↗</a>
@@ -195,28 +195,20 @@
                   <button type="button" class="ph-icon-btn" id="wsPaletteBtn" aria-haspopup="dialog" aria-expanded="false" aria-label="外观与主题面板" title="外观与主题">
                     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.8 0 2.7-1.6 1.7-3.1-1.1-1.7.1-3.9 2.1-3.9H18c2 0 3-1.5 3-3.3C21 6.7 17 3 12 3Z"/><path d="M7.3 12h.1m2-4h.1m4-1h.1m3.2 3h.1" stroke-width="2.6"/></svg>
                   </button>
-                  <!-- Exact appearance.png Floating Panel -->
+                  <!-- Redesigned 3-Theme Appearance Panel -->
                   <div class="ph-appearance-pop" id="wsAppearancePop" hidden role="dialog" aria-label="外观与主题">
                     <div class="ph-ap-head">
-                      <strong>外观与主题</strong>
+                      <strong>全新三大主题 <small class="ph-ap-badge">即将实装</small></strong>
                       <button type="button" class="ph-ap-close" id="wsApClose" aria-label="关闭面板">×</button>
                     </div>
-                    <div class="ph-ap-grid" id="wsApChoices"></div>
-                    <button type="button" class="ph-ap-album" id="wsApAlbum" data-ap-theme="album" aria-pressed="false">
-                      <span class="ph-ap-swatch"></span>
-                      <span class="ph-ap-album-copy">
-                        <b>封面取色</b>
-                        <small>提取《暮色回声》封面主色</small>
-                      </span>
-                      <i class="ph-ap-check">✓</i>
-                    </button>
+                    <div class="ph-ap-grid ph-ap-grid-3" id="wsApChoices"></div>
                     <div class="ph-ap-curve">
                       <span>音高曲线</span>
                       <button type="button" class="ph-ap-follow" id="wsApFollow">跟随主题</button>
                       <label class="ph-ap-chip">
                         <i id="wsApDot"></i>
-                        <b id="wsApHex">#5CEAD7</b>
-                        <input type="color" id="wsApColor" value="#5cead7" aria-label="自定义音高曲线颜色">
+                        <b id="wsApHex">#48F5D6</b>
+                        <input type="color" id="wsApColor" value="#48f5d6" aria-label="自定义音高曲线颜色">
                       </label>
                     </div>
                   </div>
@@ -414,11 +406,11 @@
                       <span>视频独立主题</span>
                       <select id="vsThemeSelect" aria-label="选择视频独立配色">
                         <option value="follow">跟随工作台</option>
-                        <option value="studio" selected>专业黑</option>
-                        <option value="midnight">星夜紫</option>
-                        <option value="glacier">冰川白</option>
-                        <option value="sakura">霓虹樱</option>
-                        <option value="album">封面取色</option>
+                        <option value="aurora" selected>棱镜极光</option>
+                        <option value="vfd">荧光示波 · 钛金</option>
+                        <option value="vfd-ceramic">荧光示波 · 陶瓷银</option>
+                        <option value="chromatic">联觉画廊 · 宣白</option>
+                        <option value="chromatic-velvet">联觉画廊 · 夜幕</option>
                       </select>
                     </label>
                   </div>
@@ -818,120 +810,127 @@
     <div class="telemetry-band" aria-hidden="true">
       <div class="tb-inner">
         <span class="tb-cross">+</span>
-        <span class="tb-code">[ SEC.03 // UNIFIED_COLOR_PIPELINE ]</span>
+        <span class="tb-code">[ SEC.03 // NEXT_GEN_THEME_ARCHITECTURE ]</span>
         <span class="tb-ticks"></span>
-        <span class="tb-code hide-xs">WCAG ≥ 4.5∶1 · 24-BIN HUE CLUSTERING · CSS + CANVAS + WORKER</span>
+        <span class="tb-code hide-xs">3 FLAGSHIP WORLDS · DUAL FINISHES · WCAG ≥ 4.5∶1 · UPCOMING</span>
         <span class="tb-cross">+</span>
       </div>
     </div>
 
-    <!-- ===================== 03 / UNIFIED COLOR SYSTEM ===================== -->
+    <!-- ===================== 03 / THREE UPCOMING FLAGSHIP THEMES ===================== -->
     <section class="section" id="themes" data-section="themes">
       <div class="arch-frame">
         <div class="section-head scan-reveal">
-          <span class="kicker">03 / UNIFIED COLOR SYSTEM · 统一色彩架构</span>
-          <h2>单一色彩真值，贯穿界面、画布与编码成片</h2>
-          <p>DOM 样式表、实时多频段频谱图与无 DOM 的后台视频渲染 Worker 共享同一套 sRGB 派生模型。点击下方任一方案即可实时重绘<strong>全站与顶部工作台</strong>。</p>
+          <span class="kicker">03 / UPCOMING THEME SYSTEM · 全新三大主题架构</span>
+          <h2>三套旗舰视觉世界，全面取代原有四套配色</h2>
+          <p>下一代桌面端将弃用原有的四套旧主题，重构为 <strong>棱镜极光</strong>、<strong>荧光示波</strong> 与 <strong>联觉画廊</strong> 三套辨识度极高的主题空间（两套内置双机身/昼夜双境）。点击卡片即可实时重绘<strong>全站与顶部工作台</strong>。</p>
         </div>
 
         <div class="theme-studio scan-reveal">
-          <div class="theme-selectors" role="radiogroup" aria-label="选择 Phonalyze 色彩主题">
-            <button type="button" class="theme-opt is-active is-cycling" data-theme-card="midnight" role="radio" aria-checked="true">
+          <div class="theme-selectors theme-selectors-3" role="radiogroup" aria-label="选择 Phonalyze 全新主题">
+            <button type="button" class="theme-opt theme-opt-rich is-active is-cycling" data-theme-card="aurora" role="radio" aria-checked="true">
               <div class="opt-bar"><i></i></div>
-              <div class="opt-head">
-                <strong>星夜紫 · Midnight</strong>
-                <span class="opt-tag">默认暗室</span>
+              <div class="opt-main">
+                <div class="opt-head">
+                  <strong>01 · 棱镜极光 <em>Prism Aurora</em></strong>
+                  <span class="opt-tag opt-tag-new">默认 · 悬浮光场</span>
+                </div>
+                <p>深空体积极光、光学频闪调音环与等离子 CQT 热力瀑布谱，全幅毛玻璃 HUD 悬浮于光谱之上。</p>
+                <div class="opt-foot-row">
+                  <div class="opt-swatches">
+                    <i style="background:#05060d"></i><i style="background:#15192b"></i><i style="background:#a98bff"></i><i style="background:#48f5d6"></i><i style="background:#f452b8"></i><i style="background:#ffb85c"></i>
+                  </div>
+                  <span class="opt-variant-note">单光学旗舰色</span>
+                </div>
               </div>
-              <p>深紫低照度底色配高饱和薄荷青基频轨迹，降低长时间审听与修音的视觉疲劳。</p>
-              <div class="opt-swatches">
-                <i style="background:#101116"></i><i style="background:#191a24"></i><i style="background:#b99fff"></i><i style="background:#5cead7"></i><i style="background:#ffb77e"></i><i style="background:#d78fe8"></i><i style="background:#ffe8c5"></i>
-              </div>
+              <img class="opt-thumb" src="assets/theme-aurora.webp" alt="棱镜极光主题原型缩略图" loading="lazy">
             </button>
 
-            <button type="button" class="theme-opt" data-theme-card="glacier" role="radio" aria-checked="false">
+            <div class="theme-opt theme-opt-rich" data-theme-card="vfd" role="radio" aria-checked="false" tabindex="0">
               <div class="opt-bar"><i></i></div>
-              <div class="opt-head">
-                <strong>冰川白 · Glacier</strong>
-                <span class="opt-tag">高明度浅色</span>
+              <div class="opt-main">
+                <div class="opt-head">
+                  <strong>02 · 荧光示波 <em>VFD Titanium</em></strong>
+                  <span class="opt-tag">双机身 · 精密声具</span>
+                </div>
+                <p>暖光背光动圈检流表、刻度金属旋钮、三色电平梯与重力下落峰值保持频谱仪，致敬经典硬件机架。</p>
+                <div class="opt-foot-row">
+                  <div class="opt-swatches">
+                    <i style="background:#15171d"></i><i style="background:#dfded8"></i><i style="background:#00f5d4"></i><i style="background:#ff5a1f"></i><i style="background:#ffb703"></i><i style="background:#3a86ff"></i>
+                  </div>
+                  <div class="opt-variants" role="group" aria-label="荧光示波机身切换">
+                    <button type="button" class="var-chip is-on" data-variant="vfd">钛金暗夜</button>
+                    <button type="button" class="var-chip" data-variant="vfd-ceramic">陶瓷银</button>
+                  </div>
+                </div>
               </div>
-              <p>冷白纸面质感配深青轨迹与钴蓝音块，适用于声乐教学演示、日光环境与文档截图。</p>
-              <div class="opt-swatches">
-                <i style="background:#edf3fa"></i><i style="background:#ffffff"></i><i style="background:#2057cd"></i><i style="background:#007470"></i><i style="background:#aa4706"></i><i style="background:#56a2ea"></i><i style="background:#153679"></i>
-              </div>
-            </button>
+              <img class="opt-thumb" id="vfdCardThumb" src="assets/theme-vfd-titanium.webp" alt="荧光示波主题原型缩略图" loading="lazy">
+            </div>
 
-            <button type="button" class="theme-opt" data-theme-card="studio" role="radio" aria-checked="false">
+            <div class="theme-opt theme-opt-rich" data-theme-card="chromatic" role="radio" aria-checked="false" tabindex="0">
               <div class="opt-bar"><i></i></div>
-              <div class="opt-head">
-                <strong>专业黑 · Studio</strong>
-                <span class="opt-tag">母带控制台</span>
+              <div class="opt-main">
+                <div class="opt-head">
+                  <strong>03 · 联觉画廊 <em>Chromatic</em></strong>
+                  <span class="opt-tag">昼夜双境 · 十二音色</span>
+                </div>
+                <p>十二音联觉渐变彩带、8 层立体谐波山脊、旋转黑胶唱盘与右侧朱批评分唱词栏，兼顾护眼与艺术感。</p>
+                <div class="opt-foot-row">
+                  <div class="opt-swatches">
+                    <i style="background:#f4f1ea"></i><i style="background:#0e0d12"></i><i style="background:#ff4d6d"></i><i style="background:#10b981"></i><i style="background:#3b82f6"></i><i style="background:#7c3aed"></i>
+                  </div>
+                  <div class="opt-variants" role="group" aria-label="联觉画廊昼夜切换">
+                    <button type="button" class="var-chip is-on" data-variant="chromatic">昼光宣白</button>
+                    <button type="button" class="var-chip" data-variant="chromatic-velvet">丝绒夜幕</button>
+                  </div>
+                </div>
               </div>
-              <p>中性炭黑面板搭配暖琥珀金音块，跟唱对比轨以冷青色反向区分，层次分明。</p>
-              <div class="opt-swatches">
-                <i style="background:#101110"></i><i style="background:#1b1c1b"></i><i style="background:#ffb351"></i><i style="background:#ffdf8f"></i><i style="background:#72dfdc"></i><i style="background:#f29e32"></i><i style="background:#fff8d9"></i>
-              </div>
-            </button>
-
-            <button type="button" class="theme-opt" data-theme-card="sakura" role="radio" aria-checked="false">
-              <div class="opt-bar"><i></i></div>
-              <div class="opt-head">
-                <strong>霓虹樱 · Sakura</strong>
-                <span class="opt-tag">视频成片色</span>
-              </div>
-              <p>暗紫暮色基底配樱粉半音块与淡紫基频曲线，为横竖屏音乐可视化视频提供高辨识度色调。</p>
-              <div class="opt-swatches">
-                <i style="background:#191320"></i><i style="background:#251c2e"></i><i style="background:#ff99bc"></i><i style="background:#d4beff"></i><i style="background:#78ead9"></i><i style="background:#f0749e"></i><i style="background:#fff0e1"></i>
-              </div>
-            </button>
-
-            <button type="button" class="theme-opt theme-opt-album" data-theme-card="album" role="radio" aria-checked="false">
-              <div class="opt-bar"><i></i></div>
-              <div class="opt-head">
-                <strong>封面取色 · 24-Bin Hue Clustering</strong>
-                <span class="opt-tag">动态自适应</span>
-              </div>
-              <p>在本机对专辑封面进行 24 色相桶饱和度加权聚类，自动剔除阴影与近中性灰像素，派生完整界面与频谱色阶。</p>
-              <div class="opt-swatches">
-                <i style="background:#171320"></i><i style="background:#231b31"></i><i style="background:#a786e8"></i><i style="background:#5cead7"></i><i style="background:#f19ac2"></i><i style="background:#ffcf93"></i><i style="background:#fff1ca"></i>
-              </div>
-            </button>
+              <img class="opt-thumb" id="chromaticCardThumb" src="assets/theme-chromatic-day.webp" alt="联觉画廊主题原型缩略图" loading="lazy">
+            </div>
           </div>
 
           <div class="theme-preview-panel">
             <div class="tp-header">
               <div class="tp-title">
-                <strong id="tpThemeName">星夜紫</strong>
-                <span id="tpThemeDesc">已同步至全站、工作台与成片预览</span>
+                <strong id="tpThemeName">棱镜极光 · Prism Aurora</strong>
+                <span id="tpThemeDesc">即将随新版本实装 · 已同步至全站、工作台与成片预览</span>
               </div>
-              <span class="tp-mode-badge" id="tpContrastBadge">对比度 11.7∶1</span>
+              <div class="tp-header-right">
+                <div class="tp-view-switch" role="tablist" aria-label="切换预览视图">
+                  <button type="button" role="tab" aria-selected="true" data-tp-view="shot">原型实拍</button>
+                  <button type="button" role="tab" aria-selected="false" data-tp-view="canvas">画布调色</button>
+                </div>
+                <span class="tp-mode-badge" id="tpContrastBadge">对比度 14.2∶1</span>
+              </div>
             </div>
 
-            <div class="tp-canvas-wrap">
-              <canvas id="themePreviewCanvas" aria-label="主题色板、钢琴卷帘与九阶频谱实时渲染预览"></canvas>
+            <div class="tp-canvas-wrap tp-has-shot" id="tpPreviewWrap">
+              <img id="tpShotImg" src="assets/theme-aurora.webp" alt="棱镜极光桌面主题高清原型" loading="lazy">
+              <canvas id="themePreviewCanvas" aria-label="主题色板、钢琴卷帘与九阶频谱实时渲染预览" hidden></canvas>
             </div>
 
             <div class="tp-custom">
               <div class="tp-custom-label">
                 <span>自定义基频曲线色（自动校准 ≥ 4.5∶1 对比度）</span>
-                <small id="tpPitchHex">#5CEAD7 · 跟随主题</small>
+                <small id="tpPitchHex">#48F5D6 · 跟随主题</small>
               </div>
               <div class="tp-swatches">
                 <button type="button" class="curve-swatch active" data-pitch-color="" title="跟随当前主题默认信号色">默认</button>
-                <button type="button" class="curve-swatch dot" data-pitch-color="#5cead7" style="--c:#5cead7" aria-label="薄荷青"></button>
-                <button type="button" class="curve-swatch dot" data-pitch-color="#ffb351" style="--c:#ffb351" aria-label="琥珀金"></button>
-                <button type="button" class="curve-swatch dot" data-pitch-color="#ff7aa8" style="--c:#ff7aa8" aria-label="樱桃粉"></button>
-                <button type="button" class="curve-swatch dot" data-pitch-color="#7dd3fc" style="--c:#7dd3fc" aria-label="冰川蓝"></button>
-                <button type="button" class="curve-swatch dot" data-pitch-color="#a3e635" style="--c:#a3e635" aria-label="荧光绿"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#48f5d6" style="--c:#48f5d6" aria-label="极光青"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#ff5a1f" style="--c:#ff5a1f" aria-label="示波橙"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#a98bff" style="--c:#a98bff" aria-label="棱镜紫"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#ff4d6d" style="--c:#ff4d6d" aria-label="联觉玫红"></button>
+                <button type="button" class="curve-swatch dot" data-pitch-color="#ffb703" style="--c:#ffb703" aria-label="琥珀金"></button>
                 <button type="button" class="curve-swatch dot" data-pitch-color="#222330" style="--c:#222330" title="测试过暗色自动提亮保护" aria-label="低对比度自动修正测试"></button>
                 <label class="curve-picker" title="自选任意 sRGB 色值">
-                  <input type="color" id="customPitchInput" value="#5cead7" aria-label="自定义曲线色值选择器">
+                  <input type="color" id="customPitchInput" value="#48f5d6" aria-label="自定义曲线色值选择器">
                   <span>拾色器</span>
                 </label>
               </div>
             </div>
 
             <div class="tp-note">
-              视频导出任务支持「跟随工作台」或指定独立色板；编码任务启动时对色板拍平快照，工作台实时换肤不会导致成片中途跳色。
+              原有四套旧主题（星夜紫 / 冰川白 / 专业黑 / 霓虹樱）将在后续版本中正式退役；以上三套新主题已完成高分屏原型验证，视频导出启动时会锁定当前主题色阶快照。
             </div>
           </div>
         </div>
@@ -942,37 +941,40 @@
     <div class="telemetry-band" aria-hidden="true">
       <div class="tb-inner">
         <span class="tb-cross">+</span>
-        <span class="tb-code">[ SEC.04 // NATIVE_DESKTOP_VIEWS ]</span>
+        <span class="tb-code">[ SEC.04 // UPCOMING_THEME_GALLERY ]</span>
         <span class="tb-ticks"></span>
-        <span class="tb-code hide-xs">WIN32 WEBVIEW2 · MACOS WKWEBVIEW · SHARED AUDIO CLOCK</span>
+        <span class="tb-code hide-xs">3 THEMES · 5 FINISHES · 4 WORKSPACES · 1920×1200 PROTOTYPES</span>
         <span class="tb-cross">+</span>
       </div>
     </div>
 
-    <!-- ===================== 04 / REAL NATIVE SCREENSHOTS ===================== -->
+    <!-- ===================== 04 / UPCOMING THEME PROTOTYPE GALLERY ===================== -->
     <section class="section" id="gallery" data-section="gallery">
       <div class="arch-frame">
         <div class="section-head scan-reveal">
-          <span class="kicker">04 / NATIVE WORKSPACES · 原生桌面实拍</span>
-          <h2>高分屏原生宿主渲染，多视图共享播放时钟</h2>
-          <p>以下为桌面发行版实际运行画面，切换工作区不会打断当前播放位置或人声分离缓存；点击图像可展开全尺寸检视。</p>
+          <span class="kicker">04 / UPCOMING THEME GALLERY · 新主题原型全览</span>
+          <h2>三套主题五种质感，全工作区高清实拍</h2>
+          <p>展示后续桌面端即将实装的三套旗舰主题及其全部核心工作区画面（主舞台 / 十二音星盘 / 16 乐句复盘 / 双机身与昼夜切换）；点击图像可放大检视。</p>
         </div>
 
-        <div class="gallery-tabs scan-reveal" role="tablist" aria-label="桌面端工作区实拍切换">
-          <button type="button" role="tab" aria-selected="true" data-shot="workspace">01 · 音高分析工作台</button>
-          <button type="button" role="tab" aria-selected="false" data-shot="appearance">02 · 外观与封面取色</button>
-          <button type="button" role="tab" aria-selected="false" data-shot="insights">03 · 音域分布与统计</button>
-          <button type="button" role="tab" aria-selected="false" data-shot="video">04 · 视频制作与编码</button>
+        <div class="gallery-tabs gallery-tabs-7 scan-reveal" role="tablist" aria-label="全新三套主题原型截图切换">
+          <button type="button" role="tab" aria-selected="true" data-shot="aurora">极光 · 主舞台</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="auroraStats">极光 · 声学星盘</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="auroraReview">极光 · 逐句复盘</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="vfdTitanium">示波 · 钛金暗夜</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="vfdCeramic">示波 · 陶瓷银</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="chromaticDay">画廊 · 昼光宣白</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="chromaticVelvet">画廊 · 丝绒夜幕</button>
         </div>
 
         <figure class="gallery-stage scan-reveal">
-          <div class="gallery-frame" id="galleryFrame" role="button" tabindex="0" aria-label="放大检视当前桌面截图">
-            <img id="galleryImg" src="assets/workspace.png" alt="星夜紫工作台中的音高曲线、音符、频谱和同步歌词" width="1440" height="900" loading="lazy">
+          <div class="gallery-frame" id="galleryFrame" role="button" tabindex="0" aria-label="放大检视当前主题原型截图">
+            <img id="galleryImg" src="assets/theme-aurora.webp" alt="棱镜极光主题主舞台：全曲和弦导览、光学频闪调音环与等离子 CQT 热力瀑布谱" width="1920" height="1200" loading="lazy">
             <span class="gallery-zoom-hint">全尺寸检视 ↗</span>
           </div>
           <figcaption class="gallery-caption" id="galleryCaption">
-            <strong>星夜紫 · 音高分析主工作区</strong>
-            <span>同一视窗集成连续基频轨迹、整块音符置信度门限、三频段短时傅里叶频谱、逐字同步歌词与全曲波形导航。</span>
+            <strong>棱镜极光 · 悬浮光场主舞台（即将实装）</strong>
+            <span>取消传统多层条带堆叠，集成全曲和弦导览、光学频闪调音环、调内音阶琴键、等离子 CQT 瀑布谱与三轨跳动电平底栏。</span>
           </figcaption>
         </figure>
       </div>

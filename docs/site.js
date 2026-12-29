@@ -18,38 +18,48 @@
   };
 
   /* ===================================================================
-     1. UNIFIED THEME ENGINE (1:1 port of theme.js + appearance.js)
+     1. UNIFIED 3-THEME ENGINE (Upcoming Prism Aurora / VFD / Chromatic)
      =================================================================== */
   const ThemeEngine = (() => {
     const presets = {
-      midnight: {
-        name: '星夜紫',
-        bg: '#101116', card: '#191a24', raised: '#222330', fg: '#f2f2f8', muted: '#a9abbd',
-        accent: '#b99fff', signal: '#5cead7', take: '#ffb77e', wave: '#56596e',
-        spectrum: ['#100f1a', '#17122a', '#221843', '#3b236d', '#673aae', '#a164e3', '#d78fe8', '#fc9daf', '#ffe8c5']
+      aurora: {
+        name: '棱镜极光', fullName: '棱镜极光 · Prism Aurora',
+        sub: '悬浮光场 · 默认', family: 'aurora', shot: 'assets/theme-aurora.webp',
+        bg: '#05060d', card: '#0e111d', raised: '#15192b', fg: '#f5f7ff', muted: '#939cbe',
+        accent: '#a98bff', signal: '#48f5d6', take: '#ffb85c', wave: '#495273',
+        spectrum: ['#060711', '#1b1138', '#331d66', '#215ea8', '#1fb8cf', '#48f5d6', '#e058b8', '#f5c79e', '#fff5d6']
       },
-      glacier: {
-        name: '冰川白', light: true,
-        bg: '#edf3fa', card: '#ffffff', raised: '#f3f7fd', fg: '#122340', muted: '#50617a',
-        accent: '#2057cd', signal: '#007470', take: '#aa4706', wave: '#9aafcc',
-        spectrum: ['#f1f7ff', '#e2efff', '#c1e3ff', '#89cef7', '#56a2ea', '#2165dc', '#2449be', '#153679', '#0c193b']
+      vfd: {
+        name: '荧光示波 · 钛金', fullName: '荧光示波 · VFD Titanium（钛金暗夜）',
+        sub: '硬件机架 · 双机身', family: 'vfd', shot: 'assets/theme-vfd-titanium.webp',
+        bg: '#15171d', card: '#1e2129', raised: '#262a34', fg: '#eceef4', muted: '#929aaf',
+        accent: '#ff703d', signal: '#00f5d4', take: '#ffb703', wave: '#4a5366',
+        spectrum: ['#06080c', '#081b1e', '#0a3335', '#007a6f', '#00c4ab', '#00f5d4', '#ffb703', '#ff5a1f', '#ffd8b0']
       },
-      studio: {
-        name: '专业黑',
-        bg: '#101110', card: '#1b1c1b', raised: '#252623', fg: '#f6f5ed', muted: '#b4b4ab',
-        accent: '#ffb351', signal: '#ffdf8f', take: '#72dfdc', wave: '#605e56',
-        spectrum: ['#12120f', '#241b12', '#3e2811', '#75410e', '#b36717', '#f29e32', '#ffc461', '#ffe0a5', '#fff8d9']
+      'vfd-ceramic': {
+        name: '荧光示波 · 陶瓷银', fullName: '荧光示波 · VFD Titanium（博朗陶瓷银）',
+        sub: '硬件机架 · 陶瓷银', family: 'vfd', light: true, shot: 'assets/theme-vfd-ceramic.webp',
+        bg: '#dfded8', card: '#f3f2ed', raised: '#e5e4dd', fg: '#16171a', muted: '#545861',
+        accent: '#c93c0a', signal: '#00746a', take: '#9f5800', wave: '#9c9b93',
+        spectrum: ['#080b10', '#0a2628', '#005e56', '#00a896', '#00f5d4', '#ffb703', '#ff5a1f', '#ffd4a3', '#fff4e0']
       },
-      sakura: {
-        name: '霓虹樱',
-        bg: '#191320', card: '#251c2e', raised: '#302438', fg: '#fff4fa', muted: '#c3afcf',
-        accent: '#ff99bc', signal: '#d4beff', take: '#78ead9', wave: '#735c7c',
-        spectrum: ['#1b1323', '#301a36', '#492049', '#7c3264', '#ba497b', '#f0749e', '#f7a7bf', '#f9c8dd', '#fff0e1']
+      chromatic: {
+        name: '联觉画廊 · 宣白', fullName: '联觉画廊 · Chromatic（昼光宣白）',
+        sub: '十二音联觉 · 昼夜双境', family: 'chromatic', light: true, shot: 'assets/theme-chromatic-day.webp',
+        bg: '#f4f1ea', card: '#faf8f3', raised: '#ece7dc', fg: '#161514', muted: '#5e5850',
+        accent: '#6d28d9', signal: '#0f766e', take: '#c8373e', wave: '#b5afa3',
+        spectrum: ['#f5f1e8', '#e6def4', '#c9d7f5', '#a8dfd8', '#79c2b8', '#7c3aed', '#d97706', '#e5484d', '#581c87']
+      },
+      'chromatic-velvet': {
+        name: '联觉画廊 · 夜幕', fullName: '联觉画廊 · Chromatic（丝绒夜幕）',
+        sub: '十二音联觉 · 丝绒夜幕', family: 'chromatic', shot: 'assets/theme-chromatic-velvet.webp',
+        bg: '#0e0d12', card: '#1b1924', raised: '#242130', fg: '#f4f1ea', muted: '#a59eb8',
+        accent: '#b47aff', signal: '#2dd4bf', take: '#ff5c77', wave: '#504a63',
+        spectrum: ['#121118', '#251c3d', '#3e2d6e', '#2d5794', '#16879c', '#2dd4bf', '#a855f7', '#ff5c77', '#ffe2e8']
       }
     };
-    const COVER_BASE = '#8968d7';
-    const baseNames = ['midnight', 'glacier', 'studio', 'sakura'];
-    const order = [...baseNames, 'album'];
+    const baseNames = ['aurora', 'vfd', 'chromatic'];
+    const order = ['aurora', 'vfd', 'vfd-ceramic', 'chromatic', 'chromatic-velvet'];
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     const hex = vals => '#' + vals.map(x => Math.round(clamp(x, 0, 255)).toString(16).padStart(2, '0')).join('');
     const mix = (a, b, f) => {
@@ -72,23 +82,11 @@
       }
       return fg;
     };
-    function album(base) {
-      const p = presets.midnight;
-      const bg = mix('#0d0d12', base, 0.09);
-      const card = mix('#16161c', base, 0.12);
-      const raised = mix('#1f1f26', base, 0.14);
-      const accent = readable(base, raised, '#ffffff', 6);
-      return {
-        ...p, name: '封面取色', bg, card, raised, accent,
-        wave: mix(card, accent, 0.38),
-        spectrum: [bg, mix(bg, base, 0.18), mix(bg, base, 0.42), mix(bg, accent, 0.58), accent, '#f19ac2', '#ffcf93', mix(accent, '#ffffff', 0.8)]
-      };
-    }
     function palette(id, customPitch = null) {
-      const p = id === 'album' ? album(COVER_BASE) : (presets[id] || presets.midnight);
+      const p = presets[id] || presets.aurora;
       const { accent, signal, fg, bg, card, take, light = false } = p;
       const pitch = valid(customPitch) ? readable(customPitch, card, fg, 4.5) : signal;
-      const onAccent = light ? '#ffffff' : '#191524';
+      const onAccent = light ? '#ffffff' : (ratio(accent, '#090814') >= 4.5 ? '#090814' : '#ffffff');
       const keyBlack = mix('#0a0b11', accent, 0.08);
       return {
         ...p, id, light, pitch, onAccent, black: '#000000', white: '#ffffff',
@@ -101,27 +99,27 @@
         accentSoft: mix(accent, light ? '#000000' : fg, 0.18),
         accentDeep: mix(accent, light ? '#00103c' : bg, 0.32),
         danger: light ? '#b32c48' : '#ffa1b0',
-        grid: light ? '#f8faff' : mix(card, bg, 0.1),
-        gridAlt: light ? '#edf3fb' : mix(card, bg, 0.75),
-        keyWhite: mix('#ffffff', accent, 0.1),
+        grid: light ? '#fbfaf6' : mix(card, bg, 0.15),
+        gridAlt: light ? '#f0ece3' : mix(card, bg, 0.72),
+        keyWhite: mix('#ffffff', accent, 0.08),
         keyEdge: mix('#b9c2cf', accent, 0.14),
         keyBlack,
         keyShade: mix(keyBlack, accent, 0.13),
         movieGlow: mix(bg, accent, 0.16),
         movieFade: mix(bg, signal, 0.12),
-        block: mix(card, accent, light ? 0.26 : 0.55),
-        blockActive: mix(card, accent, light ? 0.42 : 0.72),
+        block: mix(card, accent, light ? 0.24 : 0.48),
+        blockActive: mix(card, accent, light ? 0.40 : 0.68),
         adjusted: valid(customPitch) && pitch.toLowerCase() !== customPitch.toLowerCase(),
         contrast: ratio(pitch, card)
       };
     }
 
-    let siteMode = 'midnight', previewMode = 'midnight', pitchColor = null;
+    let siteMode = 'aurora', previewMode = 'aurora', pitchColor = null;
     let current = palette(siteMode, pitchColor);
     let preview = palette(previewMode, pitchColor);
 
     function applySite(id, custom = pitchColor) {
-      siteMode = order.includes(id) ? id : 'midnight';
+      siteMode = order.includes(id) ? id : 'aurora';
       pitchColor = valid(custom) ? custom : null;
       current = palette(siteMode, pitchColor);
       const root = document.documentElement;
@@ -134,7 +132,10 @@
       if (meta) meta.content = current.bg;
       if ($('headerThemeLabel')) $('headerThemeLabel').textContent = current.name;
       document.querySelectorAll('[data-set-theme]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.setTheme === siteMode)));
-      document.querySelectorAll('[data-ap-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.apTheme === siteMode)));
+      document.querySelectorAll('[data-ap-theme]').forEach(b => {
+        const match = b.dataset.apTheme === siteMode || (b.dataset.apTheme === current.family && !order.includes(b.dataset.apTheme));
+        b.setAttribute('aria-pressed', String(b.dataset.apTheme === current.family || b.dataset.apTheme === siteMode));
+      });
       if ($('wsApHex')) $('wsApHex').textContent = current.pitch.toUpperCase();
       if ($('wsApColor')) $('wsApColor').value = pitchColor || current.pitch;
       syncLabels();
@@ -142,24 +143,39 @@
     }
 
     function setPreview(id, syncSite = false) {
-      previewMode = order.includes(id) ? id : 'midnight';
+      previewMode = order.includes(id) ? id : 'aurora';
       preview = palette(previewMode, pitchColor);
       document.querySelectorAll('[data-theme-card]').forEach(c => {
-        const on = c.dataset.themeCard === previewMode;
+        const on = c.dataset.themeCard === preview.family;
         c.classList.toggle('is-active', on);
         c.setAttribute('aria-checked', String(on));
       });
+      document.querySelectorAll('[data-variant]').forEach(v => {
+        const fam = presets[v.dataset.variant]?.family;
+        if (fam === preview.family) v.classList.toggle('is-on', v.dataset.variant === previewMode);
+      });
+      if ($('vfdCardThumb') && preview.family === 'vfd') $('vfdCardThumb').src = preview.shot;
+      if ($('chromaticCardThumb') && preview.family === 'chromatic') $('chromaticCardThumb').src = preview.shot;
+      const shotImg = $('tpShotImg'), wrap = $('tpPreviewWrap');
+      if (shotImg && shotImg.getAttribute('src') !== preview.shot) {
+        wrap?.classList.add('switching');
+        setTimeout(() => {
+          shotImg.src = preview.shot;
+          shotImg.alt = `${preview.fullName} 高清桌面原型`;
+          wrap?.classList.remove('switching');
+        }, 110);
+      }
       if (syncSite) applySite(previewMode, pitchColor);
       syncLabels();
       drawThemePreview();
     }
 
     function syncLabels() {
-      if ($('tpThemeName')) $('tpThemeName').textContent = preview.name;
+      if ($('tpThemeName')) $('tpThemeName').textContent = preview.fullName;
       if ($('tpThemeDesc')) {
         $('tpThemeDesc').textContent = previewMode === siteMode
-          ? '已同步至全站界面、顶部工作台与频谱渲染管线'
-          : '预览轮播中 · 点击任一主题卡即可应用至全站';
+          ? '即将随新版本实装 · 已同步至全站、工作台与频谱渲染管线'
+          : '轮播预览中 · 点击任一主题卡即可同步至全站';
       }
       if ($('tpContrastBadge')) $('tpContrastBadge').textContent = `对比度 ${preview.contrast.toFixed(1)}∶1`;
       if ($('tpPitchHex')) {
@@ -174,7 +190,7 @@
     }
 
     return {
-      baseNames, order, palette, resolve, applySite, setPreview,
+      baseNames, order, presets, palette, resolve, applySite, setPreview,
       get current() { return current; },
       get preview() { return preview; },
       get siteMode() { return siteMode; },
@@ -226,7 +242,7 @@
     img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
     img.onload = () => { demoCoverImage = img; };
 
-    // Exact SVG thumbnails from appearance.js
+    // SVG thumbnails for the 3 upcoming flagship themes
     const grid = $('wsApChoices');
     if (grid) {
       for (const id of ThemeEngine.baseNames) {
@@ -235,15 +251,15 @@
         btn.type = 'button';
         btn.className = 'ph-ap-card';
         btn.dataset.apTheme = id;
-        btn.setAttribute('aria-pressed', String(id === 'midnight'));
+        btn.setAttribute('aria-pressed', String(id === 'aurora'));
         btn.innerHTML = `<svg viewBox="0 0 150 58" aria-hidden="true" fill="none">
           <rect width="150" height="58" fill="${p.grid}"/>
-          <path d="M0 14H150M0 29H150M0 44H150M45 0V58M105 0V58" stroke="${p.line}" opacity=".6"/>
+          <path d="M0 14H150M0 29H150M0 44H150M45 0V58M105 0V58" stroke="${p.line}" opacity=".55"/>
           <path d="M10 39H38M47 28H68M77 18H104M113 32H140" stroke="${p.accent}" stroke-width="8" stroke-linecap="round" opacity=".58"/>
           <path d="M7 41Q12 36 18 39T32 39Q40 41 45 29T55 28H66Q70 29 76 19T88 18H103Q107 18 112 31T120 32H142" stroke="${p.pitch}" stroke-width="2" stroke-linecap="round"/>
           <path d="M87 0V58" stroke="${p.fg}" opacity=".8"/>
           <circle cx="87" cy="18" r="3" fill="${p.pitch}" stroke="${p.fg}"/>
-        </svg><span>${p.name}<i class="ck" aria-hidden="true">✓</i></span>`;
+        </svg><span><b>${p.name.split(' · ')[0]}</b><small>${p.sub}</small><i class="ck" aria-hidden="true">✓</i></span>`;
         grid.append(btn);
       }
     }
@@ -874,7 +890,7 @@
     lastBeatIdx: -1,
     // Video Studio options
     vsAspect: 'wide',
-    vsTheme: 'studio',
+    vsTheme: 'aurora',
     vsLyric: true,
     vsSpec: true,
     vsCover: true,
@@ -2309,14 +2325,43 @@
       });
     }
 
-    // Theme Studio
+    // Theme Studio (3 flagship themes + inline finish/day-night variants + Shot/Canvas switcher)
+    const tpTabs = document.querySelectorAll('[data-tp-view]');
+    const setTpView = mode => {
+      const showCanvas = mode === 'canvas';
+      tpTabs.forEach(tb => tb.setAttribute('aria-selected', String(tb.dataset.tpView === mode)));
+      if ($('tpShotImg')) $('tpShotImg').hidden = showCanvas;
+      if ($('themePreviewCanvas')) $('themePreviewCanvas').hidden = !showCanvas;
+      if (showCanvas) drawThemePreview();
+    };
+    tpTabs.forEach(tb => tb.addEventListener('click', () => setTpView(tb.dataset.tpView)));
+
+    const variantChoice = { vfd: 'vfd', chromatic: 'chromatic' };
     const tCards = document.querySelectorAll('[data-theme-card]');
     tCards.forEach(c => {
-      c.addEventListener('click', () => {
+      const activate = () => {
         stopThemeCycle();
         ThemeEngine.hasInteracted = true;
-        ThemeEngine.setPreview(c.dataset.themeCard, true);
-        toast(`全局色板已切换为「${ThemeEngine.current.name}」`);
+        const fam = c.dataset.themeCard;
+        const id = variantChoice[fam] || fam;
+        ThemeEngine.setPreview(id, true);
+        toast(`全局主题已切换为「${ThemeEngine.current.name}」`);
+      };
+      c.addEventListener('click', activate);
+      c.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
+      });
+    });
+    document.querySelectorAll('[data-variant]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        stopThemeCycle();
+        ThemeEngine.hasInteracted = true;
+        const id = btn.dataset.variant;
+        const fam = ThemeEngine.presets[id]?.family;
+        if (fam) variantChoice[fam] = id;
+        ThemeEngine.setPreview(id, true);
+        toast(`已切换至「${ThemeEngine.current.name}」`);
       });
     });
     if (!reduceMotion) {
@@ -2326,9 +2371,10 @@
         cycleTimer = setInterval(() => {
           idx = (idx + 1) % ThemeEngine.order.length;
           const next = ThemeEngine.order[idx];
+          const fam = ThemeEngine.presets[next]?.family || next;
           tCards.forEach(c => c.classList.remove('is-cycling'));
           ThemeEngine.setPreview(next, false);
-          document.querySelector(`[data-theme-card="${next}"]`)?.classList.add('is-cycling');
+          document.querySelector(`[data-theme-card="${fam}"]`)?.classList.add('is-cycling');
         }, 5000);
       };
       const tSec = $('themes');
@@ -2348,6 +2394,7 @@
         const col = sw.dataset.pitchColor || null;
         ThemeEngine.applySite(ThemeEngine.siteMode, col);
         ThemeEngine.setPreview(ThemeEngine.previewMode, false);
+        setTpView('canvas');
         if (col && $('customPitchInput')) $('customPitchInput').value = col;
       });
     });
@@ -2355,6 +2402,7 @@
       swatches.forEach(b => b.classList.remove('active'));
       ThemeEngine.applySite(ThemeEngine.siteMode, e.target.value);
       ThemeEngine.setPreview(ThemeEngine.previewMode, false);
+      setTpView('canvas');
     });
 
     // Interactive Metric 02 Scrubber & Bento Widgets
@@ -2423,34 +2471,52 @@
       metroTimer = setInterval(fire, 800);
     });
 
-    // Gallery & Lightbox
+    // Gallery & Lightbox (All 7 high-res views of the 3 upcoming themes)
     const shots = {
-      workspace: {
-        src: 'assets/workspace.png',
-        alt: '星夜紫工作台中的音高曲线、音符、频谱和同步歌词',
-        title: '星夜紫 · 音高分析主工作区',
-        desc: '同一视窗集成连续基频轨迹、整块音符置信度门限、三频段短时傅里叶频谱、逐字同步歌词与全曲波形导航。'
+      aurora: {
+        src: 'assets/theme-aurora.webp',
+        alt: '棱镜极光主题主舞台：全曲和弦导览、光学频闪调音环与等离子 CQT 热力瀑布谱',
+        title: '棱镜极光 · 悬浮光场主舞台（即将实装）',
+        desc: '取消传统多层条带堆叠，集成全曲和弦导览、光学频闪调音环、调内音阶琴键、等离子 CQT 瀑布谱与三轨跳动电平底栏。'
       },
-      appearance: {
-        src: 'assets/appearance.png',
-        alt: '外观与主题面板及封面取色效果',
-        title: '外观面板 · 本地封面色相聚类',
-        desc: '一键预览四套内置精密色板与歌曲封面动态取色，切换过程中播放时钟与分析缓存完全保持。'
+      auroraStats: {
+        src: 'assets/theme-aurora-stats.webp',
+        alt: '棱镜极光主题声学星盘：十二音级极坐标星盘、88 键舒适区与音分正态分布',
+        title: '棱镜极光 · 声学星盘与音域画像',
+        desc: '以十二音极坐标星盘可视化调内吻合度，并列呈现 P5–P95 黄金舒适音域与音分准度正态钟形分布。'
       },
-      insights: {
-        src: 'assets/insights.png',
-        alt: '冰川白主题下的音高时长分布、常用音符和音分偏差统计',
-        title: '冰川白 · 加权音域与音分偏差统计',
-        desc: '以第 5 至 95 百分位有效时长提取稳定音域，并列呈现高频音级时长占比与音分偏差分布。'
+      auroraReview: {
+        src: 'assets/theme-aurora-review.webp',
+        alt: '棱镜极光主题逐句复盘：S 级 94.6 总评环与 16 乐句独立微缩双轨谱',
+        title: '棱镜极光 · 逐句复盘与评分矩阵',
+        desc: '全曲 16 句动态时间规整对齐，每张卡片内置独立参考/跟唱微缩曲线，点击即可跳转主画布开启 A–B 循环精练。'
       },
-      video: {
-        src: 'assets/video-studio.jpg',
-        alt: '专业黑视频主题下的成片预览、波形选段与画面设置',
-        title: '专业黑 · 离线音画同步视频编码',
-        desc: '独立设置画幅比例、帧率、音轨源与视频专属色板，后台调用系统原生编码器直出 H.264 + AAC 成片。'
+      vfdTitanium: {
+        src: 'assets/theme-vfd-titanium.webp',
+        alt: '荧光示波主题钛金暗夜机身：暖光动圈检流表、四枚旋钮与峰值保持频谱仪',
+        title: '荧光示波 · 钛金暗夜硬件机身',
+        desc: '左机架整合三通道彩灯电平推子、二阶阻尼暖光线圈表头与四枚步进旋钮；右屏为荧光青/橙 VFD 示波器与重力峰值频谱帽。'
+      },
+      vfdCeramic: {
+        src: 'assets/theme-vfd-ceramic.webp',
+        alt: '荧光示波主题博朗陶瓷银机身一键切换效果',
+        title: '荧光示波 · 博朗陶瓷银机身',
+        desc: '同一套硬件示波机架支持一键切换陶瓷银浅灰机身，配合深黑内嵌 OLED 屏幕形成强烈工业对比。'
+      },
+      chromaticDay: {
+        src: 'assets/theme-chromatic-day.webp',
+        alt: '联觉画廊主题昼光宣白：十二音联觉渐变彩带、3D 谐波山脊与同步唱词栏',
+        title: '联觉画廊 · 昼光宣白三栏总谱',
+        desc: '每个音级对应专属联觉色彩并贯穿全曲 DNA 条码、书法渐变主曲线与 8 层立体谐波山脊，右侧常驻带评分线的同步唱词栏。'
+      },
+      chromaticVelvet: {
+        src: 'assets/theme-chromatic-velvet.webp',
+        alt: '联觉画廊主题丝绒夜幕暗色画廊效果',
+        title: '联觉画廊 · 丝绒夜幕画廊模式',
+        desc: '低照度丝绒暗底衬托十二音彩色曲线与泛音山脊，适合夜间沉浸练唱与录制竖屏音乐艺术短片。'
       }
     };
-    let curShot = 'workspace';
+    let curShot = 'aurora';
     const gImg = $('galleryImg'), gFrame = $('galleryFrame'), gCap = $('galleryCaption');
     document.querySelectorAll('[data-shot]').forEach(tab => {
       tab.addEventListener('click', () => {
@@ -2545,8 +2611,8 @@
      =================================================================== */
   initCoverAndAppearancePop();
   initInsightsView();
-  ThemeEngine.applySite('midnight', null);
-  ThemeEngine.setPreview('midnight', false);
+  ThemeEngine.applySite('aurora', null);
+  ThemeEngine.setPreview('aurora', false);
   setupWorkstation();
   setupChromeAndKinetic();
   updateReadouts();
