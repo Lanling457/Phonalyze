@@ -40,3 +40,23 @@ function bestKey(blocks,range){
  return best;
 }
 if(typeof module!=='undefined')module.exports={stableRange,fitKey,bestKey};
+
+function vocalDrill(frames,targets,seconds,glide=false){
+ let voiced=0,hit=0,sum=0;
+ const errors=[],perNote=targets.map(()=>({count:0,hits:0}));
+ for(const f of frames){
+  if(f.time>seconds||f.time<.12||!f.y)continue;
+  const u=f.time/seconds,index=Math.min(targets.length-1,Math.floor(u*targets.length));
+  const ref=glide?targets[0]+u*(targets[1]-targets[0]):targets[index];
+  const error=100*(f.y-ref);
+  voiced++;perNote[index].count++;errors.push(error);sum+=error;
+  if(Math.abs(error)<=50){hit++;perNote[index].hits++}
+ }
+ if(!voiced)return null;
+ const mean=sum/voiced;
+ const spread=Math.sqrt(errors.reduce((s,x)=>s+(x-mean)**2,0)/voiced);
+ const coverage=Math.min(100,Math.round(4000*voiced/seconds));
+ const score=Math.round(hit/voiced*100);
+ return {coverage,score,bias:Math.round(mean),deviation:Math.round(spread),perNote};
+}
+if(typeof module!=='undefined')module.exports.vocalDrill=vocalDrill;

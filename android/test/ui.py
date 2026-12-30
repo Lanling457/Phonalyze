@@ -1,0 +1,53 @@
+"""Browser-level regression checks with a fake native bridge. Requires Playwright."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+assets=Path(__file__).resolve().parents[1]/'build/assets'
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel=os.getenv('BROWSER_CHANNEL') or None,args=['--mute-audio'])
+    page=browser.new_page(viewport={'width':390,'height':810},has_touch=True)
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    def serve(route):
+        file=assets/route.request.url.split('/')[-1]
+        if file.is_file():route.fulfill(path=file)
+        else:route.fulfill(status=404,body='')
+    page.route('https://phonalyze.invalid/**',serve)
+    page.add_init_script("""window.commands=[];window.Phone={send:s=>commands.push(JSON.parse(s)), model:()=>false, list:()=>'[]'}""")
+    page.goto('https://phonalyze.invalid/index.html')
+    js=page.evaluate
+    js('boot()')
+    page.wait_for_function("()=>track&&lines.length>0",timeout=5500)
+    assert js('track.notes.length>20')
+    js("jump(1.65)")
+    assert '风过长堤' in page.locator('#lyric').inner_text()
+    js('jump(3);ab();jump(6);ab()')
+    assert js('a===3&&b===6')
+    js("setLoop(-1,-1);switchStem('back')")
+    assert js("commands.some(c=>c.cmd==='open'&&c.stem==='back')")
+    js("stats();closeSheet();lyricsPanel();closeSheet();go(2);rangeIntro();useRange(48,64);transpose(-3)")
+    assert js("commands.at(-1).pitch<1")
+    js("lessons();lessonAt(1)")
+    assert '歌词音高谱' in page.locator('#options').inner_text()
+    js("closeSheet();go(0);shift=0;take={...track,id:'sample',name:'测试',mode:0};review()")
+    assert js("getScore(0,54).score===100")
+    js("delayBy(-100);listen('mine')")
+    assert js("commands.at(-1).id==='sample'&&commands.at(-1).stem==='mix'")
+    js("take=null;stem='mix';go(2);quizStart(1);question(quiz.answer);closeSheet();prepareDrill(1,57);startMic('drill');micReady()")
+    js("""()=>{for(let i=0;i<178;i++){
+        const data=new Int16Array(640);
+        for(let j=0;j<data.length;j++)data[j]=18000*Math.sin((i*640+j)*Math.PI*440/16000)
+        sample(btoa(String.fromCharCode(...new Uint8Array(data.buffer))))
+    }micEnd()}""")
+    assert js("logbook()[0].score===100"),js('logbook()')
+    js("closeSheet();go(3);historyView()")
+    assert js("document.querySelectorAll('.trend div').length===1")
+    js("closeSheet();go(0)")
+    for w,h in [(320,650),(390,810),(820,390),(1280,800)]:
+        page.set_viewport_size({'width':w,'height':h})
+        for i in range(3):
+            js(f'theme({i});resize()')
+            assert js('document.body.scrollWidth<=innerWidth && canvas.clientHeight>=100 && $("meter").scrollWidth<=$("meter").clientWidth'),(w,h,i)
+    assert not errors,errors
+    browser.close()
+print('Mobile UI, practice scoring and 12 layouts passed')
