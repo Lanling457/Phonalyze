@@ -1,4 +1,4 @@
-# Phonalyze for Android · 1.3.5 测试版
+# Phonalyze for Android · 1.3.6 测试版
 
 使用 Android 10 及以上的 arm64-v8a 手机或 x86_64 模拟器，建议保持 Android System WebView 更新。应用包名为 `app.phonalyze`。本分支保留桌面代码供安卓复用，移动端没有视频编辑器。
 
@@ -59,5 +59,6 @@ UI 测试也可以指定 BROWSER_CHANNEL=msedge 使用已安装的 Edge。通过
 - 1.3.3 新增双来源模型下载和离线安装校验。
 - 1.3.4 重排分析、曲库、个人档案和复盘面板，新增曲库检索、收藏、录音筛选与七天练习图。
 - 1.3.5 修复置信度标注开关，支持短音符标注与密集区域避让。
+- 1.3.6 升级液态玻璃瓷白 UI 与光学折射、可拖拽浮层底栏、实时测音防抖与 60fps 平滑滚动、噪声门限与灵敏度调节、测音与跟唱实时音高标签，以及测音回放轨迹画布与 WAV/MP4 导出。
 
 原创代码与示例器乐曲采用仓库的 [MIT 许可](../LICENSE)。另见 [ONNX Runtime 许可](https://github.com/microsoft/onnxruntime/blob/v1.22.0/LICENSE) 和 [第三方声明](https://github.com/microsoft/onnxruntime/blob/v1.22.0/ThirdPartyNotices.txt)。模型单独下载，使用与分发请遵循发布方的条款。
