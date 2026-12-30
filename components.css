@@ -44,6 +44,14 @@ p { font-size:var(--font-label); line-height:1.85; margin:10px 0; color:var(--se
 .pref { justify-content:space-between; min-height:58px; border-bottom:1px solid var(--border) }
 .pref select { width:160px; background:var(--raised); padding:6px; border:1px solid var(--line); border-radius:6px }
 .pref input { width:18px; height:18px }
+.pref.export-pref { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:12px 0; align-items:stretch; justify-content:stretch }
+.export-pref-head { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100% }
+.export-pref-badge { font-size:11px; padding:2px 8px; border-radius:999px; background:var(--raised); border:1px solid var(--border); color:var(--muted); white-space:nowrap; flex:none }
+.export-pref-badge.custom { color:var(--accent); border-color:color-mix(in srgb,var(--accent) 45%,var(--border)) }
+.export-pref-path { width:100%; font-size:12px; color:var(--secondary); background:var(--raised); border:1px solid var(--border); border-radius:8px; padding:7px 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.export-pref-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; width:100% }
+.export-pref-actions .btn { height:30px; padding:0 12px; font-size:12px; white-space:nowrap }
+#exportLocation { border-top:1px solid var(--border); margin-top:4px; padding-top:10px; color:var(--secondary) }
 kbd { padding:3px 6px; background:var(--hover); border:1px solid var(--line); border-radius:5px; color:var(--fg) }
 
 .card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-card); overflow:hidden }

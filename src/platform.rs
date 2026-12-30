@@ -55,6 +55,72 @@ impl AppPaths {
         roots
     }
 
+    pub fn active_export_roots(&self, custom: Option<&Path>, smoke: bool) -> Vec<PathBuf> {
+        let mut roots = self.export_roots(smoke);
+        if !smoke {
+            if let Some(dir) = custom.filter(|p| p.is_absolute()) {
+                roots.retain(|p| p != dir);
+                roots.insert(0, dir.to_owned());
+            }
+        }
+        roots
+    }
+
+    pub fn export_config_path(&self) -> Option<PathBuf> {
+        if cfg!(feature = "smoke") {
+            return None;
+        }
+        #[cfg(windows)]
+        {
+            if self.exe_dir.join("portable.ini").is_file() {
+                return Some(self.exe_dir.join("export-dir.txt"));
+            }
+            return env::var_os("LOCALAPPDATA")
+                .map(|dir| PathBuf::from(dir).join("Phonalyze/export-dir.txt"));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            return env::var_os("HOME")
+                .map(|home| PathBuf::from(home).join("Library/Application Support/Phonalyze/export-dir.txt"));
+        }
+    }
+
+    pub fn load_export_dir(&self) -> Option<PathBuf> {
+        let cfg = self.export_config_path()?;
+        let text = std::fs::read_to_string(cfg).ok()?;
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(trimmed);
+        path.is_absolute().then_some(path)
+    }
+
+    pub fn save_export_dir(&self, dir: Option<&Path>) -> Result<(), String> {
+        let Some(cfg) = self.export_config_path() else {
+            return Ok(());
+        };
+        match dir {
+            Some(path) => {
+                if !path.is_absolute() {
+                    return Err("导出目录必须是完整绝对路径".into());
+                }
+                if let Some(parent) = cfg.parent() {
+                    std::fs::create_dir_all(parent)
+                        .map_err(|e| format!("无法保存导出设置（{e}）"))?;
+                }
+                let text = path.to_string_lossy();
+                std::fs::write(&cfg, text.as_bytes())
+                    .map_err(|e| format!("无法保存导出设置（{e}）"))
+            }
+            None => match std::fs::remove_file(&cfg) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(format!("无法恢复默认导出目录（{e}）")),
+            },
+        }
+    }
+
     #[cfg(not(feature = "smoke"))]
     pub fn startup_log_path(&self) -> Option<PathBuf> {
         #[cfg(windows)]
@@ -390,6 +456,21 @@ fn shell_open(path: Option<&Path>, folder: &Path) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
+pub fn open_directory(folder: &Path) -> Result<(), String> {
+    use std::process::Command;
+
+    let status = Command::new("/usr/bin/open")
+        .arg(folder)
+        .status()
+        .map_err(|e| format!("无法打开目录（{e}），请手动定位"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("无法打开目录，请手动定位".into())
+    }
+}
+
+#[cfg(target_os = "macos")]
 pub fn reveal_export(path: &Path, folder: &Path) -> Result<(), String> {
     use std::process::Command;
 
@@ -400,13 +481,236 @@ pub fn reveal_export(path: &Path, folder: &Path) -> Result<(), String> {
             }
         }
     }
-    let status = Command::new("/usr/bin/open")
-        .arg(folder)
-        .status()
-        .map_err(|e| format!("无法打开视频目录（{e}），请点击「复制路径」手动定位"))?;
-    if status.success() {
-        Ok(())
+    open_directory(folder)
+}
+
+#[cfg(windows)]
+pub fn pick_directory(initial: Option<&Path>) -> Result<Option<PathBuf>, String> {
+    use std::{
+        ffi::{c_void, OsString},
+        os::windows::ffi::{OsStrExt, OsStringExt},
+        ptr::{null, null_mut},
+    };
+
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+
+    const CLSID_FILE_OPEN_DIALOG: Guid = Guid {
+        data1: 0xDC1C_5A9C,
+        data2: 0xE88A,
+        data3: 0x4DDE,
+        data4: [0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7],
+    };
+    const IID_IFILE_OPEN_DIALOG: Guid = Guid {
+        data1: 0xD57C_7288,
+        data2: 0xD4AD,
+        data3: 0x4768,
+        data4: [0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60],
+    };
+    const IID_ISHELL_ITEM: Guid = Guid {
+        data1: 0x4382_6D1E,
+        data2: 0xE718,
+        data3: 0x42EE,
+        data4: [0xBC, 0x55, 0xA1, 0xE2, 0x61, 0xC3, 0x7B, 0xFE],
+    };
+
+    const COINIT_APARTMENTTHREADED: u32 = 2;
+    const CLSCTX_INPROC_SERVER: u32 = 1;
+    const FOS_PICKFOLDERS: u32 = 0x0000_0020;
+    const FOS_FORCEFILESYSTEM: u32 = 0x0000_0040;
+    const FOS_PATHMUSTEXIST: u32 = 0x0000_0800;
+    const SIGDN_FILESYSPATH: u32 = 0x8005_8000;
+    const HRESULT_CANCELLED: i32 = 0x8007_04C7u32 as i32;
+
+    #[link(name = "ole32")]
+    extern "system" {
+        fn CoInitializeEx(reserved: *mut c_void, flags: u32) -> i32;
+        fn CoUninitialize();
+        fn CoCreateInstance(
+            rclsid: *const Guid,
+            outer: *mut c_void,
+            clsctx: u32,
+            riid: *const Guid,
+            ppv: *mut *mut c_void,
+        ) -> i32;
+        fn CoTaskMemFree(ptr: *mut c_void);
+    }
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHCreateItemFromParsingName(
+            path: *const u16,
+            pbc: *mut c_void,
+            riid: *const Guid,
+            ppv: *mut *mut c_void,
+        ) -> i32;
+    }
+
+    unsafe fn vtbl(obj: *mut c_void) -> *const *const c_void {
+        *(obj as *const *const *const c_void)
+    }
+    unsafe fn release(obj: *mut c_void) {
+        if !obj.is_null() {
+            let f: extern "system" fn(*mut c_void) -> u32 = std::mem::transmute(*vtbl(obj).add(2));
+            f(obj);
+        }
+    }
+
+    // SAFETY: Standard Win32 IFileOpenDialog COM workflow on a dedicated STA thread.
+    // Every acquired interface pointer and CoTaskMem string is released before returning.
+    unsafe {
+        let init = CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED);
+        if init < 0 {
+            return Err(format!("无法初始化文件夹选择框（0x{init:08X}）"));
+        }
+        let outcome = (|| -> Result<Option<PathBuf>, String> {
+            let mut dialog: *mut c_void = null_mut();
+            let hr = CoCreateInstance(
+                &CLSID_FILE_OPEN_DIALOG,
+                null_mut(),
+                CLSCTX_INPROC_SERVER,
+                &IID_IFILE_OPEN_DIALOG,
+                &mut dialog,
+            );
+            if hr < 0 || dialog.is_null() {
+                return Err(format!("无法打开文件夹选择框（0x{hr:08X}）"));
+            }
+
+            let get_opts: extern "system" fn(*mut c_void, *mut u32) -> i32 =
+                std::mem::transmute(*vtbl(dialog).add(10));
+            let set_opts: extern "system" fn(*mut c_void, u32) -> i32 =
+                std::mem::transmute(*vtbl(dialog).add(9));
+            let set_title: extern "system" fn(*mut c_void, *const u16) -> i32 =
+                std::mem::transmute(*vtbl(dialog).add(17));
+            let set_folder: extern "system" fn(*mut c_void, *mut c_void) -> i32 =
+                std::mem::transmute(*vtbl(dialog).add(12));
+            let show: extern "system" fn(*mut c_void, *mut c_void) -> i32 =
+                std::mem::transmute(*vtbl(dialog).add(3));
+            let get_result: extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
+                std::mem::transmute(*vtbl(dialog).add(20));
+
+            let mut opts = 0u32;
+            let _ = get_opts(dialog, &mut opts);
+            let _ = set_opts(
+                dialog,
+                opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST,
+            );
+
+            let title: Vec<u16> = "选择默认导出目录"
+                .encode_utf16()
+                .chain([0])
+                .collect();
+            let _ = set_title(dialog, title.as_ptr());
+
+            if let Some(dir) = initial.filter(|p| p.is_dir()) {
+                let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+                let mut item: *mut c_void = null_mut();
+                if SHCreateItemFromParsingName(
+                    wide.as_ptr(),
+                    null_mut(),
+                    &IID_ISHELL_ITEM,
+                    &mut item,
+                ) >= 0
+                    && !item.is_null()
+                {
+                    let _ = set_folder(dialog, item);
+                    release(item);
+                }
+            }
+
+            let shown = show(dialog, null_mut());
+            if shown == HRESULT_CANCELLED {
+                release(dialog);
+                return Ok(None);
+            }
+            if shown < 0 {
+                release(dialog);
+                return Err(format!("无法显示文件夹选择框（0x{shown:08X}）"));
+            }
+
+            let mut item: *mut c_void = null_mut();
+            let hr = get_result(dialog, &mut item);
+            if hr < 0 || item.is_null() {
+                release(dialog);
+                return Err(format!("无法读取所选目录（0x{hr:08X}）"));
+            }
+            let get_name: extern "system" fn(*mut c_void, u32, *mut *mut u16) -> i32 =
+                std::mem::transmute(*vtbl(item).add(5));
+            let mut raw: *mut u16 = null_mut();
+            let hr = get_name(item, SIGDN_FILESYSPATH, &mut raw);
+            let chosen = if hr >= 0 && !raw.is_null() {
+                let mut len = 0usize;
+                while *raw.add(len) != 0 {
+                    len += 1;
+                }
+                let path = PathBuf::from(OsString::from_wide(std::slice::from_raw_parts(raw, len)));
+                CoTaskMemFree(raw as *mut c_void);
+                Some(path)
+            } else {
+                None
+            };
+            release(item);
+            release(dialog);
+            let _ = null::<u16>();
+            Ok(chosen)
+        })();
+        CoUninitialize();
+        outcome
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn pick_directory(initial: Option<&Path>) -> Result<Option<PathBuf>, String> {
+    use std::process::Command;
+
+    let script = if let Some(dir) = initial.filter(|p| p.is_dir()) {
+        let escaped = dir.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+        format!(
+            "try\nPOSIX path of (choose folder with prompt \"选择默认导出目录\" default location POSIX file \"{escaped}\")\non error number -128\n\"\"\nend try"
+        )
     } else {
-        Err("无法打开视频目录，请点击「复制路径」手动定位".into())
+        "try\nPOSIX path of (choose folder with prompt \"选择默认导出目录\")\non error number -128\n\"\"\nend try".into()
+    };
+    let out = Command::new("/usr/bin/osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .map_err(|e| format!("无法打开文件夹选择框（{e}）"))?;
+    if !out.status.success() {
+        return Err("文件夹选择失败".into());
+    }
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    if text.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(PathBuf::from(text)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_export_dir_prepends_without_duplicates() {
+        let paths = AppPaths {
+            exe: PathBuf::from("C:/app/Phonalyze.exe"),
+            exe_dir: PathBuf::from("C:/app"),
+        };
+        let defaults = paths.export_roots(false);
+        let custom = if cfg!(windows) {
+            PathBuf::from("D:/Music/Exports")
+        } else {
+            PathBuf::from("/tmp/phonalyze-custom-exports")
+        };
+        let active = paths.active_export_roots(Some(&custom), false);
+        assert_eq!(active[0], custom);
+        assert_eq!(active.len(), defaults.len() + 1);
+        let smoke = paths.active_export_roots(Some(&custom), true);
+        assert_ne!(smoke[0], custom);
     }
 }

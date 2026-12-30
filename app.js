@@ -736,6 +736,38 @@
     a.href=url; a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
+  async function fetchExportDir() {
+    const res=await fetch('/engine/export/dir',{headers:{'X-Phonalyze':'1'}});
+    if(!res.ok) throw Error(await res.text());
+    return res.json();
+  }
+  async function pickExportDir() {
+    const res=await fetch('/engine/export/pick',{method:'POST',headers:{'X-Phonalyze':'1'}});
+    const text=await res.text();
+    if(!res.ok) throw Error(text);
+    const info=JSON.parse(text);
+    if(!info.cancelled && info.effective) toast('导出目录已设为 '+info.effective,4500);
+    return info;
+  }
+  async function resetExportDir() {
+    const res=await fetch('/engine/export/dir',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({path:null})});
+    const text=await res.text();
+    if(!res.ok) throw Error(text);
+    const info=JSON.parse(text);
+    toast('已恢复默认导出目录',3500);
+    return info;
+  }
+  async function openExportDir() {
+    const res=await fetch('/engine/export/open',{method:'POST',headers:{'X-Phonalyze':'1'}});
+    if(!res.ok) toast('无法打开导出目录 · '+await res.text(),4500);
+  }
+  if(window.phonalyzeDesktop && $('exportLocation')){
+    $('exportLocation').hidden=false;
+    $('exportLocation').onclick=()=>{
+      hideMenus();
+      pickExportDir().catch(err=>toast('选择导出目录失败 · '+err.message,4500));
+    };
+  }
   $('exports').onclick=async e=>{
     const ext=e.target.closest('button')?.dataset.save;
     if(!ext) return;
@@ -866,6 +898,31 @@
       }
     }
     fill(s.prefs);
+    if(window.phonalyzeDesktop && $('exportDirRow')){
+      $('exportDirRow').hidden=false;
+      const paintExportDir=info=>{
+        if(!$('exportDirPath') || !info) return;
+        const shown=info.effective||info.default||'默认目录';
+        $('exportDirPath').textContent=shown;
+        $('exportDirPath').title=shown;
+        const isCustom=!!info.custom;
+        if($('exportDirBadge')){
+          $('exportDirBadge').textContent=isCustom?'自定义':'默认';
+          $('exportDirBadge').classList.toggle('custom',isCustom);
+        }
+        if($('exportReset')) $('exportReset').disabled=!isCustom;
+      };
+      fetchExportDir().then(paintExportDir).catch(()=>{
+        if($('exportDirPath')) $('exportDirPath').textContent='无法读取导出目录';
+      });
+      $('exportPick').onclick=()=>{
+        pickExportDir().then(paintExportDir).catch(err=>toast('选择导出目录失败 · '+err.message,4500));
+      };
+      $('exportOpen').onclick=()=>{ openExportDir().catch(()=>{}); };
+      $('exportReset').onclick=()=>{
+        resetExportDir().then(paintExportDir).catch(err=>toast('恢复默认失败 · '+err.message,4500));
+      };
+    }
     if(isWinDesktop && $('mdxDeviceRow') && $('mdxDevice')){
       $('mdxDeviceRow').hidden=false;
       const sel=$('mdxDevice');

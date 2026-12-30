@@ -73,6 +73,7 @@ mod desktop {
     struct Shared {
         #[cfg(windows)]
         draft_dir: PathBuf,
+        export_dir: Mutex<Option<PathBuf>>,
         active: Mutex<Option<Arc<Job>>>,
         upload: Mutex<Option<Upload>>,
         exports: Mutex<HashMap<u64, crate::export::ExportFile>>,
@@ -263,7 +264,8 @@ mod desktop {
                 let cmd = parts[4].to_owned();
                 let n = parts[5].parse().unwrap_or(usize::MAX);
                 let data = req.into_body();
-                let roots = paths.export_roots(cfg!(feature = "smoke"));
+                let custom = shared.export_dir.lock().unwrap().clone();
+                let roots = paths.active_export_roots(custom.as_deref(), cfg!(feature = "smoke"));
                 thread::spawn(
                     move || match crate::movie::request(id, &cmd, n, &data, roots) {
                         Ok(path) => reply(resp, 200, plain, path),
@@ -280,11 +282,132 @@ mod desktop {
                 }
                 reply(resp, 404, plain, "No test audio")
             }
+            Some("export") if req.method() == "GET" && path == "/engine/export/dir" => {
+                let custom = shared.export_dir.lock().unwrap().clone();
+                let default = paths.export_roots(cfg!(feature = "smoke")).into_iter().next();
+                let effective = paths
+                    .active_export_roots(custom.as_deref(), cfg!(feature = "smoke"))
+                    .into_iter()
+                    .next();
+                let body = serde_json::json!({
+                    "custom": custom.map(|p| p.to_string_lossy().into_owned()),
+                    "default": default.map(|p| p.to_string_lossy().into_owned()),
+                    "effective": effective.map(|p| p.to_string_lossy().into_owned()),
+                });
+                reply(resp, 200, "application/json; charset=utf-8", body.to_string());
+            }
+            Some("export") if req.method() == "POST" && path == "/engine/export/dir" => {
+                let body = req.into_body();
+                let parsed = serde_json::from_slice::<serde_json::Value>(&body).ok();
+                let raw = parsed
+                    .as_ref()
+                    .and_then(|v| v.get("path"))
+                    .and_then(|p| p.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                let next = raw.map(PathBuf::from);
+                if let Some(dir) = next.as_deref() {
+                    if !dir.is_absolute() {
+                        return reply(resp, 422, plain, "导出目录必须是完整路径");
+                    }
+                    if let Err(e) = std::fs::create_dir_all(dir) {
+                        return reply(resp, 422, plain, format!("无法创建导出目录：{e}"));
+                    }
+                }
+                if let Err(e) = paths.save_export_dir(next.as_deref()) {
+                    return reply(resp, 422, plain, e);
+                }
+                *shared.export_dir.lock().unwrap() = next.clone();
+                let default = paths.export_roots(cfg!(feature = "smoke")).into_iter().next();
+                let effective = paths
+                    .active_export_roots(next.as_deref(), cfg!(feature = "smoke"))
+                    .into_iter()
+                    .next();
+                let out = serde_json::json!({
+                    "custom": next.map(|p| p.to_string_lossy().into_owned()),
+                    "default": default.map(|p| p.to_string_lossy().into_owned()),
+                    "effective": effective.map(|p| p.to_string_lossy().into_owned()),
+                });
+                reply(resp, 200, "application/json; charset=utf-8", out.to_string());
+            }
+            Some("export") if req.method() == "POST" && path == "/engine/export/pick" => {
+                let shared_pick = shared.clone();
+                let paths_pick = paths.clone();
+                thread::spawn(move || {
+                    let initial = {
+                        let custom = shared_pick.export_dir.lock().unwrap().clone();
+                        custom.or_else(|| {
+                            paths_pick
+                                .export_roots(cfg!(feature = "smoke"))
+                                .into_iter()
+                                .find(|p| p.is_dir())
+                        })
+                    };
+                    match platform::pick_directory(initial.as_deref()) {
+                        Ok(Some(chosen)) => {
+                            if let Err(e) = paths_pick.save_export_dir(Some(&chosen)) {
+                                return reply(resp, 422, plain, e);
+                            }
+                            *shared_pick.export_dir.lock().unwrap() = Some(chosen.clone());
+                            let default = paths_pick
+                                .export_roots(cfg!(feature = "smoke"))
+                                .into_iter()
+                                .next();
+                            let out = serde_json::json!({
+                                "cancelled": false,
+                                "custom": chosen.to_string_lossy().into_owned(),
+                                "default": default.map(|p| p.to_string_lossy().into_owned()),
+                                "effective": chosen.to_string_lossy().into_owned(),
+                            });
+                            reply(resp, 200, "application/json; charset=utf-8", out.to_string());
+                        }
+                        Ok(None) => {
+                            let custom = shared_pick.export_dir.lock().unwrap().clone();
+                            let default = paths_pick
+                                .export_roots(cfg!(feature = "smoke"))
+                                .into_iter()
+                                .next();
+                            let effective = paths_pick
+                                .active_export_roots(custom.as_deref(), cfg!(feature = "smoke"))
+                                .into_iter()
+                                .next();
+                            let out = serde_json::json!({
+                                "cancelled": true,
+                                "custom": custom.map(|p| p.to_string_lossy().into_owned()),
+                                "default": default.map(|p| p.to_string_lossy().into_owned()),
+                                "effective": effective.map(|p| p.to_string_lossy().into_owned()),
+                            });
+                            reply(resp, 200, "application/json; charset=utf-8", out.to_string());
+                        }
+                        Err(e) => reply(resp, 422, plain, e),
+                    }
+                });
+            }
+            Some("export") if req.method() == "POST" && path == "/engine/export/open" => {
+                let custom = shared.export_dir.lock().unwrap().clone();
+                let target = paths
+                    .active_export_roots(custom.as_deref(), cfg!(feature = "smoke"))
+                    .into_iter()
+                    .next();
+                thread::spawn(move || {
+                    let Some(dir) = target else {
+                        return reply(resp, 422, plain, "未找到可用的导出目录");
+                    };
+                    if let Err(e) = std::fs::create_dir_all(&dir) {
+                        return reply(resp, 422, plain, format!("无法创建导出目录：{e}"));
+                    }
+                    match platform::open_directory(&dir) {
+                        Ok(()) => reply(resp, 200, plain, "ok"),
+                        Err(e) => reply(resp, 422, plain, e),
+                    }
+                });
+            }
             Some("export") if req.method() == "POST" && parts.len() == 6 => {
                 let cmd = parts[4].to_owned();
                 let n = parts[5].parse().unwrap_or(usize::MAX);
                 let data = req.into_body();
-                let roots = paths.export_roots(cfg!(feature = "smoke"));
+                let custom = shared.export_dir.lock().unwrap().clone();
+                let roots = paths.active_export_roots(custom.as_deref(), cfg!(feature = "smoke"));
                 thread::spawn(move || {
                     let result = crate::export::request(
                         &mut shared.exports.lock().unwrap(),
@@ -571,6 +694,7 @@ mod desktop {
         let shared = Arc::new(Shared {
             #[cfg(windows)]
             draft_dir,
+            export_dir: Mutex::new(paths.load_export_dir()),
             ..Shared::default()
         });
         #[cfg(windows)]
