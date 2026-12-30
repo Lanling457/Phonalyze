@@ -1,0 +1,201 @@
+package app.phonalyze;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.media.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.util.Base64;
+import java.io.*;
+import java.nio.file.Files;
+import java.util.concurrent.*;
+import org.json.*;
+
+public class Main extends Activity {
+    WebView web;
+    Player player;
+    Uri shared;
+    boolean ready,visible;
+    final ExecutorService jobs=Executors.newSingleThreadExecutor();
+    volatile boolean busy,recording;
+    String task="",parent="";
+    int mode;
+    static final String HOST="https://phonalyze.invalid/";
+    final ServiceConnection link=new ServiceConnection(){
+        public void onServiceConnected(ComponentName name,IBinder binder){
+            player=((Player.Link)binder).instance();boot();
+        }
+        public void onServiceDisconnected(ComponentName name){player=null;}
+    };
+    void js(String code){runOnUiThread(()->{if(web!=null)web.evaluateJavascript(code,null);});}
+    void msg(String message){js("toast("+JSONObject.quote(message)+")");}
+    void boot(){
+        if(ready&&player!=null){
+            js("boot()");
+            if(shared!=null){js("shared()");}
+        }
+    }
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        web=new WebView(this);
+        web.setBackgroundColor(Color.rgb(11,15,25));
+        android.widget.FrameLayout root=new android.widget.FrameLayout(this);
+        root.addView(web);root.setOnApplyWindowInsetsListener((view,insets)->{
+            view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        setContentView(root);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+        web.addJavascriptInterface(new Bridge(),"Phone");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient(){
+            public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+                String url=r.getUrl().toString();
+                if(url.startsWith(HOST)){
+                    String path=url.substring(HOST.length());
+                    try{
+                        InputStream data;
+                        if(path.matches("(demo|[a-f0-9-]{36})/(pitch[.]json|tempo[.]bin|id3[.]bin|words[.]txt)"))
+                            data=new FileInputStream(new File(getFilesDir(),path));
+                        else if(path.matches("[a-zA-Z0-9.-]+"))data=getAssets().open(path);
+                        else throw new IOException();
+                        String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".html")?"text/html":"application/octet-stream";
+                        return new WebResourceResponse(mime,"UTF-8",200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),data);
+                    }catch(IOException ignored){}
+                }
+                return new WebResourceResponse("text/plain","UTF-8",404,"Absent",null,new ByteArrayInputStream(new byte[0]));
+            }
+            public void onPageFinished(WebView v,String url){ready=true;boot();}
+        });
+        accept(getIntent());
+        bindService(new Intent(this,Player.class),link,BIND_AUTO_CREATE);
+        jobs.execute(()->{try{Engine.demo(this);}catch(Exception e){msg("示例加载失败");}runOnUiThread(()->{if(web!=null)web.loadUrl(HOST+"index.html");});});
+    }
+    void accept(Intent intent){
+        if(Intent.ACTION_SEND.equals(intent.getAction())){
+            Uri uri=intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if(uri!=null&&"content".equals(uri.getScheme()))shared=uri;
+        }
+    }
+    @Override public void onNewIntent(Intent intent){super.onNewIntent(intent);accept(intent);if(shared!=null&&ready)js("shared()");}
+    @Override public void onBackPressed(){js("back()");}
+    @Override public void onResume(){super.onResume();visible=true;}
+    @Override public void onPause(){visible=false;recording=false;if(ready)js("background()");super.onPause();}
+    @Override public void onDestroy(){
+        recording=false;Engine.stopped=true;Engine.cancel(true);jobs.shutdown();
+        unbindService(link);web.removeJavascriptInterface("Phone");web.destroy();web=null;super.onDestroy();
+    }
+    private class Bridge {
+        @JavascriptInterface public String list(){
+            JSONArray array=new JSONArray();
+            File[] files=getFilesDir().listFiles();
+            if(files!=null)for(File d:files)if(d.getName().matches("[a-f0-9-]{36}")){
+                try{array.put(new JSONObject(new String(Files.readAllBytes(new File(d,"meta.json").toPath()),"UTF-8")));}catch(Exception ignored){}
+            }
+            return array.toString();
+        }
+        @JavascriptInterface public boolean model(){return new File(getFilesDir(),"models/UVR-MDX-NET-Voc_FT.onnx").isFile();}
+        @JavascriptInterface public int progress(){return Engine.progress();}
+        @JavascriptInterface public void cancel(){Engine.stopped=true;Engine.cancel(true);}
+        @JavascriptInterface public void remove(String id){
+            if(id.matches("[a-f0-9-]{36}"))Engine.remove(Engine.dir(Main.this,id));
+        }
+        @JavascriptInterface public void pick(String kind,int how,String target){
+            runOnUiThread(()->{
+                if(busy||recording){msg("请先完成当前任务");return;}
+                task=kind;mode=how;parent=target;
+                if(kind.equals("shared")&&shared!=null){Uri uri=shared;shared=null;load(uri);return;}
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                if(kind.equals("song")||kind.equals("take"))i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","video/*"});
+                startActivityForResult(i,1);
+            });
+        }
+        @JavascriptInterface public void send(String raw){
+            runOnUiThread(()->{try{command(new JSONObject(raw));}catch(Exception e){msg("操作失败 · "+e.getMessage());}});
+        }
+        @JavascriptInterface public void hide(){runOnUiThread(()->moveTaskToBack(true));}
+    }
+    void command(JSONObject o)throws Exception{
+        if(player==null)return;
+        switch(o.getString("cmd")){
+        case "state":js("state("+player.pos()+","+player.playing()+")");break;
+        case "open":player.open(o.getString("id"),o.getString("stem"),o.getString("title"),o.getInt("ms"),o.getBoolean("run"));break;
+        case "play":player.play();break;
+        case "pause":player.pause();break;
+        case "seek":player.seek(o.getInt("ms"));break;
+        case "range":player.range(o.getInt("a"),o.getInt("b"));break;
+        case "speed":player.params((float)o.getDouble("speed"),(float)o.getDouble("pitch"));break;
+        case "mic":
+            if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},9);return;
+            }
+            microphone();break;
+        case "stop":recording=false;break;
+        }
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] result){
+        super.onRequestPermissionsResult(code,permissions,result);
+        if(code==9)js("permission("+(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)+")");
+    }
+    void microphone(){
+        if(recording||!visible)return;
+        recording=true;
+        new Thread(()->{
+            int rate=16000;
+            AudioRecord mic=null;
+            try{
+                mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,
+                        Math.max(8192,AudioRecord.getMinBufferSize(rate,16,2)));
+                mic.startRecording();
+                if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
+                byte[] buffer=new byte[1280];
+                js("micReady()");
+                while(recording){
+                    int n=mic.read(buffer,0,buffer.length);
+                    if(n<=0)break;
+                    js("sample('"+Base64.encodeToString(buffer,0,n,Base64.NO_WRAP)+"')");
+                }
+            }catch(Exception e){msg("麦克风不可用，请检查权限或其他录音应用");}
+            finally{recording=false;if(mic!=null)mic.release();js("micEnd()");}
+        },"PitchInput").start();
+    }
+    @Override public void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(result==RESULT_OK&&data!=null&&data.getData()!=null)load(data.getData());
+    }
+    void load(Uri uri){
+        final String kind=task,id=parent;final int m=mode;
+        busy=true;Engine.stopped=false;Engine.cancel(false);js("working(true)");
+        jobs.execute(()->{
+            try{
+                if(kind.equals("model")){
+                    File d=new File(getFilesDir(),"models");d.mkdirs();
+                    File f=new File(d,"install.tmp");
+                    Engine.copy(getContentResolver().openInputStream(uri),f,66762490);
+                    var digest=java.security.MessageDigest.getInstance("SHA-256");
+                    try(var in=new FileInputStream(f)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)digest.update(buf,0,n);}
+                    String hash=String.format("%064x",new java.math.BigInteger(1,digest.digest()));
+                    if(!hash.equals("534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111")){f.delete();throw new IOException("请使用 UVR-MDX-NET-Voc_FT.onnx");}
+                    Files.move(f.toPath(),new File(d,"UVR-MDX-NET-Voc_FT.onnx").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    msg("AI 人声模型已安装");js("modelReady()");
+                }else if(kind.equals("lyrics")){
+                    Engine.copy(getContentResolver().openInputStream(uri),new File(Engine.dir(this,id),"words.txt"),2000000);
+                    js("reloadLyrics()");
+                }else{
+                    JSONObject song=Engine.load(this,uri,m,kind.equals("take")?id:"");
+                    js("imported("+song.toString()+")");
+                }
+            }catch(Exception e){msg("导入失败 · "+e.getMessage());}
+            finally{busy=false;js("working(false)");}
+        });
+    }
+}

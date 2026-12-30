@@ -1,0 +1,6 @@
+/build/
+/native/target/
+*.jks
+*.apk
+*.keystore
+__pycache__/

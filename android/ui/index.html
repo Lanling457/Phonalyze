@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'">
+<title>Phonalyze</title>
+<link rel="stylesheet" href="mobile.css">
+<body>
+<header><div class="logo"><i></i><i></i><i></i><i></i><i></i></div><strong>Phonalyze</strong><small id="edition">1.0</small><div class="grow"></div><button class="primary" onclick="importPanel()">＋ 导入</button></header>
+<main>
+<section id="home">
+<div class="row" id="track"><div id="cover"></div><div class="grow"><h2 id="song">暮色回声</h2><small id="info">正在准备练习曲</small></div><button onclick="stats()">音域 ↗</button></div>
+<div id="scope">
+<div class="row" id="meter"><strong id="note">—</strong><div class="grow"><div id="freq">— Hz</div><small id="cents">等待播放</small></div><button id="measure" onclick="startMic('meter')">实时测音</button><button id="more" onclick="tools()">•••</button></div>
+<div id="canvasBox"><canvas id="chart"></canvas></div>
+<label class="row" id="threshold">置信度<input type="range" min="0" max="100" value="0" id="limit" class="grow"><output id="pct">0%</output><button id="label" onclick="labels=!labels;toggle(this,labels);draw()">标注</button></label>
+</div>
+<button id="lyric" onclick="lyricsPanel()">歌词</button>
+<div class="row tabs" id="stems"></div>
+<div class="row" id="scrub"><time id="elapsed">00:00</time><input type="range" min="0" max="55" step=".01" value="0" id="seek" class="grow"><time id="end"></time></div>
+<div class="row controls"><button id="loop" onclick="ab()">A·B</button><button onclick="jump(t-5)">−5s</button><button id="play" class="primary" onclick="play()">▶</button><button onclick="jump(t+5)">+5s</button><button id="speed" onclick="speedPanel()">1×</button></div>
+</section>
+<section id="library" hidden></section>
+<section id="practice" hidden></section>
+<section id="profile" hidden></section>
+</main>
+<nav></nav>
+<dialog id="sheet"><div class="row"><h2 class="grow" id="heading"></h2><button onclick="closeSheet()">关闭</button></div><div id="options"></div></dialog>
+<aside id="busy" hidden>正在读取音频 <button onclick="Phone.cancel()">取消</button></aside><aside id="toast" hidden></aside>
+<script src="music.js"></script><script src="pitch.js"></script><script src="tempo.js"></script><script src="tonality.js"></script><script src="id3.js"></script>
+<script>window.module={exports:{}}</script><script src="lyrics.js"></script>
+<script>const Ly=module.exports;delete window.module</script>
+<script src="demo.js"></script>
+<script src="mobile.js"></script>
+</body></html>

@@ -609,7 +609,12 @@ fn runtime_path(home: &Path) -> Result<PathBuf, String> {
         }
         Err("应用包缺少 libonnxruntime.dylib。请重新下载完整安装包，或先使用快速分离。".into())
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "android")]
+    {
+        let _ = home;
+        Ok(PathBuf::from("libonnxruntime.so"))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "android")))]
     {
         let dll = home.join("onnxruntime.dll");
         if !dll.is_file() {
