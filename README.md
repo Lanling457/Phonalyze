@@ -1,5 +1,9 @@
 # Phonalyze · 音高工作台
 
+> **Android 测试分支 · v1.3.3**　[安卓使用说明、模型下载和 APK 构建](android/README.md) · [桌面版主分支](https://github.com/lululu0515/Phonalyze/tree/main)
+>
+> 在手机上分析本地歌曲、跟唱对比、逐句练习、测量音域和记录进步。支持 Android 10 及以上的 ARM64 手机与 x86_64 模拟器。以下内容为桌面版说明。
+
 在 Windows 与 macOS（Apple Silicon）上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。Phonalyze 把人声分离、音高曲线、同步歌词和片段循环放在同一条时间轴上。进入「视频制作」还可以把分析结果生成横屏或竖屏 MP4。Rust 引擎在本机处理音频，无需注册账号。
 
 [版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest) · [外观与主题](#外观与主题) · [AI 人声分离模型](#安装-ai-人声分离模型可选) · [开发与构建](#开发与构建) · [参与贡献](CONTRIBUTING.md)

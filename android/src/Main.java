@@ -22,6 +22,7 @@ public class Main extends Activity {
     boolean ready,visible;
     final ExecutorService jobs=Executors.newSingleThreadExecutor();
     volatile boolean busy,recording;
+    volatile ModelStore download;
     File exporting;
     String task="",parent="";
     int mode;
@@ -92,7 +93,7 @@ public class Main extends Activity {
     @Override public void onResume(){super.onResume();visible=true;}
     @Override public void onPause(){visible=false;recording=false;if(ready)js("background()");super.onPause();}
     @Override public void onDestroy(){
-        recording=false;Engine.stopped=true;Engine.cancel(true);jobs.shutdown();
+        recording=false;if(download!=null)download.cancel();Engine.stopped=true;Engine.cancel(true);jobs.shutdown();
         unbindService(link);web.removeJavascriptInterface("Phone");web.destroy();web=null;super.onDestroy();
     }
     private class Bridge {
@@ -104,9 +105,13 @@ public class Main extends Activity {
             }
             return array.toString();
         }
-        @JavascriptInterface public boolean model(){return new File(getFilesDir(),"models/UVR-MDX-NET-Voc_FT.onnx").isFile();}
+        @JavascriptInterface public boolean model(){return new ModelStore(getFilesDir(),null).installed();}
         @JavascriptInterface public int progress(){return Engine.progress();}
-        @JavascriptInterface public void cancel(){Engine.stopped=true;Engine.cancel(true);}
+        @JavascriptInterface public void cancel(){
+            ModelStore current=download;
+            if(current!=null)current.cancel();
+            else {Engine.stopped=true;Engine.cancel(true);}
+        }
         @JavascriptInterface public void remove(String id){
             if(id.matches("[a-f0-9-]{36}"))Engine.remove(Engine.dir(Main.this,id));
         }
@@ -128,6 +133,7 @@ public class Main extends Activity {
     void command(JSONObject o)throws Exception{
         if(player==null)return;
         switch(o.getString("cmd")){
+        case "model":installModel(null,o.getInt("source"));break;
         case "state":js("state("+player.pos()+","+player.playing()+","+o.optDouble("sent",0)+","+o.optInt("epoch",0)+")");break;
         case "open":player.open(o.getString("id"),o.getString("stem"),o.getString("title"),o.getInt("ms"),o.getBoolean("run"));break;
         case "play":player.play();break;
@@ -209,22 +215,32 @@ public class Main extends Activity {
             });
         }else if(request==1)load(data.getData());
     }
+    void installModel(Uri uri,int first){
+        if(busy||recording){msg("请先完成当前任务");return;}
+        busy=true;
+        ModelStore store=new ModelStore(getFilesDir(),(source,n)->js("modelProgress("+source+","+n+")"));
+        download=store;
+        js("modelStart("+first+")");
+        jobs.execute(()->{
+            String result;
+            try{
+                if(uri==null)store.download(first);
+                else store.install(getContentResolver().openInputStream(uri),-1);
+                result="";
+            }catch(Exception e){
+                result=e.getMessage()==null?"请检查文件或网络后重试":e.getMessage();
+            }
+            download=null;busy=false;
+            js("modelDone("+JSONObject.quote(result)+")");
+        });
+    }
     void load(Uri uri){
+        if(task.equals("model")){installModel(uri,-1);return;}
         final String kind=task,id=parent;final int m=mode;
         busy=true;Engine.stopped=false;Engine.cancel(false);js("working(true)");
         jobs.execute(()->{
             try{
-                if(kind.equals("model")){
-                    File d=new File(getFilesDir(),"models");d.mkdirs();
-                    File f=new File(d,"install.tmp");
-                    Engine.copy(getContentResolver().openInputStream(uri),f,66762490);
-                    var digest=java.security.MessageDigest.getInstance("SHA-256");
-                    try(var in=new FileInputStream(f)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)digest.update(buf,0,n);}
-                    String hash=String.format("%064x",new java.math.BigInteger(1,digest.digest()));
-                    if(!hash.equals("534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111")){f.delete();throw new IOException("请使用 UVR-MDX-NET-Voc_FT.onnx");}
-                    Files.move(f.toPath(),new File(d,"UVR-MDX-NET-Voc_FT.onnx").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    msg("AI 人声模型已安装");js("modelReady()");
-                }else if(kind.equals("lyrics")){
+                if(kind.equals("lyrics")){
                     Engine.copy(getContentResolver().openInputStream(uri),new File(Engine.dir(this,id),"words.txt"),2000000);
                     js("reloadLyrics()");
                 }else{

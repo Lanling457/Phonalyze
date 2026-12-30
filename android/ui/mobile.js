@@ -30,7 +30,7 @@ function go(n){
   $('practice').innerHTML=practicePage();
   if(asset)$('practiceCover').style.backgroundImage='url('+asset+')';
  }
- if(n===3)$('profile').innerHTML='<h2>我的</h2>'+addons.map(x=>x.profile?.()||'').join('')+item('AI 人声分离',Phone.model()?'已安装 · 重新导入模型':'导入 UVR-MDX-NET-Voc_FT.onnx',"pick('model',0)")+'<p>Phonalyze '+$('edition').textContent+' · Android<br>音频与练习记录仅保存在本机。<br>音高、音域和调性均为估计值，分离结果可能残留乐器或和声。</p>';
+ if(n===3)$('profile').innerHTML='<h2>我的</h2>'+addons.map(x=>x.profile?.()||'').join('')+item('AI 人声分离',Phone.model()?'模型已安装 · 管理模型':'在线下载或导入本地模型',"modelPanel()")+'<p>Phonalyze '+$('edition').textContent+' · Android<br>音频与练习记录保存在本机，仅在线下载模型时联网。<br>音高、音域和调性均为估计值，分离结果可能残留乐器或和声。</p>';
  document.querySelector('main').scrollTop=0;resize();animateChart();
 }
 function resize(){document.body.classList.toggle('wide',!page&&innerWidth>innerHeight&&innerHeight<600);draw()}
@@ -52,12 +52,12 @@ function shared(){importPanel('shared')}
 function importPanel(kind='song'){
  panel(kind==='take'?'导入我的演唱':kind==='shared'?'接收分享的歌曲':'导入音频或视频',
  '<p>读取本地音轨，最长 8 分钟，文件不超过 512 MB。立体声混音建议先分离人声。</p>'+
- [1,2,0].map(i=>item(modes[i],['清唱或独奏 · 保留原音', '无需模型 · 可能保留伴奏',Phone.model()?'使用已验证的模型 · 需要更多内存':'先导入 Voc_FT 模型'][i],`pick('${kind}',${i})`)).join(''));
+ [1,2,0].map(i=>item(modes[i],['清唱或独奏 · 保留原音', '无需模型 · 可能保留伴奏',Phone.model()?'使用已验证的模型 · 需要更多内存':'下载或导入 Voc_FT 模型'][i],`pick('${kind}',${i})`)).join(''));
 }
 function pick(kind,how){
  if(mic)return toast('请先结束录音');
  closeSheet();
- if(how===2&&!Phone.model()){toast('请选择 UVR-MDX-NET-Voc_FT.onnx，安装后重新导入歌曲');kind='model'}
+ if(how===2&&!Phone.model()){modelPanel(kind);return}
  Phone.pick(kind,how,song.id);
 }
 function working(on){
@@ -65,7 +65,7 @@ function working(on){
  const update=()=>{$('busy').firstChild.textContent=Phone.progress()?'本机分析 '+Phone.progress()+'%  ':'正在读取文件  '};
  if(on){update();job=setInterval(update,500)}
 }
-function modelReady(){if(page===3)go(3)}
+
 function imported(x){if(x.parent)addons.forEach(z=>z.imported?.(x));else choose(x.id)}
 async function binary(id,file){const res=await fetch(id+'/'+file);return res.ok?res.arrayBuffer():null}
 async function readTrack(meta){

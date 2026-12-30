@@ -1,0 +1,54 @@
+# Phonalyze for Android · 1.3.3 测试版
+
+使用 Android 10 及以上的 arm64-v8a 手机或 x86_64 模拟器，建议保持 Android System WebView 更新。应用包名为 `app.phonalyze`。本分支保留桌面代码供安卓复用，移动端没有视频编辑器。
+
+## 试用
+
+1. 打开「分析」，播放示例器乐曲《暮色回声》。单指横拖曲线定位，双指调节时间跨度。点琴键试听，拖置信度按音符块过滤。通过 A·B 设定片段循环，倍速按钮可独立调速。
+2. 点「导入」选择歌曲或带音轨的视频，或从其他应用分享本地媒体。支持系统解码器能读出的音频，常见格式包括 MP3、AAC、M4A、FLAC、WAV 和 MP4。上限为 8 分钟、512 MB，需单声道或立体声，解码为 8–96 kHz 的 16 位 PCM。导入后保留本地单声道工作副本，导出 WAV 也采用此副本。右上角音域面板可以查看分布与调性变化。
+3. 「快速分离」在 CPU 上估计居中人声，清唱可以直接使用「干声分析」。有伴奏的歌曲建议试用 AI 分离，首次从「我的 → AI 人声分离」下载安装或导入本地模型。AI 使用 44.1 kHz，其他模式使用 22.05 kHz。建议留足空间和内存，长任务保持应用在前台。低内存设备可改用快速分离。取消任务可能要等当前推理片段结束。
+4. MP3 封面、内嵌歌词可自动读取。点歌词可导入 LRC、SRT 或文本。没有逐字时间时，逐字音高谱采用估时。分离、音域、音准、速度和调性分析结果仅供练习参考。
+5. 在「练习」选择歌曲，戴耳机跟唱或导入演唱。结束后可以切换「自己」、对比参考轨迹、按句回放和导出录音。在复盘里校正录音偏移。外放被麦克风录入的声音无法仅靠静音原曲消除。
+6. 先测量稳定音域，再用适唱度面板推荐或试听移调。音域测试至少需要三个稳定音。用测音、节拍器、模唱、长音、音阶、滑音、音名和音程练习训练，在「我的」查看成长记录。命中率以可比较的有效音高为分母，允许 ±50 音分，需结合有效覆盖率阅读。
+
+## 模型与数据
+
+仅在用户选择在线安装模型时从 GitHub 下载，两个来源依次回退。下载时会向 GitHub 及其发布文件服务发出请求，歌曲和录音不上传。也可离线导入。模型为 `UVR-MDX-NET-Voc_FT.onnx`，按字节数和 SHA-256 双重验证后原子替换，失败或取消保留已有模型。
+
+- [Phonalyze v1.0.0 模型文件](https://github.com/lululu0515/Phonalyze/releases/download/v1.0.0/UVR-MDX-NET-Voc_FT.onnx)
+- [TRvlvr 模型发布页](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models)
+- 66,762,490 字节，SHA-256 为 `534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111`。
+
+文件、分析和跟唱录音保存在应用私有目录，最近 1500 项练习记录使用本地 WebView 存储。「我的」可清空统计。卸载或清除数据会移除本地内容，请先导出需要的录音。只有麦克风功能会请求录音授权，离开前台停止录音。后台音频使用系统媒体通知和耳机控制。
+
+## 开发与测试
+
+Android 原生 Java 负责文件选择、解码、播放、录音及模型管理。触控界面使用应用内 WebView 和 Canvas。Rust 通过 JNI 复用仓库的 pitch、separate、chroma 与 mdx 模块。共享 JS 由打包脚本从上层目录拷贝。构建脚本直接调用 Android SDK 工具。
+
+准备 JDK 17、Node.js 20+、Python 3.10+、Rust stable、Android SDK Platform 36、Build Tools 36.0.0、NDK 27.1.12297006。设置 ANDROID_HOME、JAVA_HOME，确保 java、javac、jar、keytool、cargo、node 在 PATH 中。可通过 NDK 环境变量覆盖 NDK 目录。首次构建需要获取 Rust 依赖与校验过的 ONNX Runtime Android 1.22.0 AAR。
+
+```sh
+git switch app
+rustup target add aarch64-linux-android x86_64-linux-android
+python android/build.py
+adb install -r android/build/Phonalyze.apk
+node android/test/metrics.cjs
+node android/test/clock.cjs
+python -m pip install playwright
+python -m playwright install chromium
+python android/test/ui.py
+```
+
+UI 测试也可以指定 BROWSER_CHANNEL=msedge 使用已安装的 Edge。通过浏览器模拟原生接口，不代替真机解码、录音和蓝牙延迟验证。安装包使用 android/build/local.jks 本地测试签名，保留密钥以便后续覆盖安装。不要用这把测试密钥发布到应用商店。
+
+## 版本
+
+- 1.0 本地导入与曲库、音高分析、音轨切换、同步歌词、实时测音、变速与循环。
+- 1.1 跟唱与录音、导入演唱、双轨复盘、延迟校准、WAV 导出。
+- 1.2 音域测试、适唱度、升降调、逐句练习。
+- 1.3 视唱练耳、长音与滑音、节拍器、练习历史与成长记录。
+- 1.3.1 同步屏幕刷新、批量绘制曲线，统一使用棱镜极光舱。
+- 1.3.2 重排练习室，提供换歌、快捷工具、专项训练和继续练习。
+- 1.3.3 新增双来源模型下载和离线安装校验。
+
+原创代码与示例器乐曲采用仓库的 [MIT 许可](../LICENSE)。另见 [ONNX Runtime 许可](https://github.com/microsoft/onnxruntime/blob/v1.22.0/LICENSE) 和 [第三方声明](https://github.com/microsoft/onnxruntime/blob/v1.22.0/ThirdPartyNotices.txt)。模型单独下载，使用与分发请遵循发布方的条款。
