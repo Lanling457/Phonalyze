@@ -1,5 +1,15 @@
 # Phonalyze · 音高工作台
 
+> **关于本分支（`Lanling457/Phonalyze` · 在线原唱与搜词特色版）**
+> 本仓库基于上游官方 **[lululu0515/Phonalyze `v2.0.0`](https://github.com/lululu0515/Phonalyze)**（纯离线本地版本，此前我们贡献的 DirectML GPU 加速、模型下载进度条、高分屏缩放、双轨移调/容差/KTV 预设、演唱复盘与歌词音高谱已全部合入上游 `v2.0.0`）。
+>
+> 在 100% 保留上游 `v2.0.0` 全部功能与三套旗舰主题的基础上，本分支仅在 Windows 桌面端额外保留两项**在线辅助特色**：
+> - **在线原唱获取**：顶栏「在线原唱」支持 B 站关键词流式搜索（可暂停/继续）或粘贴视频链接（依托本机 `yt-dlp` / `ffmpeg`），并支持一键作为原唱与当前翻唱自动开启双轨对比；
+> - **在线同步歌词搜索**：歌词面板与演唱复盘中支持一键搜索 **网易云音乐 + LRCLIB** 双源同步 LRC（可在「分析设置」中切换歌词来源与 B 站搜索条数上限）。
+>
+> - 下载**纯离线官方原版**：[lululu0515/Phonalyze Releases](https://github.com/lululu0515/Phonalyze/releases/latest)
+> - 下载**本分支（含在线搜原唱 / 在线搜歌词）**：[Lanling457/Phonalyze Releases](https://github.com/Lanling457/Phonalyze/releases)
+
 在 Windows 与 macOS（Apple Silicon）上听一段歌，看清每个音从哪里起、在哪里滑动、最后落在哪个音高。Phonalyze 把人声分离、音高曲线、同步歌词和片段循环放在同一条时间轴上。进入「视频制作」还可以把分析结果生成横屏或竖屏 MP4。Rust 引擎在本机处理音频，无需注册账号。
 
 [版本说明与校验值](https://github.com/lululu0515/Phonalyze/releases/latest) · [外观与主题](#外观与主题) · [AI 人声分离模型](#安装-ai-人声分离模型可选) · [开发与构建](#开发与构建) · [参与贡献](CONTRIBUTING.md)

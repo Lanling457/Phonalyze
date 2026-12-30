@@ -489,6 +489,7 @@
             if(s.track===preview&&!s.live){
               Object.assign(preview,info,{saved:song.saved,mdxBackend:song.mdxBackend,analyzing:false});
               analysisChanged(preview);
+              if(q.onReady)q.onReady(preview);
             }
           }else if(q.select||!song.saved){
             ++rev;
@@ -496,6 +497,7 @@
             try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
             useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
+            if(q.onReady)q.onReady(song);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
           }
@@ -516,7 +518,7 @@
       }
       busy=false;
     }
-    function enqueue(files){
+    function enqueue(files,options={}){
       if(s.live||!files.length)return;
       const all=Array.from(files),sidecars=all.filter(isLyric),media=all.filter(f=>!isLyric(f));
       if(!media.length){lyrics.importFile(sidecars[0]);return}
@@ -524,7 +526,7 @@
       for(const file of media){
         const lyric=sidecars.find(f=>baseName(f).toLowerCase()===baseName(file).toLowerCase())||
           (media.length===1&&sidecars.length===1?sidecars[0]:null);
-        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0});
+        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0,onReady:media.length===1?options.onReady:null});
       }
       refreshQueue();processQueue();
     }

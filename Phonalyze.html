@@ -1668,6 +1668,39 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 
 </style>
   <style>
+#onlineImport { gap:6px; padding:0 10px }
+.fetch-status { padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:var(--bg); font-size:var(--font-label); color:var(--muted); margin-bottom:12px; line-height:1.5 }
+.fetch-status.ok { border-color:color-mix(in srgb,var(--signal) 40%,transparent); background:var(--signal-bg); color:var(--signal) }
+.fetch-status.warn { border-color:color-mix(in srgb,var(--take) 45%,transparent); background:var(--take-bg); color:var(--take) }
+.fetch-status small { display:inline-block; margin-top:4px; color:var(--secondary); font-family:Consolas,monospace; font-size:12px; user-select:text }
+.fetch-pair { display:flex; align-items:center; gap:9px; padding:10px 12px; margin-bottom:12px; border-radius:9px; border:1px solid color-mix(in srgb,var(--take) 38%,transparent); background:var(--take-bg); font-size:var(--font-label); color:var(--take); cursor:pointer }
+.fetch-pair b { color:var(--fg); font-weight:600 }
+.fetch-pair input { flex:none }
+.fetch-paths { margin-bottom:14px; border:1px solid var(--border); border-radius:9px; padding:8px 12px; background:var(--bg) }
+.fetch-paths summary { cursor:pointer; font-size:12px; color:var(--muted) }
+.fetch-paths .pref { margin-top:8px }
+.fetch-paths input { flex:1; min-width:0; max-width:340px; padding:6px 10px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:text; font-size:12px }
+.fetch-section { margin-top:14px }
+.fetch-section h3 { font-size:var(--font-label); font-weight:600; color:var(--fg); margin-bottom:8px }
+.fetch-row { display:flex; gap:8px }
+.fetch-row input { flex:1; min-width:0; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:text; user-select:text }
+.fetch-row input:focus { border-color:var(--accent); outline:none }
+.fetch-search-bar { margin-top:10px; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--selected); display:flex; align-items:center; gap:10px; font-size:12px; color:var(--accent-soft) }
+.fetch-search-bar span { white-space:nowrap }
+.fetch-search-bar progress { flex:1; min-width:80px; height:6px }
+.fetch-search-bar .btn { height:26px; padding:0 10px; font-size:12px }
+.fetch-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:280px; overflow:auto; font-size:var(--font-label); color:var(--muted) }
+.fetch-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:var(--bg) }
+.fetch-item:hover { border-color:var(--accent); background:var(--raised) }
+.fetch-meta { min-width:0; flex:1 }
+.fetch-meta b { display:block; color:var(--fg); font-size:var(--font-label); font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.fetch-meta small { display:block; margin-top:2px; font-size:12px; color:var(--muted) }
+.fetch-job { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid var(--accent-deep); background:var(--selected); display:flex; align-items:center; gap:10px; font-size:var(--font-label); color:var(--accent-soft) }
+.fetch-job progress { flex:1 }
+@media(max-width:1180px) { #onlineImport span { display:none } #onlineImport { padding:0 9px } }
+
+</style>
+  <style>
 #exports { min-width:218px; max-height:66vh; overflow:auto }
 .video-choice { display:flex; gap:2px; align-items:center; margin-bottom:5px; border-bottom:1px solid color-mix(in srgb,var(--fg) 9%,transparent); padding-bottom:5px }
 #videoQuick,#videoOptions { background:color-mix(in srgb,var(--accent) 9%,transparent); color:var(--accent); height:40px }
@@ -2632,6 +2665,7 @@ body.gallery { --spine:clamp(199px,17vw,263px); display:grid; grid-template-colu
       <div class="actions">
         <button id="engine" title="选择导入时使用的分析引擎" hidden><span></span><b></b><i data-i="chevron"></i></button>
         <button class="btn mic" id="live" title="用麦克风实时检测音高"><i data-i="mic"></i><span>实时测音</span></button>
+        <button class="btn" id="onlineImport" hidden title="搜 B站原唱或粘贴视频链接提取分析"><i data-i="search"></i><span>在线原唱</span></button>
         <button class="btn primary" id="import" title="选择一个或多个音频、视频或歌词文件"><i data-i="upload"></i>导入音频</button>
         <span class="divider"></span>
         <button class="icon-btn" id="appearance" title="外观与主题" aria-label="外观与主题" aria-haspopup="dialog"><i data-i="palette"></i></button>
@@ -3019,6 +3053,8 @@ body.gallery { --spine:clamp(199px,17vw,263px); display:grid; grid-template-colu
     <label class="pref">双轨导入自动匹配调性<input type="checkbox" id="autoKeyShift"></label>
     <label class="pref">隐藏非演唱歌词行<input type="checkbox" id="hideLyricCredits"></label>
     <label class="pref">歌词音高谱默认标音 <select id="sheetFormat"><option value="note">音名 (G4)</option><option value="jianpu">首调简谱 (5)</option></select></label>
+    <label class="pref" id="lyricSourceRow" hidden>在线搜词来源 <select id="lyricSource"><option value="both">网易云 + LRCLIB（双源）</option><option value="netease">仅网易云中文歌词库</option><option value="lrclib">仅 LRCLIB 国际歌词库</option></select></label>
+    <label class="pref" id="biliLimitRow" hidden>B站搜索条数上限 <select id="biliLimit"><option value="10">10 条</option><option value="20">20 条</option><option value="30">30 条</option><option value="50">50 条</option></select></label>
     <label class="pref" id="uiScaleRow" hidden>界面缩放 <select id="uiScale"><option value="auto">自动适配</option><option value="0.75">75%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
     <label class="pref">字体大小 <select id="fontSize"><option value="compact">紧凑</option><option value="normal">标准</option><option value="large">偏大</option><option value="xlarge">特大</option></select></label>
     <label class="pref" id="mdxDeviceRow" hidden>AI 加速设备 <select id="mdxDevice"><option value="-2">自动（独显优先）</option><option value="-1">仅 CPU（兼容模式）</option></select></label>
@@ -5211,7 +5247,7 @@ initMusic();
     parse, activeIndex, exportLrc, distribute, markLine, decode, practice
   };
 
-  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download, onChange}) {
+  globalThis.createLyrics = function createLyrics({seek, getTime, toast, download, getPrefs, onChange}) {
     const $ = id => document.getElementById(id);
     const strip = $('lyricStrip'), button = $('lyrics'), media = $('media');
     const panel = document.createElement('dialog');
@@ -5221,6 +5257,7 @@ initMusic();
     panel.innerHTML = `
       <header class="ly-head">
         <div class="ly-name"><h2 id="lyTitle">歌词</h2><div id="lyName"></div></div>
+        <button class="btn" id="lyOnline" hidden title="从网易云与 LRCLIB 在线搜索同步歌词"><i data-i="search"></i>在线搜词</button>
         <button class="btn" id="lyImport"><i data-i="upload"></i>导入</button>
         <input id="lyFile" type="file" accept=".lrc,.srt,.txt" hidden>
         <button class="btn" id="lyEdit">编辑</button>
@@ -5636,7 +5673,129 @@ initMusic();
       const r = panel.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) panel.close();
     };
-    return {load, tick, importFile, attachFile, toggle, hide,
+    function applyLrc(raw) {
+      if (!track || !raw) return false;
+      const parsed = parse(raw);
+      if (parsed.lines.length) {
+        apply(parsed);
+        return true;
+      }
+      open(raw);
+      notify('该歌词暂无时间戳，请逐行标记或点击「均分时间」');
+      return false;
+    }
+    const onlineDialog = document.createElement('dialog');
+    onlineDialog.id = 'lyOnlineDialog';
+    onlineDialog.innerHTML = `
+      <div class="dialog-title"><h2>在线搜同步歌词（网易云 + LRCLIB）</h2><button class="icon-btn" id="lyOnClose" title="关闭"><i data-i="close"></i></button></div>
+      <div class="dialog-body">
+        <div class="fetch-row">
+          <input id="lyOnQuery" placeholder="输入歌名和歌手（如：晴天 周杰伦）" autocomplete="off">
+          <button class="btn primary" id="lyOnGo">搜索</button>
+        </div>
+        <div id="lyOnStatus" class="fetch-status" hidden style="margin-top:10px"></div>
+        <div id="lyOnList" class="fetch-list"></div>
+      </div>`;
+    drawIcons(onlineDialog);
+    document.body.append(onlineDialog);
+    const isWin = window.phonalyzeDesktop?.platform === 'windows';
+    if (isWin) $('lyOnline').hidden = false;
+
+    function guessLyricQuery(name) {
+      if (!name || name === '暮色回声' || name === '麦克风录音' || name === '实时测音') return '';
+      const str = String(name);
+      const book = str.match(/《([^》]+)》/);
+      if (book && book[1].trim()) return book[1].trim();
+      return str
+        .split(/\s*[|｜]\s*/)[0]
+        .replace(/【[^】]*】/g, ' ')
+        .replace(/\s*[-_]\s*(ktv|翻唱|录音|现场|伴奏|cover|live|demo)\s*$/i, '')
+        .replace(/\s*[([（](ktv|翻唱|录音|现场|伴奏|cover|live|demo|纯享|hi-res|4k|无损|官方mv|mv)[)\]）]\s*/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    function fmtDur(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '';
+      const t = Math.round(sec);
+      return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    }
+    async function runOnlineSearch() {
+      const q = $('lyOnQuery').value.trim();
+      const status = $('lyOnStatus'), rows = $('lyOnList');
+      if (!q) { status.hidden = false; status.textContent = '请输入歌名或歌手关键词'; return; }
+      const src = getPrefs?.()?.lyricSource || 'both';
+      status.hidden = false;
+      status.className = 'fetch-status';
+      status.textContent = src === 'netease'
+        ? '正在搜索网易云中文歌词库…'
+        : src === 'lrclib'
+          ? '正在搜索 LRCLIB 国际歌词库…'
+          : '正在并行搜索网易云与 LRCLIB 歌词库…';
+      rows.replaceChildren();
+      $('lyOnGo').disabled = true;
+      try {
+        const res = await fetch('/engine/fetch/lyrics', {
+          method: 'POST',
+          headers: { 'X-Phonalyze': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q, source: src })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          status.textContent = '未找到匹配歌词，可尝试精简关键词（只填歌名）或手动导入 LRC。';
+          return;
+        }
+        status.hidden = true;
+        rows.replaceChildren(...items.map(item => {
+          const synced = !!item.synced_lyrics;
+          const card = document.createElement('div');
+          card.className = 'fetch-item';
+          const info = document.createElement('div');
+          info.className = 'fetch-meta';
+          const title = document.createElement('b');
+          title.textContent = item.track_name + (item.artist_name ? ' - ' + item.artist_name : '');
+          const sub = document.createElement('small');
+          sub.textContent = [item.source || '歌词库', synced ? '✓ 同步时间戳 LRC' : '纯文本（需打点）', fmtDur(item.duration), item.album_name].filter(Boolean).join(' · ');
+          info.append(title, sub);
+          const btn = document.createElement('button');
+          btn.className = 'btn' + (synced ? ' primary' : '');
+          btn.textContent = synced ? '挂载歌词' : '载入编辑';
+          btn.onclick = () => {
+            onlineDialog.close();
+            applyLrc(synced ? item.synced_lyrics : item.plain_lyrics);
+          };
+          card.append(info, btn);
+          return card;
+        }));
+      } catch (err) {
+        status.className = 'fetch-status warn';
+        status.textContent = '搜索失败：' + (err.message || err);
+      } finally {
+        $('lyOnGo').disabled = false;
+      }
+    }
+    function searchOnline(initialQuery) {
+      if (!track) return;
+      if (!isWin) return toast('在线搜词仅在 Windows 桌面版可用');
+      const q = initialQuery || guessLyricQuery(track.title ? [track.title, track.artist].filter(Boolean).join(' ') : track.name);
+      $('lyOnQuery').value = q;
+      $('lyOnList').replaceChildren();
+      $('lyOnStatus').hidden = true;
+      if (!onlineDialog.open) onlineDialog.showModal();
+      $('lyOnQuery').focus();
+      if (q) runOnlineSearch();
+    }
+    $('lyOnline').onclick = () => searchOnline();
+    $('lyOnClose').onclick = () => onlineDialog.close();
+    $('lyOnGo').onclick = runOnlineSearch;
+    $('lyOnQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runOnlineSearch(); } };
+    onlineDialog.onclick = e => {
+      if (e.target !== onlineDialog) return;
+      const r = onlineDialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onlineDialog.close();
+    };
+    return {load, tick, importFile, attachFile, applyLrc, searchOnline, toggle, hide,
       shiftBy:deltaMs=>shift(delay+deltaMs),
       resetDelay:()=>shift(0),
       applyTimeTransform, alignFromLine, undoAlign, canUndoAlign:()=>!!alignUndo,
@@ -6275,6 +6434,7 @@ initMusic();
             if(s.track===preview&&!s.live){
               Object.assign(preview,info,{saved:song.saved,mdxBackend:song.mdxBackend,analyzing:false});
               analysisChanged(preview);
+              if(q.onReady)q.onReady(preview);
             }
           }else if(q.select||!song.saved){
             ++rev;
@@ -6282,6 +6442,7 @@ initMusic();
             try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
             useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
+            if(q.onReady)q.onReady(song);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
           }
@@ -6302,7 +6463,7 @@ initMusic();
       }
       busy=false;
     }
-    function enqueue(files){
+    function enqueue(files,options={}){
       if(s.live||!files.length)return;
       const all=Array.from(files),sidecars=all.filter(isLyric),media=all.filter(f=>!isLyric(f));
       if(!media.length){lyrics.importFile(sidecars[0]);return}
@@ -6310,7 +6471,7 @@ initMusic();
       for(const file of media){
         const lyric=sidecars.find(f=>baseName(f).toLowerCase()===baseName(file).toLowerCase())||
           (media.length===1&&sidecars.length===1?sidecars[0]:null);
-        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0});
+        queue.push({file,lyric,mode,remember:s.prefs.remember,controller:new AbortController(),select:queue.length===0,onReady:media.length===1?options.onReady:null});
       }
       refreshQueue();processQueue();
     }
@@ -7143,7 +7304,34 @@ initMusic();
       toast('演唱音源无法播放，请更换音源或重新导入');
     });
     window.addEventListener('pagehide',()=>{mic?.cancel();mic=null;player.pause()});
-    return {load,tick,finish,setShift,autoKey,listen,beforePlay(){if(listening==='take')cueTake()},refresh(){
+    function attachTrackAsTake(prevTrack){
+      if(!prevTrack || !s.track || prevTrack===s.track)return;
+      const frames=prevTrack.frames.map(f=>({time:f.time,hz:f.hz,confidence:f.confidence}));
+      const take={name:prevTrack.name,duration:prevTrack.duration,frames,hop:prevTrack.hop,rate:1,shift:0};
+      Music.prepare(take,{...s.prefs,energy:false,minConfidence:0,cutoff:0});
+      const pitched=take.frames.some(f=>f.value);
+      autoShift=0;
+      if(pitched && s.prefs.autoKeyShift){
+        const matched=alignWithKey(s.track,take,6);
+        autoOffset=matched?.offset??null;
+        autoShift=matched?.shift??0;
+        take.shift=autoShift;
+      } else {
+        autoOffset=pitched?align(s.track,take):null;
+      }
+      take.offset=autoOffset??0;
+      const origBlob=prevTrack.original||Music.wave(prevTrack.samples,prevTrack.sampleRate);
+      const source=prevTrack.voice?vocalPreview(prevTrack.voice,prevTrack.sampleRate,origBlob):origBlob;
+      panel(take);
+      review(source,prevTrack.voice?origBlob:null);
+      cueTake();
+      toast(autoOffset==null
+        ?'已将「'+prevTrack.name+'」设为你的演唱，未找到自动对齐，请手动微调偏移'
+        :take.shift
+          ?'已开启双轨对比，检测到约 '+shiftText(take.shift)+' 半音并自动移调对齐'
+          :'已将「'+prevTrack.name+'」设为你的演唱，并自动与原唱开启双轨对比',4800);
+    }
+    return {load,tick,finish,attachTrackAsTake,setShift,autoKey,listen,beforePlay(){if(listening==='take')cueTake()},refresh(){
       if(!s.take||mic)return;
       if(s.take.recorded){
         for(const f of s.take.frames)f.value=f.y=midi(f.hz,s.prefs.tuning);
@@ -8649,6 +8837,7 @@ initMusic();
         ${keyControls}
         <span class="rv-spacer"></span>
         <button class="rv-chip rv-float-toggle" id="rvFloatToggle" aria-pressed="${floatOpen}" title="开启或关闭可拖动的跨页签悬浮音高曲线小窗">浮窗曲线</button>
+        ${window.phonalyzeDesktop?.platform === 'windows' ? '<button class="btn" id="rvOnlineLyrics"><i data-i="search"></i>在线搜词</button>' : ''}
         <button class="btn" id="rvLyrics"><i data-i="upload"></i>导入歌词</button>
         ${exportsHtml}
       </div>`;
@@ -8662,6 +8851,7 @@ initMusic();
       if ($('rvKeyDown')) $('rvKeyDown').onclick = () => practice.setShift((s.take?.shift || 0) - 1);
       if ($('rvKeyUp')) $('rvKeyUp').onclick = () => practice.setShift((s.take?.shift || 0) + 1);
       if ($('rvAutoKey')) $('rvAutoKey').onclick = () => practice.autoKey();
+      if ($('rvOnlineLyrics')) $('rvOnlineLyrics').onclick = () => lyrics.searchOnline?.();
       $('rvLyrics').onclick = () => $('file').click();
       if ($('rvCsv')) $('rvCsv').onclick = () => download(toCsv(res), 'csv', '复盘逐句 - ' + (s.track?.name || 'song'));
       if ($('rvPng')) $('rvPng').onclick = () => exportPng(res);
@@ -8683,8 +8873,11 @@ initMusic();
       const delayText = (snap.delay > 0 ? '+' : '') + (snap.delay / 1000).toFixed(1) + 's';
       const body = !sheet.hasLyrics
         ? `<div class="rv-panel rv-empty">
-            <p style="margin-bottom:12px">当前歌曲还没有同步歌词，导入本地 LRC / SRT 歌词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
-            <button class="btn primary" id="rvEmptyImport"><i data-i="upload"></i>导入本地歌词（LRC / SRT）</button>
+            <p style="margin-bottom:12px">当前歌曲还没有同步歌词，导入本地 LRC / SRT 或在线搜词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              ${window.phonalyzeDesktop?.platform === 'windows' ? '<button class="btn primary" id="rvEmptySearch"><i data-i="search"></i>在线搜歌词（网易云 + LRCLIB）</button>' : ''}
+              <button class="btn ${window.phonalyzeDesktop?.platform === 'windows' ? '' : 'primary'}" id="rvEmptyImport"><i data-i="upload"></i>导入本地歌词（LRC / SRT）</button>
+            </div>
           </div>`
         : `<div class="rv-sheet-tools">
             <div class="rv-tabs" role="group" aria-label="标音格式">
@@ -8720,6 +8913,7 @@ initMusic();
       drawIcons(root);
       bindHeader(lastResult, sheet);
 
+      if ($('rvEmptySearch')) $('rvEmptySearch').onclick = () => lyrics.searchOnline?.();
       if ($('rvEmptyImport')) $('rvEmptyImport').onclick = () => $('file').click();
       if (!sheet.hasLyrics) return;
 
@@ -9358,6 +9552,382 @@ initMusic();
     }
 
     return { refresh, tick, syncPrefs, isFloatOpen: () => floatOpen };
+  };
+})();
+
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const storeKey = 'phonalyze-fetch-tools';
+  const native = window.phonalyzeDesktop;
+
+  function loadPaths() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storeKey) || '{}');
+      return { ytdlp: String(parsed.ytdlp || ''), ffmpeg: String(parsed.ffmpeg || '') };
+    } catch {
+      return { ytdlp: '', ffmpeg: '' };
+    }
+  }
+  function savePaths(paths) {
+    try { localStorage.setItem(storeKey, JSON.stringify(paths)); } catch { /* optional */ }
+  }
+  function guessSongQuery(name) {
+    if (!name || name === '暮色回声' || name === '麦克风录音' || name === '实时测音') return '';
+    return String(name)
+      .replace(/\s*[-_]\s*(ktv|翻唱|录音|现场|伴奏|cover|live|demo)\s*$/i, '')
+      .replace(/\s*[([【（](ktv|翻唱|录音|现场|伴奏|cover|live|demo|纯享)[)\]】）]\s*/gi, ' ')
+      .trim();
+  }
+  function formatDuration(sec) {
+    if (!Number.isFinite(sec) || sec <= 0) return '时长未知';
+    const total = Math.round(sec);
+    const m = Math.floor(total / 60), s = total % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function headers() {
+    return { 'X-Phonalyze': '1', 'Content-Type': 'application/json' };
+  }
+
+  globalThis.createOnlineFetch = function ({ s, studio, practice, showDialog, toast, dialog }) {
+    const btn = $('onlineImport');
+    if (native?.platform !== 'windows' || !btn) return { open() {} };
+    btn.hidden = false;
+
+    let busy = false;
+
+    async function checkTools(paths) {
+      const res = await fetch('/engine/fetch/check', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify(paths)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function open() {
+      if (s.live) return toast('请先结束当前实时测音');
+      const paths = loadPaths();
+      const limit = Number(s.prefs?.biliLimit) || 20;
+      const guessed = guessSongQuery(s.track?.name);
+      const canPair = !!(s.track && !s.track.demo && !s.track.builtin && !s.take);
+      const pairBox = canPair
+        ? `<label class="fetch-pair"><input type="checkbox" id="fetchPairTake" checked><span>作为参考原唱，并与当前「<b></b>」自动开启双轨对比</span></label>`
+        : '';
+      showDialog(
+        '在线原唱 · 搜 B站 / 视频链接',
+        `<div class="fetch-status" id="fetchStatus">正在检测 yt-dlp 与 ffmpeg…</div>
+        ${pairBox}
+        <details class="fetch-paths" id="fetchPathsBox">
+          <summary>工具路径设置（可选）</summary>
+          <label class="pref">yt-dlp 路径<input id="fetchYtdlp" placeholder="留空自动从系统 PATH 查找"></label>
+          <label class="pref">ffmpeg 路径<input id="fetchFfmpeg" placeholder="留空自动从系统 PATH 查找"></label>
+          <div class="dialog-buttons"><button class="btn" id="fetchRecheck">保存并重新检测</button></div>
+        </details>
+        <section class="fetch-section">
+          <h3>搜 B站原唱候选（逐条加载，最多 ${limit} 条）</h3>
+          <div class="fetch-row">
+            <input id="fetchQuery" placeholder="输入歌名（如：爱我还是他 陶喆）" autocomplete="off">
+            <button class="btn primary" id="fetchSearch">搜索</button>
+          </div>
+          <div id="fetchSearchBar" class="fetch-search-bar" hidden>
+            <span id="fetchSearchText"></span>
+            <progress id="fetchSearchProg"></progress>
+            <button class="btn" id="fetchSearchToggle">暂停</button>
+          </div>
+          <div id="fetchList" class="fetch-list"></div>
+        </section>
+        <section class="fetch-section">
+          <h3>直接粘贴视频链接（兜底）</h3>
+          <div class="fetch-row">
+            <input id="fetchUrl" placeholder="https://www.bilibili.com/video/BV..." autocomplete="off">
+            <button class="btn" id="fetchByUrl">提取分析</button>
+          </div>
+        </section>
+        <div id="fetchJob" class="fetch-job" hidden>
+          <span id="fetchJobText">正在提取音轨…</span>
+          <progress max="1"></progress>
+          <button class="btn" id="fetchCancel">取消</button>
+        </div>`
+      );
+
+      $('fetchYtdlp').value = paths.ytdlp;
+      $('fetchFfmpeg').value = paths.ffmpeg;
+      $('fetchQuery').value = guessed;
+      const pairEl = $('fetchPairTake');
+      if (pairEl) pairEl.parentElement.querySelector('b').textContent = s.track.name;
+
+      const statusEl = $('fetchStatus');
+      const listEl = $('fetchList');
+      const searchBar = $('fetchSearchBar');
+      const searchText = $('fetchSearchText');
+      const searchProg = $('fetchSearchProg');
+      const searchToggle = $('fetchSearchToggle');
+      const jobEl = $('fetchJob');
+      const jobText = $('fetchJobText');
+      let toolsOk = false;
+      let activeSearchId = 0;
+      let activeStage = 'idle';
+      let renderedCount = 0;
+      let pollTimer = null;
+
+      function clearPoll() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function stopActiveSearch() {
+        clearPoll();
+        const sid = activeSearchId;
+        activeSearchId = 0;
+        activeStage = 'stopped';
+        if (sid) {
+          fetch('/engine/fetch/search/stop/' + sid, {
+            method: 'POST',
+            headers: { 'X-Phonalyze': '1' }
+          }).catch(() => {});
+        }
+      }
+
+      function appendItems(items) {
+        if (!Array.isArray(items) || items.length <= renderedCount) return;
+        const fresh = items.slice(renderedCount);
+        for (const item of fresh) {
+          const row = document.createElement('div');
+          row.className = 'fetch-item';
+          const info = document.createElement('div');
+          info.className = 'fetch-meta';
+          const title = document.createElement('b');
+          title.textContent = item.title;
+          title.title = item.title;
+          const sub = document.createElement('small');
+          sub.textContent = item.uploader + ' · ' + formatDuration(item.duration);
+          info.append(title, sub);
+          const pick = document.createElement('button');
+          pick.className = 'btn';
+          pick.textContent = '提取分析';
+          pick.disabled = busy;
+          pick.onclick = () => {
+            stopActiveSearch();
+            if (searchBar) searchBar.hidden = true;
+            extract(item.url, item.title);
+          };
+          row.append(info, pick);
+          listEl.append(row);
+        }
+        renderedCount = items.length;
+      }
+
+      function renderSearchState(st) {
+        if (!$('fetchSearchBar')) return;
+        activeStage = st.stage;
+        appendItems(st.items);
+        searchBar.hidden = false;
+        if (st.stage === 'listing') {
+          searchProg.hidden = false;
+          searchProg.removeAttribute('value');
+          searchText.textContent = '正在获取 B站候选列表…';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '停止';
+        } else if (st.stage === 'fetching') {
+          searchProg.hidden = false;
+          searchProg.max = Math.max(1, st.total);
+          searchProg.value = st.done;
+          searchText.textContent = '正在加载候选 ' + st.done + ' / ' + st.total + '…';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '暂停';
+        } else if (st.stage === 'paused') {
+          searchProg.hidden = false;
+          searchProg.max = Math.max(1, st.total);
+          searchProg.value = st.done;
+          searchText.textContent = '已暂停（已加载 ' + st.done + ' / ' + st.total + ' 条）';
+          searchToggle.hidden = false;
+          searchToggle.textContent = '继续';
+        } else if (st.stage === 'done') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = st.items.length
+            ? '搜索完成，共 ' + st.items.length + ' 条'
+            : '没有找到相关结果，试试更完整的歌名和歌手。';
+        } else if (st.stage === 'stopped') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = renderedCount
+            ? '已停止搜索（已显示 ' + renderedCount + ' 条）'
+            : '已停止搜索';
+        } else if (st.stage === 'error') {
+          clearPoll();
+          activeSearchId = 0;
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = st.error || '搜索失败';
+        }
+      }
+
+      async function refreshStatus() {
+        const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
+        savePaths(cur);
+        statusEl.textContent = '正在检测本机工具…';
+        statusEl.className = 'fetch-status';
+        try {
+          const st = await checkTools(cur);
+          toolsOk = !!st.ytdlp?.ok;
+          const parts = [];
+          parts.push(st.ytdlp?.ok ? 'yt-dlp ✓ ' + st.ytdlp.version : 'yt-dlp ✗ 未检测到');
+          parts.push(st.ffmpeg?.ok ? 'ffmpeg ✓' : 'ffmpeg ✗ 未检测到（将尝试直下 M4A/WebM）');
+          statusEl.textContent = parts.join('　·　');
+          statusEl.classList.toggle('ok', st.ytdlp?.ok && st.ffmpeg?.ok);
+          statusEl.classList.toggle('warn', !st.ytdlp?.ok);
+          if (!st.ytdlp?.ok) {
+            const hint = document.createElement('small');
+            hint.textContent = '可在 PowerShell 执行：winget install --source winget yt-dlp.yt-dlp Gyan.FFmpeg';
+            statusEl.append(document.createElement('br'), hint);
+            $('fetchPathsBox').open = true;
+          }
+        } catch (err) {
+          toolsOk = false;
+          statusEl.className = 'fetch-status warn';
+          statusEl.textContent = '检测失败：' + (err.message || err);
+        }
+      }
+
+      function setBusy(on, text = '正在提取音轨…') {
+        busy = on;
+        if (!dialog.open || !$('fetchJob')) return;
+        jobEl.hidden = !on;
+        jobText.textContent = text;
+        for (const id of ['fetchSearch', 'fetchByUrl', 'fetchRecheck']) {
+          const el = $(id);
+          if (el) el.disabled = on;
+        }
+        listEl.querySelectorAll('button').forEach(b => { b.disabled = on; });
+      }
+
+      async function extract(url, titleHint) {
+        if (busy) return;
+        stopActiveSearch();
+        const cleanUrl = String(url || '').trim();
+        if (!cleanUrl) return toast('请输入有效的视频链接');
+        if (!toolsOk) return toast('提取音轨需要 yt-dlp，请先安装或在上方指定路径', 5000);
+        const wantPair = !!(canPair && $('fetchPairTake')?.checked && practice?.attachTrackAsTake);
+        const prevTrack = wantPair ? s.track : null;
+        const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
+        setBusy(true, '正在提取音轨，请稍候…');
+        try {
+          const res = await fetch('/engine/fetch/download', {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ url: cleanUrl, title: titleHint || '', ...cur })
+          });
+          if (!res.ok) throw new Error(await res.text());
+          const encodedName = res.headers.get('X-Fetch-Filename') || 'online-reference.m4a';
+          const filename = decodeURIComponent(encodedName);
+          const mime = res.headers.get('Content-Type') || 'audio/mp4';
+          const blob = await res.blob();
+          const file = new File([blob], filename, { type: mime });
+          if (dialog.open) dialog.close();
+          toast('已获取 ' + filename + (prevTrack ? '，分析后将自动对比…' : '，开始分析…'), 3500);
+          studio.enqueue([file], prevTrack ? { onReady: () => practice.attachTrackAsTake(prevTrack) } : {});
+        } catch (err) {
+          const msg = err.message || '提取失败';
+          if (msg.includes('取消')) toast('已取消提取');
+          else toast(msg, 6000);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function search() {
+        if (busy) return;
+        const q = $('fetchQuery').value.trim();
+        if (!q) return toast('请先输入歌名或关键词');
+        stopActiveSearch();
+        listEl.replaceChildren();
+        renderedCount = 0;
+        searchBar.hidden = false;
+        searchProg.hidden = false;
+        searchProg.removeAttribute('value');
+        searchText.textContent = '正在获取 B站候选列表…';
+        searchToggle.hidden = false;
+        searchToggle.textContent = '停止';
+        const limit = Number(s.prefs?.biliLimit) || 20;
+        const cur = { ytdlp: $('fetchYtdlp').value.trim(), ffmpeg: $('fetchFfmpeg').value.trim() };
+        try {
+          const res = await fetch('/engine/fetch/search/start', {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ query: q, limit, ytdlp: cur.ytdlp })
+          });
+          if (!res.ok) throw new Error(await res.text());
+          const data = await res.json();
+          const sid = Number(data.id) || 0;
+          if (!sid) throw new Error('未能启动搜索任务');
+          activeSearchId = sid;
+          activeStage = 'listing';
+          pollTimer = setInterval(async () => {
+            if (!dialog.open || activeSearchId !== sid) {
+              clearPoll();
+              return;
+            }
+            try {
+              const sr = await fetch('/engine/fetch/search/status/' + sid, {
+                headers: { 'X-Phonalyze': '1' }
+              });
+              if (!sr.ok) return;
+              const st = await sr.json();
+              if (activeSearchId === sid) renderSearchState(st);
+            } catch { /* ignore transient poll failure */ }
+          }, 200);
+        } catch (err) {
+          searchProg.hidden = true;
+          searchToggle.hidden = true;
+          searchText.textContent = '搜索失败：' + (err.message || err);
+        }
+      }
+
+      searchToggle.onclick = async () => {
+        const sid = activeSearchId;
+        if (!sid) return;
+        if (activeStage === 'listing') {
+          stopActiveSearch();
+          renderSearchState({ stage: 'stopped', items: [], done: renderedCount, total: renderedCount });
+          return;
+        }
+        const wantPause = activeStage !== 'paused';
+        try {
+          const res = await fetch('/engine/fetch/search/pause/' + sid, {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ paused: wantPause })
+          });
+          if (res.ok) renderSearchState(await res.json());
+        } catch { /* ignore */ }
+      };
+
+      dialog.addEventListener('close', stopActiveSearch, { once: true });
+      $('fetchRecheck').onclick = refreshStatus;
+      $('fetchSearch').onclick = search;
+      $('fetchQuery').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+      $('fetchByUrl').onclick = () => extract($('fetchUrl').value, $('fetchQuery').value);
+      $('fetchUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); extract($('fetchUrl').value, $('fetchQuery').value); } };
+      $('fetchCancel').onclick = () => {
+        jobText.textContent = '正在取消…';
+        fetch('/engine/fetch/cancel', { method: 'POST', headers: { 'X-Phonalyze': '1' } }).catch(() => {});
+      };
+
+      refreshStatus();
+    }
+
+    btn.onclick = open;
+    return { open };
   };
 })();
 
@@ -12708,7 +13278,7 @@ function createEditions(s,lyrics,seek){
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note'};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note',lyricSource:'both',biliLimit:20};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -12728,7 +13298,7 @@ function createEditions(s,lyrics,seek){
     if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
   }
   applyDisplayPrefs();
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
   const studio=createStudio({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
@@ -12736,6 +13306,8 @@ function createEditions(s,lyrics,seek){
     onChange:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
+  const onlineFetch=createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
+  if($('onlineImport')) $('onlineImport').onclick=()=>onlineFetch.open();
   const metronome=createMetronome(audio,soundContext,toast);
   const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,useTrack,studio,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
@@ -13562,6 +14134,10 @@ function createEditions(s,lyrics,seek){
       if($('autoKeyShift')) $('autoKeyShift').checked=!!p.autoKeyShift;
       if($('hideLyricCredits')) $('hideLyricCredits').checked=p.hideLyricCredits!==false;
       if($('sheetFormat')) $('sheetFormat').value=p.sheetFormat==='jianpu'?'jianpu':'note';
+      if($('lyricSourceRow')) $('lyricSourceRow').hidden=!isWinDesktop;
+      if($('biliLimitRow')) $('biliLimitRow').hidden=!isWinDesktop;
+      if($('lyricSource')) $('lyricSource').value=['netease','lrclib'].includes(p.lyricSource)?p.lyricSource:'both';
+      if($('biliLimit')) $('biliLimit').value=String(Number(p.biliLimit)||20);
       if($('uiScaleRow')) $('uiScaleRow').hidden=!window.phonalyzeDesktop;
       if($('uiScale')) $('uiScale').value=p.uiScale==null?'auto':String(p.uiScale);
       if($('fontSize')) $('fontSize').value=['compact','normal','large','xlarge'].includes(p.fontSize)?p.fontSize:'normal';
@@ -13623,6 +14199,8 @@ function createEditions(s,lyrics,seek){
                autoKeyShift:$('autoKeyShift')?$('autoKeyShift').checked:false,
                hideLyricCredits:$('hideLyricCredits')?$('hideLyricCredits').checked:true,
                sheetFormat:$('sheetFormat')?$('sheetFormat').value:'note',
+               lyricSource:$('lyricSource')?$('lyricSource').value:'both',
+               biliLimit:$('biliLimit')?+$('biliLimit').value:20,
                ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&s.prefs.minConfidence>0,
                uiScale:$('uiScale')?$('uiScale').value:'auto',
                fontSize:$('fontSize')?$('fontSize').value:'normal'};

@@ -11,6 +11,8 @@ fn main() {
 mod aac;
 #[cfg(any(windows, target_os = "macos"))]
 mod export;
+#[cfg(windows)]
+mod fetch;
 #[cfg(any(windows, target_os = "macos"))]
 mod movie;
 #[cfg(any(windows, target_os = "macos"))]
@@ -136,6 +138,24 @@ mod desktop {
                 "default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'self'; img-src data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
             )
             .body(data.into())
+            .unwrap();
+        res.respond(resp);
+    }
+
+    #[cfg(windows)]
+    fn reply_download(
+        res: RequestAsyncResponder,
+        content_type: &str,
+        filename: &str,
+        data: Vec<u8>,
+    ) {
+        let resp = Response::builder()
+            .status(200)
+            .header("Content-Type", content_type)
+            .header("X-Fetch-Filename", crate::fetch::percent_encode(filename))
+            .header("Cache-Control", "no-store")
+            .header("X-Content-Type-Options", "nosniff")
+            .body(data)
             .unwrap();
         res.respond(resp);
     }
@@ -284,7 +304,10 @@ mod desktop {
             }
             Some("export") if req.method() == "GET" && path == "/engine/export/dir" => {
                 let custom = shared.export_dir.lock().unwrap().clone();
-                let default = paths.export_roots(cfg!(feature = "smoke")).into_iter().next();
+                let default = paths
+                    .export_roots(cfg!(feature = "smoke"))
+                    .into_iter()
+                    .next();
                 let effective = paths
                     .active_export_roots(custom.as_deref(), cfg!(feature = "smoke"))
                     .into_iter()
@@ -294,7 +317,12 @@ mod desktop {
                     "default": default.map(|p| p.to_string_lossy().into_owned()),
                     "effective": effective.map(|p| p.to_string_lossy().into_owned()),
                 });
-                reply(resp, 200, "application/json; charset=utf-8", body.to_string());
+                reply(
+                    resp,
+                    200,
+                    "application/json; charset=utf-8",
+                    body.to_string(),
+                );
             }
             Some("export") if req.method() == "POST" && path == "/engine/export/dir" => {
                 let body = req.into_body();
@@ -318,7 +346,10 @@ mod desktop {
                     return reply(resp, 422, plain, e);
                 }
                 *shared.export_dir.lock().unwrap() = next.clone();
-                let default = paths.export_roots(cfg!(feature = "smoke")).into_iter().next();
+                let default = paths
+                    .export_roots(cfg!(feature = "smoke"))
+                    .into_iter()
+                    .next();
                 let effective = paths
                     .active_export_roots(next.as_deref(), cfg!(feature = "smoke"))
                     .into_iter()
@@ -328,7 +359,12 @@ mod desktop {
                     "default": default.map(|p| p.to_string_lossy().into_owned()),
                     "effective": effective.map(|p| p.to_string_lossy().into_owned()),
                 });
-                reply(resp, 200, "application/json; charset=utf-8", out.to_string());
+                reply(
+                    resp,
+                    200,
+                    "application/json; charset=utf-8",
+                    out.to_string(),
+                );
             }
             Some("export") if req.method() == "POST" && path == "/engine/export/pick" => {
                 let shared_pick = shared.clone();
@@ -359,7 +395,12 @@ mod desktop {
                                 "default": default.map(|p| p.to_string_lossy().into_owned()),
                                 "effective": chosen.to_string_lossy().into_owned(),
                             });
-                            reply(resp, 200, "application/json; charset=utf-8", out.to_string());
+                            reply(
+                                resp,
+                                200,
+                                "application/json; charset=utf-8",
+                                out.to_string(),
+                            );
                         }
                         Ok(None) => {
                             let custom = shared_pick.export_dir.lock().unwrap().clone();
@@ -377,7 +418,12 @@ mod desktop {
                                 "default": default.map(|p| p.to_string_lossy().into_owned()),
                                 "effective": effective.map(|p| p.to_string_lossy().into_owned()),
                             });
-                            reply(resp, 200, "application/json; charset=utf-8", out.to_string());
+                            reply(
+                                resp,
+                                200,
+                                "application/json; charset=utf-8",
+                                out.to_string(),
+                            );
                         }
                         Err(e) => reply(resp, 422, plain, e),
                     }
@@ -422,6 +468,122 @@ mod desktop {
                         Err(e) => reply(resp, 422, plain, e),
                     }
                 });
+            }
+            #[cfg(windows)]
+            Some("fetch") => {
+                static FETCH_BUSY: AtomicBool = AtomicBool::new(false);
+                static FETCH_CANCEL: AtomicBool = AtomicBool::new(false);
+                let action = parts.get(3).copied();
+                let sub = parts.get(4).copied();
+                let sid = parts
+                    .get(5)
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                match (req.method().as_str(), action, sub) {
+                    ("POST", Some("check"), None) => {
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let status = crate::fetch::check_tools(
+                                val.get("ytdlp").and_then(|v| v.as_str()),
+                                val.get("ffmpeg").and_then(|v| v.as_str()),
+                            );
+                            let json =
+                                serde_json::to_vec(&status).unwrap_or_else(|_| b"{}".to_vec());
+                            reply(resp, 200, "application/json; charset=utf-8", json);
+                        });
+                    }
+                    ("POST", Some("lyrics"), None) => {
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
+                            let source =
+                                val.get("source").and_then(|v| v.as_str()).unwrap_or("both");
+                            match crate::fetch::search_lyrics_online(query, source) {
+                                Ok(items) => {
+                                    let json =
+                                        serde_json::to_vec(&serde_json::json!({ "items": items }))
+                                            .unwrap_or_else(|_| b"{\"items\":[]}".to_vec());
+                                    reply(resp, 200, "application/json; charset=utf-8", json);
+                                }
+                                Err(e) => reply(resp, 422, plain, e),
+                            }
+                        });
+                    }
+                    ("POST", Some("search"), Some("start")) => {
+                        let body = req.into_body();
+                        let val: serde_json::Value =
+                            serde_json::from_slice(&body).unwrap_or_default();
+                        let query = val.get("query").and_then(|v| v.as_str()).unwrap_or("");
+                        let limit =
+                            val.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+                        let ytdlp = val.get("ytdlp").and_then(|v| v.as_str());
+                        match crate::fetch::start_bilibili_search(query, limit, ytdlp) {
+                            Ok(search_id) => {
+                                let json =
+                                    serde_json::to_vec(&serde_json::json!({ "id": search_id }))
+                                        .unwrap_or_else(|_| b"{}".to_vec());
+                                reply(resp, 200, "application/json; charset=utf-8", json);
+                            }
+                            Err(e) => reply(resp, 422, plain, e),
+                        }
+                    }
+                    ("GET", Some("search"), Some("status")) => {
+                        let snap = crate::fetch::search_status(sid);
+                        let json = serde_json::to_vec(&snap).unwrap_or_else(|_| b"{}".to_vec());
+                        reply(resp, 200, "application/json; charset=utf-8", json);
+                    }
+                    ("POST", Some("search"), Some("pause")) => {
+                        let body = req.into_body();
+                        let val: serde_json::Value =
+                            serde_json::from_slice(&body).unwrap_or_default();
+                        let paused = val.get("paused").and_then(|v| v.as_bool()).unwrap_or(true);
+                        let snap = crate::fetch::set_search_paused(sid, paused);
+                        let json = serde_json::to_vec(&snap).unwrap_or_else(|_| b"{}".to_vec());
+                        reply(resp, 200, "application/json; charset=utf-8", json);
+                    }
+                    ("POST", Some("search"), Some("stop")) => {
+                        crate::fetch::stop_search(sid);
+                        reply(resp, 200, plain, "ok");
+                    }
+                    ("POST", Some("cancel"), None) => {
+                        FETCH_CANCEL.store(true, Ordering::Relaxed);
+                        reply(resp, 200, plain, "ok");
+                    }
+                    ("POST", Some("download"), None) => {
+                        if FETCH_BUSY.swap(true, Ordering::AcqRel) {
+                            return reply(resp, 409, plain, "已有在线提取任务运行中");
+                        }
+                        FETCH_CANCEL.store(false, Ordering::Relaxed);
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let url = val.get("url").and_then(|v| v.as_str()).unwrap_or("");
+                            let title = val.get("title").and_then(|v| v.as_str());
+                            let ytdlp = val.get("ytdlp").and_then(|v| v.as_str());
+                            let ffmpeg = val.get("ffmpeg").and_then(|v| v.as_str());
+                            let result = crate::fetch::download_audio(
+                                url,
+                                title,
+                                ytdlp,
+                                ffmpeg,
+                                &FETCH_CANCEL,
+                            );
+                            FETCH_BUSY.store(false, Ordering::Release);
+                            match result {
+                                Ok(audio) => {
+                                    reply_download(resp, audio.mime, &audio.filename, audio.data)
+                                }
+                                Err(e) => reply(resp, 422, plain, e),
+                            }
+                        });
+                    }
+                    _ => reply(resp, 404, plain, "Not found"),
+                }
             }
             Some("mdx") if req.method() == "GET" && path == "/engine/mdx/devices" => {
                 let body = serde_json::json!({

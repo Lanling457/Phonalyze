@@ -75,13 +75,14 @@ impl AppPaths {
             if self.exe_dir.join("portable.ini").is_file() {
                 return Some(self.exe_dir.join("export-dir.txt"));
             }
-            return env::var_os("LOCALAPPDATA")
-                .map(|dir| PathBuf::from(dir).join("Phonalyze/export-dir.txt"));
+            env::var_os("LOCALAPPDATA")
+                .map(|dir| PathBuf::from(dir).join("Phonalyze/export-dir.txt"))
         }
         #[cfg(target_os = "macos")]
         {
-            return env::var_os("HOME")
-                .map(|home| PathBuf::from(home).join("Library/Application Support/Phonalyze/export-dir.txt"));
+            env::var_os("HOME").map(|home| {
+                PathBuf::from(home).join("Library/Application Support/Phonalyze/export-dir.txt")
+            })
         }
     }
 
@@ -600,10 +601,7 @@ pub fn pick_directory(initial: Option<&Path>) -> Result<Option<PathBuf>, String>
                 opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST,
             );
 
-            let title: Vec<u16> = "选择默认导出目录"
-                .encode_utf16()
-                .chain([0])
-                .collect();
+            let title: Vec<u16> = "选择默认导出目录".encode_utf16().chain([0]).collect();
             let _ = set_title(dialog, title.as_ptr());
 
             if let Some(dir) = initial.filter(|p| p.is_dir()) {
@@ -668,7 +666,10 @@ pub fn pick_directory(initial: Option<&Path>) -> Result<Option<PathBuf>, String>
     use std::process::Command;
 
     let script = if let Some(dir) = initial.filter(|p| p.is_dir()) {
-        let escaped = dir.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+        let escaped = dir
+            .to_string_lossy()
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"");
         format!(
             "try\nPOSIX path of (choose folder with prompt \"选择默认导出目录\" default location POSIX file \"{escaped}\")\non error number -128\n\"\"\nend try"
         )

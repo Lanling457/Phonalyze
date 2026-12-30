@@ -1492,6 +1492,7 @@
         ${keyControls}
         <span class="rv-spacer"></span>
         <button class="rv-chip rv-float-toggle" id="rvFloatToggle" aria-pressed="${floatOpen}" title="开启或关闭可拖动的跨页签悬浮音高曲线小窗">浮窗曲线</button>
+        ${window.phonalyzeDesktop?.platform === 'windows' ? '<button class="btn" id="rvOnlineLyrics"><i data-i="search"></i>在线搜词</button>' : ''}
         <button class="btn" id="rvLyrics"><i data-i="upload"></i>导入歌词</button>
         ${exportsHtml}
       </div>`;
@@ -1505,6 +1506,7 @@
       if ($('rvKeyDown')) $('rvKeyDown').onclick = () => practice.setShift((s.take?.shift || 0) - 1);
       if ($('rvKeyUp')) $('rvKeyUp').onclick = () => practice.setShift((s.take?.shift || 0) + 1);
       if ($('rvAutoKey')) $('rvAutoKey').onclick = () => practice.autoKey();
+      if ($('rvOnlineLyrics')) $('rvOnlineLyrics').onclick = () => lyrics.searchOnline?.();
       $('rvLyrics').onclick = () => $('file').click();
       if ($('rvCsv')) $('rvCsv').onclick = () => download(toCsv(res), 'csv', '复盘逐句 - ' + (s.track?.name || 'song'));
       if ($('rvPng')) $('rvPng').onclick = () => exportPng(res);
@@ -1526,8 +1528,11 @@
       const delayText = (snap.delay > 0 ? '+' : '') + (snap.delay / 1000).toFixed(1) + 's';
       const body = !sheet.hasLyrics
         ? `<div class="rv-panel rv-empty">
-            <p style="margin-bottom:12px">当前歌曲还没有同步歌词，导入本地 LRC / SRT 歌词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
-            <button class="btn primary" id="rvEmptyImport"><i data-i="upload"></i>导入本地歌词（LRC / SRT）</button>
+            <p style="margin-bottom:12px">当前歌曲还没有同步歌词，导入本地 LRC / SRT 或在线搜词后即可生成逐字「原唱 / 翻唱」音高对照谱。</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              ${window.phonalyzeDesktop?.platform === 'windows' ? '<button class="btn primary" id="rvEmptySearch"><i data-i="search"></i>在线搜歌词（网易云 + LRCLIB）</button>' : ''}
+              <button class="btn ${window.phonalyzeDesktop?.platform === 'windows' ? '' : 'primary'}" id="rvEmptyImport"><i data-i="upload"></i>导入本地歌词（LRC / SRT）</button>
+            </div>
           </div>`
         : `<div class="rv-sheet-tools">
             <div class="rv-tabs" role="group" aria-label="标音格式">
@@ -1563,6 +1568,7 @@
       drawIcons(root);
       bindHeader(lastResult, sheet);
 
+      if ($('rvEmptySearch')) $('rvEmptySearch').onclick = () => lyrics.searchOnline?.();
       if ($('rvEmptyImport')) $('rvEmptyImport').onclick = () => $('file').click();
       if (!sheet.hasLyrics) return;
 

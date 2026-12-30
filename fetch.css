@@ -1,0 +1,30 @@
+#onlineImport { gap:6px; padding:0 10px }
+.fetch-status { padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:var(--bg); font-size:var(--font-label); color:var(--muted); margin-bottom:12px; line-height:1.5 }
+.fetch-status.ok { border-color:color-mix(in srgb,var(--signal) 40%,transparent); background:var(--signal-bg); color:var(--signal) }
+.fetch-status.warn { border-color:color-mix(in srgb,var(--take) 45%,transparent); background:var(--take-bg); color:var(--take) }
+.fetch-status small { display:inline-block; margin-top:4px; color:var(--secondary); font-family:Consolas,monospace; font-size:12px; user-select:text }
+.fetch-pair { display:flex; align-items:center; gap:9px; padding:10px 12px; margin-bottom:12px; border-radius:9px; border:1px solid color-mix(in srgb,var(--take) 38%,transparent); background:var(--take-bg); font-size:var(--font-label); color:var(--take); cursor:pointer }
+.fetch-pair b { color:var(--fg); font-weight:600 }
+.fetch-pair input { flex:none }
+.fetch-paths { margin-bottom:14px; border:1px solid var(--border); border-radius:9px; padding:8px 12px; background:var(--bg) }
+.fetch-paths summary { cursor:pointer; font-size:12px; color:var(--muted) }
+.fetch-paths .pref { margin-top:8px }
+.fetch-paths input { flex:1; min-width:0; max-width:340px; padding:6px 10px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:text; font-size:12px }
+.fetch-section { margin-top:14px }
+.fetch-section h3 { font-size:var(--font-label); font-weight:600; color:var(--fg); margin-bottom:8px }
+.fetch-row { display:flex; gap:8px }
+.fetch-row input { flex:1; min-width:0; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:text; user-select:text }
+.fetch-row input:focus { border-color:var(--accent); outline:none }
+.fetch-search-bar { margin-top:10px; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--selected); display:flex; align-items:center; gap:10px; font-size:12px; color:var(--accent-soft) }
+.fetch-search-bar span { white-space:nowrap }
+.fetch-search-bar progress { flex:1; min-width:80px; height:6px }
+.fetch-search-bar .btn { height:26px; padding:0 10px; font-size:12px }
+.fetch-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:280px; overflow:auto; font-size:var(--font-label); color:var(--muted) }
+.fetch-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:var(--bg) }
+.fetch-item:hover { border-color:var(--accent); background:var(--raised) }
+.fetch-meta { min-width:0; flex:1 }
+.fetch-meta b { display:block; color:var(--fg); font-size:var(--font-label); font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.fetch-meta small { display:block; margin-top:2px; font-size:12px; color:var(--muted) }
+.fetch-job { margin-top:14px; padding:10px 12px; border-radius:9px; border:1px solid var(--accent-deep); background:var(--selected); display:flex; align-items:center; gap:10px; font-size:var(--font-label); color:var(--accent-soft) }
+.fetch-job progress { flex:1 }
+@media(max-width:1180px) { #onlineImport span { display:none } #onlineImport { padding:0 9px } }

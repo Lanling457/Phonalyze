@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="insights.css">
   <link rel="stylesheet" href="practice.css">
   <link rel="stylesheet" href="review.css">
+  <link rel="stylesheet" href="fetch.css">
   <link rel="stylesheet" href="video.css">
   <link rel="stylesheet" href="appearance.css">
   <link rel="stylesheet" href="editions.css">
@@ -33,6 +34,7 @@
   <script defer src="tonality.js"></script>
   <script defer src="duet.js"></script>
   <script defer src="review.js"></script>
+  <script defer src="fetch.js"></script>
   <script defer src="tempo.js"></script>
   <script defer src="mp4.js"></script>
   <script defer src="video-scene.js"></script>
@@ -70,6 +72,7 @@
       <div class="actions">
         <button id="engine" title="选择导入时使用的分析引擎" hidden><span></span><b></b><i data-i="chevron"></i></button>
         <button class="btn mic" id="live" title="用麦克风实时检测音高"><i data-i="mic"></i><span>实时测音</span></button>
+        <button class="btn" id="onlineImport" hidden title="搜 B站原唱或粘贴视频链接提取分析"><i data-i="search"></i><span>在线原唱</span></button>
         <button class="btn primary" id="import" title="选择一个或多个音频、视频或歌词文件"><i data-i="upload"></i>导入音频</button>
         <span class="divider"></span>
         <button class="icon-btn" id="appearance" title="外观与主题" aria-label="外观与主题" aria-haspopup="dialog"><i data-i="palette"></i></button>
@@ -457,6 +460,8 @@
     <label class="pref">双轨导入自动匹配调性<input type="checkbox" id="autoKeyShift"></label>
     <label class="pref">隐藏非演唱歌词行<input type="checkbox" id="hideLyricCredits"></label>
     <label class="pref">歌词音高谱默认标音 <select id="sheetFormat"><option value="note">音名 (G4)</option><option value="jianpu">首调简谱 (5)</option></select></label>
+    <label class="pref" id="lyricSourceRow" hidden>在线搜词来源 <select id="lyricSource"><option value="both">网易云 + LRCLIB（双源）</option><option value="netease">仅网易云中文歌词库</option><option value="lrclib">仅 LRCLIB 国际歌词库</option></select></label>
+    <label class="pref" id="biliLimitRow" hidden>B站搜索条数上限 <select id="biliLimit"><option value="10">10 条</option><option value="20">20 条</option><option value="30">30 条</option><option value="50">50 条</option></select></label>
     <label class="pref" id="uiScaleRow" hidden>界面缩放 <select id="uiScale"><option value="auto">自动适配</option><option value="0.75">75%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
     <label class="pref">字体大小 <select id="fontSize"><option value="compact">紧凑</option><option value="normal">标准</option><option value="large">偏大</option><option value="xlarge">特大</option></select></label>
     <label class="pref" id="mdxDeviceRow" hidden>AI 加速设备 <select id="mdxDevice"><option value="-2">自动（独显优先）</option><option value="-1">仅 CPU（兼容模式）</option></select></label>
