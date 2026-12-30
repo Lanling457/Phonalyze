@@ -51,3 +51,7 @@ body.wide header,body.wide nav{display:none}
 #home{min-height:260px;max-width:none;display:grid;grid-template-columns:1fr 215px;grid-template-rows:1fr auto auto;padding:6px;gap:5px}
 #scope{grid-area:1/1/4/2}#lyric{white-space:normal}.controls{gap:2px}
 }
+#meter{gap:7px}#meter button{padding:6px 9px;font-size:13px}#meter #duet{color:var(--accent)}
+@media(max-width:375px){#meter{padding:6px}#note{font-size:28px;min-width:54px}#meter button{font-size:12px;padding:5px 7px}#freq{font-size:12px}}
+#options .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
+.chips button{font-weight:500;min-width:42px;padding:8px}.chips small{display:block;color:var(--accent)}

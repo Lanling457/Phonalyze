@@ -6,12 +6,12 @@
 <title>Phonalyze</title>
 <link rel="stylesheet" href="mobile.css">
 <body>
-<header><div class="logo"><i></i><i></i><i></i><i></i><i></i></div><strong>Phonalyze</strong><small id="edition">1.0</small><div class="grow"></div><button class="primary" onclick="importPanel()">＋ 导入</button></header>
+<header><div class="logo"><i></i><i></i><i></i><i></i><i></i></div><strong>Phonalyze</strong><small id="edition">1.1</small><div class="grow"></div><button class="primary" onclick="importPanel()">＋ 导入</button></header>
 <main>
 <section id="home">
 <div class="row" id="track"><div id="cover"></div><div class="grow"><h2 id="song">暮色回声</h2><small id="info">正在准备练习曲</small></div><button onclick="stats()">音域 ↗</button></div>
 <div id="scope">
-<div class="row" id="meter"><strong id="note">—</strong><div class="grow"><div id="freq">— Hz</div><small id="cents">等待播放</small></div><button id="measure" onclick="startMic('meter')">实时测音</button><button id="more" onclick="tools()">•••</button></div>
+<div class="row" id="meter"><strong id="note">—</strong><div class="grow"><div id="freq">— Hz</div><small id="cents">等待播放</small></div><button id="measure" onclick="startMic('meter')">实时测音</button><button id="duet" onclick="duets()">跟唱</button><button id="more" onclick="tools()">•••</button></div>
 <div id="canvasBox"><canvas id="chart"></canvas></div>
 <label class="row" id="threshold">置信度<input type="range" min="0" max="100" value="0" id="limit" class="grow"><output id="pct">0%</output><button id="label" onclick="labels=!labels;toggle(this,labels);draw()">标注</button></label>
 </div>
@@ -32,4 +32,5 @@
 <script>const Ly=module.exports;delete window.module</script>
 <script src="demo.js"></script>
 <script src="mobile.js"></script>
+<script src="review.js"></script>
 </body></html>

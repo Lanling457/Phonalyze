@@ -22,6 +22,7 @@ public class Main extends Activity {
     boolean ready,visible;
     final ExecutorService jobs=Executors.newSingleThreadExecutor();
     volatile boolean busy,recording;
+    File exporting;
     String task="",parent="";
     int mode;
     static final String HOST="https://phonalyze.invalid/";
@@ -138,39 +139,75 @@ public class Main extends Activity {
             if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                 requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},9);return;
             }
-            microphone();break;
+            microphone(o.optString("song",""),o.optInt("start",0));break;
+        case "export":
+            String stem=o.getString("stem");
+            if(!stem.matches("mix|voice|back"))return;
+            exporting=new File(Engine.dir(this,o.getString("id")),stem+".wav");
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("audio/wav")
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,o.getString("name")+".wav"),5);
+            break;
         case "stop":recording=false;break;
         }
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] result){
         super.onRequestPermissionsResult(code,permissions,result);
-        if(code==9)js("permission("+(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)+")");
+        if(code==9)web.postDelayed(()->js("permission("+(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)+")"),250);
     }
-    void microphone(){
-        if(recording||!visible)return;
+    void microphone(String song,int start){
+        if(busy||recording||!visible){js("micEnd()");msg("请在前台完成分析后再录音");return;}
         recording=true;
         new Thread(()->{
             int rate=16000;
             AudioRecord mic=null;
+            Takes take=null;
+            boolean completed=false;
             try{
                 mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,
                         Math.max(8192,AudioRecord.getMinBufferSize(rate,16,2)));
+                if(!song.isEmpty())take=new Takes(this,song,start);
                 mic.startRecording();
                 if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
                 byte[] buffer=new byte[1280];
                 js("micReady()");
                 while(recording){
                     int n=mic.read(buffer,0,buffer.length);
-                    if(n<=0)break;
+                    if(n<=0)throw new IOException();
+                    if(take!=null)take.append(buffer,n);
                     js("sample('"+Base64.encodeToString(buffer,0,n,Base64.NO_WRAP)+"')");
+                    if(take!=null&&take.bytes>=rate*2*480)break;
                 }
+                completed=true;
             }catch(Exception e){msg("麦克风不可用，请检查权限或其他录音应用");}
-            finally{recording=false;if(mic!=null)mic.release();js("micEnd()");}
+            finally{
+                recording=false;if(mic!=null)mic.release();
+                if(take!=null){
+                    try{take.close();}catch(IOException e){completed=false;}
+                    if(completed&&!jobs.isShutdown())saveTake(take);else Engine.remove(take.dir);
+                }
+                js("micEnd()");
+            }
         },"PitchInput").start();
+    }
+    void saveTake(Takes take){
+        busy=true;Engine.stopped=false;Engine.cancel(false);js("working(true)");
+        jobs.execute(()->{
+            try{JSONObject meta=take.finish();js("imported("+meta.toString()+")");}
+            catch(Exception e){msg("录音未保存 · "+e.getMessage());}
+            finally{busy=false;js("working(false)");}
+        });
     }
     @Override public void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(result==RESULT_OK&&data!=null&&data.getData()!=null)load(data.getData());
+        if(result!=RESULT_OK||data==null||data.getData()==null)return;
+        if(request==5){
+            File src=exporting;
+            jobs.execute(()->{
+                try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                    Files.copy(src.toPath(),out);msg("已导出 WAV");
+                }catch(Exception e){msg("保存失败 · "+e.getMessage());}
+            });
+        }else if(request==1)load(data.getData());
     }
     void load(Uri uri){
         final String kind=task,id=parent;final int m=mode;
