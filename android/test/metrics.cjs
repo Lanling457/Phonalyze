@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const {stableRange,bestKey,fitKey}=require('../ui/metrics.js');
+const frames=[45,50,59].flatMap((n,i)=>Array.from({length:24},(_,j)=>({time:i+j*.04,y:n+.1*Math.sin(j)})));
+assert.deepEqual(stableRange(frames),{low:45,high:59,count:3});
+assert.equal(stableRange(frames.slice(0,6)),null);
+assert.equal(stableRange([{time:0,y:80},{time:3,y:80}]),null);
+const blocks=[52,56,64,67].map((n,i)=>({n,start:i,end:i+1}));
+assert.equal(bestKey(blocks,{low:49,high:64}).shift,-3);
+assert.equal(bestKey(blocks,{low:30,high:70}).shift,0);
+assert.equal(fitKey(blocks,{low:52,high:65},0).percent,75);
+assert.equal(bestKey([],{low:52,high:65}).percent,null);
+console.log('Range and transposition checks passed');

@@ -345,10 +345,20 @@ fn build_session(path: &Path, pref: i32) -> Result<(Session, String, bool), Stri
         .map_or(2, usize::from)
         .saturating_sub(1)
         .clamp(1, 6);
-    let session = Session::builder()
+    let builder = Session::builder()
         .map_err(ort_error)?
         .with_intra_threads(threads)
+        .map_err(ort_error)?;
+    // Do not retain the largest inference buffers on memory-constrained phones.
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .with_memory_pattern(false)
         .map_err(ort_error)?
+        .with_execution_providers([ort::execution_providers::CPUExecutionProvider::default()
+            .with_arena_allocator(false)
+            .build()])
+        .map_err(ort_error)?;
+    let session = builder
         .commit_from_file(path)
         .map_err(ort_error)?;
     let label = if fallback_reason.is_empty() {

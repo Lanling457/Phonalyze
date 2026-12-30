@@ -182,8 +182,8 @@ function draw(){
  ui('note',note(value));ui('freq',value?(440*2**((value-69)/12)).toFixed(1)+' Hz':'— Hz');
  ui('cents',value?((value>=Math.round(value)?'+':'')+Math.round((value-Math.round(value))*100)+' ct'):'— ct');
  const lyric=lines[Ly.activeIndex(lines,t*1000)];
- const html=solo?'对着麦克风唱一个长音':lyric?lyric.words.length?lyric.words.map(x=>x.start<=t*1000?'<b>'+esc(x.text)+'</b>':esc(x.text)).join(''):'<b>'+esc(lyric.text)+'</b>':lines.length?'···':'＋ 导入歌词';
- if($('lyric').innerHTML!==html)$('lyric').innerHTML=html;
+ const html=mic==='range'?'保持长音，再逐个换音':solo?'对着麦克风唱一个长音':lyric?lyric.words.length?lyric.words.map(x=>x.start<=t*1000?'<b>'+esc(x.text)+'</b>':esc(x.text)).join(''):'<b>'+esc(lyric.text)+'</b>':lines.length?'···':'＋ 导入歌词';
+ if((mic!=='range'||live.length<6)&&$('lyric').innerHTML!==html)$('lyric').innerHTML=html;
  ui('elapsed',time(t));$('seek').value=t;
  const at=solo?span*.86:Math.min(span*.42,now);
  const left=now-at,edge=50,px=(w-edge)/span,X=s=>edge+(s-left)*px;

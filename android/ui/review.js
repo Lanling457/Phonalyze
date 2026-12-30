@@ -62,7 +62,8 @@ async function attach(id,auto=false){
  shift=Number(localStorage['key'+id]||0);
  setLoop(-1,-1);stem='mix';t=clamp(offset(),0,track.duration);params();stems();openTrack(false);
  if(auto){localStorage['key'+id]=shift;addons.forEach(x=>x.scored?.(take))}
- review();
+ if(auto&&lesson>=0&&Math.abs(phrases()[lesson].from-referenceStart)<.3)lessonAt(lesson);
+ else review();
 }
 function review(){
  if(!take)return;

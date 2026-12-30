@@ -124,7 +124,11 @@ fn process(dir: &Path, src: usize, ch: usize, mode: i32) -> Result<()> {
     let voice = match mode {
         0 => mix().collect(),
         1 => separate::separate(&l, &r, rate, &mut progress)?,
-        2 => mdx::separate(dir.parent().unwrap(), &l, &r, &mut progress)?,
+        2 => {
+            let result = mdx::separate(dir.parent().unwrap(), &l, &r, &mut progress);
+            mdx::release_session();
+            result?
+        }
         _ => return Err("分析模式无效".into()),
     };
     let mut update = |p| report(0.71 + 0.24 * p);
