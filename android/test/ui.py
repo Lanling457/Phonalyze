@@ -19,6 +19,31 @@ with sync_playwright() as pw:
     js('boot()')
     page.wait_for_function("()=>track&&lines.length>0",timeout=5500)
     assert js('track.notes.length>20')
+    # Tap the real button. Its native .labels property used to shadow the
+    # plotted flag while the active class still changed.
+    js("""()=>{
+        const fill=c.fillText.bind(c);
+        window.textPaint=[];
+        c.fillText=(s,x,y)=>{textPaint.push([s,x,y]);fill(s,x,y)};
+        draw()
+    }""")
+    assert not js("textPaint.some(([s])=>s.endsWith('%'))")
+    page.locator('#label').tap()
+    assert page.locator('#label').get_attribute('aria-pressed')=='true'
+    assert js("textPaint.some(([s])=>s.endsWith('%'))")
+    js("""()=>{
+        window.oldNotes=track.notes;track.notes=[{start:1,end:1.08,n:64,confidence:.87}];
+        span=12;textPaint=[];jump(1.03)
+    }""")
+    assert js("""()=>{
+        const tag=textPaint.find(([s])=>s==='87%');
+        return tag && textPaint.some(([s,x,y])=>s==='E4'&&x===tag[1]&&y>tag[2]);
+    }""")
+    js("track.notes=oldNotes;span=6;textPaint=[]")
+    page.locator('#label').tap()
+    assert page.locator('#label').get_attribute('aria-pressed')=='false'
+    assert not js("textPaint.some(([s])=>s.endsWith('%'))")
+    js('delete c.fillText')
     js("jump(1.65)")
     assert '风过长堤' in page.locator('#lyric').inner_text()
     js('jump(3);ab();jump(6);ab()')
@@ -94,6 +119,7 @@ with sync_playwright() as pw:
             assert js('document.querySelector("main").scrollHeight<=document.querySelector("main").clientHeight'),(w,h)
         js("go(0)")
         assert js('document.body.scrollWidth<=innerWidth && canvas.clientHeight>=100 && $("meter").scrollWidth<=$("meter").clientWidth'),(w,h)
+    page.locator('#label').tap()
     js("""()=>{
         Phone.list=originalList;go(0);jump(5);
         window.painted=[];

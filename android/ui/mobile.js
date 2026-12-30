@@ -5,7 +5,7 @@ const ui=(id,val)=>{const el=$(id);if(el.textContent!==val)el.textContent=val}, 
 const item=(title,sub,action,active=false)=>`<button class="list ${active?'active':''}" onclick="${esc(action)}"><div class="grow">${esc(title)}<small>${esc(sub)}</small></div>${active?'✓':'›'}</button>`;
 const demo={id:'demo',name:'暮色回声',mode:1,parent:''};
 const entries=()=>JSON.parse(Phone.list()).sort((a,b)=>b.at-a.at);
-let song=demo,track,lines=[],stem='mix',page=0,t=0,a=-1,b=-1,speed=1,shift=0,run=false,labels=false,span=6,drag=false,ready=false;
+let song=demo,track,lines=[],stem='mix',page=0,t=0,a=-1,b=-1,speed=1,shift=0,run=false,showScores=false,span=6,drag=false,ready=false;
 let ctx,mic='',live=[],detector,buf=new Float32Array(2048),session=0,asset,hideTimer,job;
 const addons=[];
 function toast(message){
@@ -219,6 +219,12 @@ function bars(rows,bins,peak){
   <div class="bar" style="width:${100*bins.get(n)/peak}%"></div></div><small>${bins.get(n).toFixed(1)} s</small></div>`).join('');
 }
 function keys(){return '<h3>调性与转调</h3>'+ (track.keys.map(k=>item(k.name,time(k.start),`jump(${k.start});closeSheet()`)).join('')||'<p>证据不足，未确定调性</p>')}
+$('label').addEventListener('click',()=>{
+ showScores=!showScores;
+ $('label').setAttribute('aria-pressed',String(showScores));
+ toggle($('label'),showScores);
+ draw();
+});
 $('limit').oninput=e=>{ui('pct',e.target.value+'%');e.target.style.setProperty('--level',e.target.value+'%');Music.filterBlocks(track,+e.target.value);draw()};
 $('seek').oninput=e=>jump(+e.target.value);
 $('seek').onpointerdown=()=>drag=true;
@@ -283,6 +289,7 @@ function draw(animated=false){
   if(s<0||span>9&&s%2)continue;
   c.fillStyle=muted;c.fillText(time(s),X(s),9);c.fillStyle=palette.line;c.fillRect(X(s),18,1,h);
  }
+ const markers=[];
  if(!solo){
   let first=0,last=track.notes.length;
   while(first<last){
@@ -294,9 +301,13 @@ function draw(animated=false){
    if(block.start>left+span)break;
    let x=X(block.start),y=Y(block.n+shift),width=(block.end-block.start)*px;
    c.fillStyle=second;c.globalAlpha=.35;c.fillRect(x,y-step*.32,width,step*.64);c.globalAlpha=1;
-   if(width>23){
+   if(showScores){
+    if(x+width>edge&&x<w){
+     const mid=(Math.max(edge,x)+Math.min(w,x+width))/2;
+     markers.push({x:mid,y,block,start:x,end:x+width});
+    }
+   }else if(width>23){
     c.fillStyle=palette.ink;c.fillText(note(block.n+shift),x+width/2,y-step*.36-7);
-    if(labels){c.fillStyle=accent;c.fillText(Music.percent(block.confidence)+'%',x+width/2,y-step*.36-18)}
    }
   }
  }
@@ -321,7 +332,44 @@ function draw(animated=false){
  for(const p of [a,b])if(!solo&&p>=0){c.fillStyle=second;c.fillRect(X(p),0,2,h)}
  c.fillStyle=palette.ink;c.fillRect(X(now),16,1.4,h);
  if(value){c.beginPath();c.arc(X(now),Y(value),5,0,7);c.fillStyle=mic?second:accent;c.fill();c.strokeStyle=palette.ink;c.lineWidth=2;c.stroke()}
+ if(showScores){
+  if(solo&&frame?.y)markers.push({x:X(now),y:Y(frame.y),block:{n:frame.y-shift,confidence:frame.confidence}});
+  drawScores(markers,now,edge,w,h,step);
+ }
  c.restore();
+}
+
+// Place the current note first. Alternate rows for short adjacent notes and
+// keep the confidence and note name together, clear of the timeline.
+function drawScores(markers,now,edge,w,h,step){
+ const placed=[];
+ const active=markers.find(m=>m.block.start<=now&&now<m.block.end);
+ c.font='600 10px sans-serif';
+ const paint=({x,y,block})=>{
+  const cx=clamp(x,edge+17,w-17);
+  const top=y-Math.max(6,step*.36)-12;
+  const bottom=y+Math.max(6,step*.36)+12;
+  const options=[top,bottom,top-25,bottom+25];
+  // Reserve a fallback for the playing note even in a dense passage.
+  if(active?.block===block)options.push(top>=31?top:bottom);
+  for(const [index,cy] of options.entries()){
+   if(cy<31||cy>h-13)continue;
+   if(placed.some(p=>Math.abs(p.x-cx)<34&&Math.abs(p.y-cy)<25))continue;
+   if(index<4&&markers.some(p=>p.block!==block&&p.start<cx+16&&p.end>cx-16&&Math.abs(p.y-cy)<15+step*.35))continue;
+   placed.push({x:cx,y:cy});
+   if(Math.abs(cy-y)>30||Math.abs(cx-x)>6){
+    const side=Math.sign(cy-y);
+    c.strokeStyle=palette.soft;c.lineWidth=.75;
+    c.beginPath();c.moveTo(x,y+side*4);c.lineTo(cx,cy-side*12);c.stroke();
+   }
+   c.fillStyle='#101526ed';c.fillRect(cx-16,cy-12,32,24);
+   c.fillStyle=palette.accent;c.fillText(Music.percent(block.confidence)+'%',cx,cy-5);
+   c.fillStyle=palette.ink;c.fillText(note(block.n+shift),cx,cy+6);
+   return;
+  }
+ };
+ if(active)paint(active);
+ for(const m of markers)if(m!==active)paint(m);
 }
 new ResizeObserver(draw).observe(canvas);
 let origin;
