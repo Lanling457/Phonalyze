@@ -126,7 +126,6 @@ function sheetFor(p){
  return '<h3>'+(lines.length?'歌词音高谱':'音符')+'</h3>'+(lines.length&&!p.words.length?'<small>缺少逐字时间，按字数估算</small>':'')+'<div class="chips">'+chips+'</div>';
 }
 addons.push({
- practice:()=>item('双轨跟唱','导入演唱或用耳机实时录音','duets()'),
  tools:()=>item('跟唱与复盘','录音、音高对比、位置校准','duets()')+item('导出 WAV','保存到系统文件夹','exportsPanel()'),
  imported:x=>{if(x.parent===song.id){localStorage['key'+x.id]=shift;attach(x.id,true)}},
  changed:()=>{take=null},stems:rows=>{if(take)rows.push(['mine','自己'])},

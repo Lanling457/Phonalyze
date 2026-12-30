@@ -119,7 +119,6 @@ function metroToggle(){
 }
 $('sheet').addEventListener('close',metroStop);
 addons.push({
- practice:()=>item('听音辨音名','听单音，选择正确音名','quizStart(0)')+item('音程辨听','判断两个音相距的音程','quizStart(1)')+drillNames.map((s,i)=>item(s,['听一个音，再自己唱','保持 6 秒，查看音高波动','每秒跟唱一个音','用 4 秒平滑唱高'][i],`prepareDrill(${i})`)).join('')+item('节拍器','跟随歌曲 BPM 或手动设置','metronome()'),
  profile:summary,background:metroStop,
  ready:kind=>training=kind==='drill',
  sample:f=>{if(mic==='drill'&&training)drillFrame(f)},

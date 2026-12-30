@@ -50,8 +50,6 @@ function lessonAt(i){
 }
 addons.push({
  changed:()=>lesson=-1,
- practice:()=>item('单句练习',lesson<0?'选一句，反复试听和跟唱':'继续第 '+(lesson+1)+' 句',lesson<0?'lessons()':'lessonAt(lesson)')+
- item('个人音域测试',rangeLabel(savedRange()),'rangeIntro()')+item('适唱度与升降调','根据稳定音域推荐移调','fitPanel()'),
  tools:()=>item('升降调与适唱度',shiftName(shift),'fitPanel()')+item('单句练习','查看歌词音高谱','lessons()'),
  ready:type=>{if(type==='range'){rangeActive=true;ui('measure','结束测试')}},
  sample:()=>{if(mic==='range'&&live.length%6===0){const r=stableRange(live);ui('lyric','已测得 '+rangeLabel(r))}},

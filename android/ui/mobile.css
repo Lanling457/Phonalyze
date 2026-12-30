@@ -15,7 +15,7 @@ button{border:none;border-radius:12px;background:var(--field);color:var(--ink);f
 button:active{transform:scale(.94)}button.active{background:var(--field);color:var(--accent)}
 button.primary{background:linear-gradient(120deg,var(--accent),var(--second));color:#0c1020}
 h2,h3,p{margin:0}h2{font-size:19px;line-height:1.5}h3{margin:18px 0 10px;font-size:15px}p{color:var(--soft);font-size:14px;line-height:1.65;margin:10px 0}
-#cover{width:50px;height:50px;border-radius:14px;background:radial-gradient(circle at 55% 43%,#fff0b7 0 10%,transparent 11%),linear-gradient(155deg,transparent 60%,#353163 61% 70%,#1c1738 71%),linear-gradient(#5346ae,#ef91ac 60%,#ffda97);background-size:cover;background-position:center}
+#cover,.artwork{width:50px;height:50px;border-radius:14px;background:radial-gradient(circle at 55% 43%,#fff0b7 0 10%,transparent 11%),linear-gradient(155deg,transparent 60%,#353163 61% 70%,#1c1738 71%),linear-gradient(#5346ae,#ef91ac 60%,#ffda97);background-size:cover;background-position:center}
 #song,#info,.cut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
 #scope,article,dialog{background:var(--panel);border-radius:var(--radius);border:1px solid var(--line)}
 #scope{display:flex;flex-direction:column;overflow:hidden;flex:1;min-height:200px}

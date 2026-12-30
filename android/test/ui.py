@@ -48,7 +48,12 @@ with sync_playwright() as pw:
     js("go(0)")
     for w,h in [(320,650),(360,780),(390,810),(430,900),(820,390),(1280,800)]:
         page.set_viewport_size({'width':w,'height':h})
-        js("resize()")
+        js("resize();go(2)")
+        assert js('document.querySelectorAll(".skill-grid button").length===6 && document.querySelectorAll(".shortcuts button").length===4')
+        assert js('Array.from($("practice").querySelectorAll("button")).every(b=>b.offsetHeight>=44 && b.scrollWidth<=b.clientWidth+1)'),(w,h)
+        if h>=720:
+            assert js('document.querySelector("main").scrollHeight<=document.querySelector("main").clientHeight'),(w,h)
+        js("go(0)")
         assert js('document.body.scrollWidth<=innerWidth && canvas.clientHeight>=100 && $("meter").scrollWidth<=$("meter").clientWidth'),(w,h)
     js("""()=>{
         go(0);jump(5);

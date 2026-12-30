@@ -21,12 +21,16 @@ function back(){if($('sheet').open)closeSheet();else if(mic)stopMic();else if(pa
 function background(){if(live.length)stopMic();addons.forEach(x=>x.background?.())}
 function go(n){
  if(mic)stopMic();
+ if(n===2&&!track)return toast('正在加载歌曲');
  page=n;
  document.querySelectorAll('main>section').forEach((el,i)=>el.hidden=i!==n);
  document.querySelectorAll('nav button').forEach((el,i)=>toggle(el,i===n));
- $('library').innerHTML='<h2>本地曲库</h2>'+[demo,...entries().filter(x=>!x.parent)].map(x=>item(x.name,x===demo?'内置器乐练习曲':modes[x.mode],`choose('${x.id}')`,x.id===song.id)).join('');
- $('practice').innerHTML='<h2>练习室</h2>'+item('实时测音','用麦克风测量音名、频率和音分偏差',"startMic('meter')")+item('歌曲跟练',song.name,'go(0)')+addons.map(x=>x.practice?.()||'').join('');
- $('profile').innerHTML='<h2>我的</h2>'+addons.map(x=>x.profile?.()||'').join('')+item('AI 人声分离',Phone.model()?'已安装 · 重新导入模型':'导入 UVR-MDX-NET-Voc_FT.onnx',"pick('model',0)")+'<p>Phonalyze '+$('edition').textContent+' · Android<br>音频与练习记录仅保存在本机。<br>音高、音域和调性均为估计值，分离结果可能残留乐器或和声。</p>';
+ if(n===1)$('library').innerHTML='<h2>本地曲库</h2>'+[demo,...entries().filter(x=>!x.parent)].map(x=>item(x.name,x===demo?'内置器乐练习曲':modes[x.mode],`choose('${x.id}')`,x.id===song.id)).join('');
+ if(n===2){
+  $('practice').innerHTML=practicePage();
+  if(asset)$('practiceCover').style.backgroundImage='url('+asset+')';
+ }
+ if(n===3)$('profile').innerHTML='<h2>我的</h2>'+addons.map(x=>x.profile?.()||'').join('')+item('AI 人声分离',Phone.model()?'已安装 · 重新导入模型':'导入 UVR-MDX-NET-Voc_FT.onnx',"pick('model',0)")+'<p>Phonalyze '+$('edition').textContent+' · Android<br>音频与练习记录仅保存在本机。<br>音高、音域和调性均为估计值，分离结果可能残留乐器或和声。</p>';
  document.querySelector('main').scrollTop=0;resize();animateChart();
 }
 function resize(){document.body.classList.toggle('wide',!page&&innerWidth>innerHeight&&innerHeight<600);draw()}

@@ -1,0 +1,48 @@
+#practice{--lilac:#c1afff;--mint:#70f8d4;--sun:#ffbd94}
+#practice svg{width:22px;height:22px;flex-shrink:0;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75;fill:none}
+#practice button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px}
+.hub-title{margin:0 1px 10px}
+.hub-title h2{font-size:24px}
+.hub-title button,#practice .now-song,#practice .resume{background:transparent;padding:0}
+.hub-title button{color:var(--soft);font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
+#practice .hub-title svg,#practice .swap svg,#practice .resume svg{width:16px;height:16px}
+#practice .hub-title svg:first-child{color:var(--accent)}
+.song-card{background:radial-gradient(ellipse at 97% 10%,#483472a8,transparent 72%),linear-gradient(125deg,#1b343d,#1b1d35 74%);border:1px solid #c0ceff28;border-radius:22px;padding:16px;box-shadow:0 7px 22px #0002}
+#practice .now-song{gap:12px;text-align:left}
+.now-song strong{font:700 18px/1.45 system-ui;letter-spacing:0}
+.now-song small{margin-top:4px;font-weight:500}
+.artwork{flex:0 0 54px;height:54px;border-radius:15px;background-position:center;background-size:cover;box-shadow:0 4px 12px #08071938}
+#practice .swap{background:#ffffff0c;border:1px solid var(--line);font-size:13px;padding:6px 10px;min-height:44px}
+.actions{margin-top:17px}
+.actions button{flex:1;padding:7px 4px;font-size:15px}
+.actions button:nth-child(2){background:#ffffff10;border:1px solid #ffffff14}
+#practice .actions svg{width:18px;height:18px}
+#practice .resume{width:100%;color:var(--lilac);margin:10px 0 -8px;border-radius:0;border-top:1px solid var(--line);font-weight:500;justify-content:space-between}
+.shortcuts{display:grid;grid-template-columns:repeat(4,1fr);margin:16px -5px 0}
+.shortcuts button{background:none;padding:4px 0;font-weight:500;flex-direction:column;font-size:13px}
+.shortcuts span{display:grid;place-items:center;border-radius:16px;width:48px;height:48px;background:#67fcd516;color:var(--mint)}
+.shortcuts button:nth-child(2) span{background:#b494ff1f;color:var(--lilac)}
+.shortcuts button:nth-child(3) span{background:#ffae7217;color:var(--sun)}
+.shortcuts button:nth-child(4) span{background:#74b5ff19;color:#8fc8ff}
+.skills h3{font-size:18px;margin:22px 0 12px}
+.skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#practice .skill-grid button{min-height:78px;justify-content:flex-start;gap:12px;background:linear-gradient(135deg,#1b2034,#151929);border:1px solid var(--line);text-align:left;padding:12px;border-radius:17px}
+.skill-grid strong{font:600 15px/1.4 system-ui;letter-spacing:0}
+.skill-grid small{display:block;font-size:11px;font-weight:400;margin-top:4px}
+.skill-grid svg{color:var(--mint)}
+.skill-grid button:nth-child(n+3) svg{color:var(--lilac)}
+.skill-grid button:nth-child(n+5) svg{color:var(--sun)}
+@media(max-width:365px),(max-height:720px){
+ .song-card{padding:12px}.actions{margin-top:12px}.hub-title{margin-bottom:4px}
+ .shortcuts{margin-top:10px}.shortcuts span{width:42px;height:42px}.skills h3{margin:14px 0 8px}
+ #practice .skill-grid button{gap:8px;padding:8px;min-height:64px}
+ .skill-grid{gap:8px}
+}
+@media(max-width:345px){
+ #practice .skill-grid button{gap:5px}.skill-grid small{font-size:10px}
+ .actions button{font-size:13px}.artwork{flex-basis:44px;height:44px}
+}
+@media(min-width:700px){
+ .hub-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+ .skills h3{margin:0 0 9px}
+}
