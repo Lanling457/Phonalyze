@@ -86,11 +86,31 @@ globalThis.createMetronome=function(audio,soundContext,toast){
     $('tempoAuto').setAttribute('aria-pressed',!manual&&!!auto);
     $('clickVolume').style.setProperty('--percent',$('clickVolume').value+'%');
   }
+  // Use the same origin, clock and grouping as the audio scheduler. A visual
+  // downbeat does not require enabling the click or opening an AudioContext.
+  const dots=$('beatDots');
+  let lit=-1;
+  function indicate(time){
+    if(!dots)return;
+    const count=+$('beats').value;
+    if(dots.childElementCount!==count){
+      dots.replaceChildren(...Array.from({length:count},()=>document.createElement('i')));
+      lit=-1;
+    }
+    const elapsed=free?ctx.currentTime-freeStart:time-origin;
+    const step=Math.floor(elapsed*Math.min(300,Math.max(30,+$('bpm').value||120))/60);
+    const nextBeat=(step%count+count)%count;
+    if(lit===nextBeat)return;
+    if(lit>=0)dots.children[lit].classList.remove('lit');
+    dots.children[nextBeat].classList.add('lit');
+    lit=nextBeat;
+  }
   function schedule(){
     const speed=free?1:audio.playbackRate;
     const now=ctx.currentTime,pos=free?now:audio.currentTime;
     const period=60/Math.min(300,Math.max(30,+$('bpm').value||120));
     const base=free?freeStart:origin;
+    if(free)indicate(pos);
     const first=Math.ceil((pos-base-.016*speed)/period);
     next=Math.max(next??first,first);
     while(base+next*period<=pos+.095*speed){
@@ -111,6 +131,7 @@ globalThis.createMetronome=function(audio,soundContext,toast){
     for(const osc of pending)osc.stop();
     pending.clear();
     update();
+    if(!free)indicate(audio.currentTime);
     if(!free && (!$('metroOn').checked || audio.paused || audio.seeking || waiting))return;
     ctx=soundContext();
     schedule();timer=setInterval(schedule,24);
@@ -171,5 +192,5 @@ globalThis.createMetronome=function(audio,soundContext,toast){
     }catch{worker?.terminate();worker=null;track.tempoReady=true;update()}
     finally{URL.revokeObjectURL(url)}
   }
-  return {load,reset,stopFree};
+  return {load,reset,stopFree,indicate};
 };

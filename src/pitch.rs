@@ -10,6 +10,7 @@ use std::{
 };
 
 const HOP_MS: usize = 16;
+const WINDOW_SECS: f64 = 0.060;
 pub const HOP: f64 = HOP_MS as f64 / 1000.0;
 const MIN_HZ: f32 = 58.0;
 const MAX_HZ: f32 = 1250.0;
@@ -73,7 +74,7 @@ impl Plan {
         for tap in &mut taps {
             *tap /= gain;
         }
-        let n = (0.060 * rate).round() as usize;
+        let n = (WINDOW_SECS * rate).round() as usize;
         let window = (0..n)
             .map(|i| 0.5 - 0.5 * (TAU * i as f32 / n as f32).cos())
             .collect();
@@ -136,6 +137,7 @@ struct Candidate {
     confidence: f32,
     score: f32,
     prev: u8,
+    octave_support: bool,
 }
 
 #[derive(Clone, Default)]
@@ -261,6 +263,7 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
     let mut third = 0.;
     let mut fourth = 0.;
     let mut fifth = 0.;
+    let mut upper_thirds = 0.;
     let (mut score, mut explained, mut weight, mut weighted_hz) = (0., 0., 0., 0.);
     for p in peaks {
         let h = (p.hz / root + 0.5) as usize;
@@ -280,6 +283,7 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
             3 => third = fit * p.energy,
             4 => fourth = fit * p.energy,
             5 => fifth = fit * p.energy,
+            6 | 9 => upper_thirds += fit * p.energy,
             _ => {}
         }
         mask |= 1 << h;
@@ -299,6 +303,18 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
         && third > 0.012 * explained
         && mask & 16 != 0
         && odd < 0.5 * explained;
+    // A bright vowel can put most of its energy into H4. In that case
+    // H2 misses the normal pair threshold, and H2/H4 alone look like a
+    // strong note one octave higher. Require the intervening H3 too.
+    // Below eight cycles/window, broad neighbouring peaks can fit a
+    // fictitious subharmonic of two simultaneous voices.
+    let resolved = vocal && root * WINDOW_SECS as f32 >= 8.;
+    let bright = resolved
+        && fourth > 0.25 * explained
+        && second > 0.035 * explained
+        && third > 0.009 * explained
+        && third < 0.25 * fourth
+        && odd < 0.35 * explained;
     // With overlapping voices, H3 can also look like H2 of a note a fifth
     // higher. That higher series cannot explain H2, H4 or H5 of this root.
     // Require independent support on both sides, not just a strong H3.
@@ -311,14 +327,25 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
         if mask & 0xAAAA == 0 || mask & 0x5555 == 0 {
             return None;
         }
-        if !pair && !third_series {
+        if !pair && !third_series && !bright {
             score *= 0.89;
         }
     }
     let hz = weighted_hz / weight;
     // A bass instrument can coincide with a subharmonic of the melody.
     // Only bias toward the vocal range in a mix.
-    if pair || third_series {
+    if bright {
+        score *= 1.52;
+    } else if resolved
+        && third > 0.65 * explained
+        && second > 0.005 * third
+        && (fourth > 0.0025 * third || (second > 0.01 * third && third > 0.78 * explained))
+        && upper_thirds < 0.01 * third
+    {
+        // A dominant third can survive even after H1 has vanished.
+        // Guard against a higher voice with its own harmonic series.
+        score *= 1.45;
+    } else if pair || third_series {
         score *= 1.32;
     } else if vocal {
         // Weak odd partials distinguish the real fundamental from a dominant
@@ -343,6 +370,10 @@ fn evaluate(root: f32, peaks: &[Peak], vocal: bool) -> Option<Candidate> {
         confidence: ((explained.sqrt() - 0.24) / 0.75).min(1.),
         score,
         prev: 0,
+        octave_support: second > 0.025 * explained
+            && odd > 0.004 * explained
+            && odd < 0.4 * explained
+            && third + fourth > 0.015 * explained,
     })
 }
 
@@ -519,51 +550,194 @@ fn detect(
                 frame.confidence = 0.;
             }
         }
+        repair_octaves(&mut frames, &rows);
         reject_bleed(&mut frames, &energy);
     }
     report(1.)?;
     Ok(frames)
 }
 
-// Periodic instrument leakage can score highly even in a vocal rest.
-// Judge entire voiced runs, never individual pitches within a sung phrase.
-fn reject_bleed(frames: &mut [Frame], energy: &[(f32, f32)]) {
-    // Remove sub-64 ms spikes first so they cannot mask a nearby rest.
-    for run in frames.chunk_by_mut(|a, b| (a.hz > 0.) == (b.hz > 0.)) {
-        if run.len() < 4 {
-            for f in run {
-                f.hz = 0.;
-                f.confidence = 0.;
-            }
-        }
-    }
+// A jump larger than a fifth in one hop may be a switch to another
+// source. Keep vibrato, slides and adjacent grace notes in the same run.
+fn phrases(frames: &[Frame]) -> Vec<std::ops::Range<usize>> {
+    let mut runs = Vec::new();
     let mut i = 0;
-    let mut previous_end = None;
     while i < frames.len() {
-        if frames[i].hz <= 0. {
-            i += 1;
-            continue;
-        }
         let start = i;
         i += 1;
-        while i < frames.len() && frames[i].hz > 0. {
+        if frames[start].hz == 0. {
+            continue;
+        }
+        while i < frames.len()
+            && frames[i].hz > 0.
+            && distance(frames[i - 1].hz, frames[i].hz) <= 7.5
+        {
             i += 1;
         }
-        let len = i - start;
-        let isolated = previous_end.is_none_or(|end: usize| start - end >= 10)
-            && frames[i..].iter().take(10).all(|f| f.hz == 0.);
-        previous_end = Some(i);
-        let weak = len <= 8 && isolated && {
-            let (voice, backing) = energy[start..i]
-                .iter()
-                .fold((0., 0.), |(v, b), &(x, y)| (v + x, b + y));
-            voice < backing * 0.22
-        };
-        if weak {
-            for f in &mut frames[start..i] {
-                f.hz = 0.;
-                f.confidence = 0.;
+        runs.push(start..i);
+    }
+    runs
+}
+
+// Look on each side separately, without joining notes across the gap.
+fn has_anchor(sides: [&[Frame]; 2], hz: f32, length: usize) -> bool {
+    sides.iter().any(|side| {
+        let mut consecutive = 0;
+        side.iter().any(|f| {
+            if f.hz > 0. && distance(f.hz, hz) < 1.5 {
+                consecutive += 1;
+            } else {
+                consecutive = 0;
             }
+            consecutive >= length
+        })
+    })
+}
+
+// Separation can suppress odd harmonics for part of a vowel. Check the
+// whole excursion against a stable neighbour and the original candidates.
+// Pure even harmonics alone are not evidence for halving the pitch.
+fn repair_octaves(frames: &mut [Frame], rows: &[Row]) {
+    let mut corrections = Vec::new();
+    for span in phrases(frames) {
+        if span.len() < 2 || span.len() > 24 {
+            continue;
+        }
+        let root = frames[span.start].hz * 0.5;
+        if root < MIN_HZ
+            || frames[span.clone()]
+                .iter()
+                .any(|f| distance(f.hz * 0.5, root) > 1.2)
+        {
+            continue;
+        }
+        let before = &frames[span.start.saturating_sub(32)..span.start];
+        let after = &frames[span.end..(span.end + 32).min(frames.len())];
+        let mut lower = 0;
+        let mut upper = 0;
+        for f in before.iter().chain(after).filter(|f| f.hz > 0.) {
+            if distance(f.hz, root) < 1.5 {
+                lower += 1
+            }
+            if distance(f.hz, 2. * root) < 4. {
+                upper += 1
+            }
+        }
+        // Require 256 ms of lower pitch within the surrounding second,
+        // including an uninterrupted 128 ms anchor.
+        if lower < 16 || lower <= upper * 2 || !has_anchor([before, after], root, 8) {
+            continue;
+        }
+        let supported = span
+            .clone()
+            .filter(|&i| {
+                let row = &rows[i];
+                row.choices[..row.len]
+                    .iter()
+                    .any(|c| c.octave_support && distance(c.hz, frames[i].hz * 0.5) < 0.45)
+            })
+            .count();
+        if supported >= 2 && supported * 3 >= span.len() {
+            corrections.push(span);
+        }
+    }
+    for span in corrections {
+        for f in &mut frames[span] {
+            f.hz *= 0.5;
+        }
+    }
+}
+
+fn clear(run: &mut [Frame]) {
+    for f in run {
+        f.hz = 0.;
+        f.confidence = 0.;
+    }
+}
+
+fn reject_bleed(frames: &mut [Frame], energy: &[(f32, f32)]) {
+    let mut runs = phrases(frames);
+    runs.retain(|span| {
+        if span.len() < 4 {
+            clear(&mut frames[span.clone()]);
+            false
+        } else {
+            true
+        }
+    });
+    // Nearby notes across a consonant can support a short syllable. A
+    // remote instrument in the same time window cannot provide that support.
+    let connected = |a: &std::ops::Range<usize>, b: &std::ops::Range<usize>| {
+        b.start - a.end < 10 && distance(frames[a.end - 1].hz, frames[b.start].hz) < 5.5
+    };
+    let mut remove = Vec::new();
+    for (i, span) in runs.iter().enumerate() {
+        if span.len() > 28 {
+            continue;
+        }
+        let local = &frames[span.clone()];
+        let before = &frames[span.start.saturating_sub(24)..span.start];
+        let after = &frames[span.end..(span.end + 24).min(frames.len())];
+        let sustained = has_anchor([before, after], local[local.len() / 2].hz, 9);
+        let joined = (i > 0 && connected(&runs[i - 1], span))
+            || runs.get(i + 1).is_some_and(|next| connected(span, next));
+        if sustained || (joined && span.len() > 8) {
+            continue;
+        }
+        if !joined
+            && span.len() <= 6
+            && local.iter().map(|f| f.confidence).sum::<f32>() < 0.65 * span.len() as f32
+        {
+            remove.push(span);
+            continue;
+        }
+        let (voice, backing) = energy[span.clone()]
+            .iter()
+            .fold((0., 0.), |(v, b), &(x, y)| (v + x, b + y));
+        // Rigid, detached tones are common during instrumental fills.
+        // Keep steady singing when prominent or continued by nearby notes.
+        let flat = local
+            .windows(2)
+            .filter(|p| distance(p[0].hz, p[1].hz) < 0.025)
+            .count();
+        if flat * 5 >= (local.len() - 1) * 3 && voice < backing * 0.32 {
+            remove.push(span);
+            continue;
+        }
+        if span.len() > 16 || joined {
+            continue;
+        }
+        // Periodic instruments can have high pitch confidence. Require
+        // more separation for brief, disconnected fragments.
+        let threshold = 0.22 - 0.017 * span.len().saturating_sub(8) as f32;
+        if voice < backing * threshold {
+            remove.push(span);
+        }
+    }
+    for span in remove {
+        clear(&mut frames[span.clone()]);
+    }
+
+    // Several short fragments in an otherwise empty passage can prop
+    // each other up. Evaluate their combined evidence across brief gaps.
+    let remaining = phrases(frames);
+    for group in remaining.chunk_by(|a, b| b.start - a.end < 25) {
+        let span = group[0].start..group[group.len() - 1].end;
+        if span.len() > 48 || group.len() < 2 {
+            continue;
+        }
+        let mut voice = 0.;
+        let mut backing = 0.;
+        let mut confidence = 0.;
+        let mut count = 0.;
+        for i in span.clone().filter(|&i| frames[i].hz > 0.) {
+            voice += energy[i].0;
+            backing += energy[i].1;
+            confidence += frames[i].confidence;
+            count += 1.;
+        }
+        if voice < 0.16 * backing && confidence < 0.8 * count {
+            clear(&mut frames[span]);
         }
     }
 }
@@ -682,6 +856,120 @@ mod tests {
         let f = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
         assert!(f[20..43].iter().all(|f| cents(f.hz, 624.) < 10.));
         assert!(f[50..].iter().all(|f| cents(f.hz, 312.) < 10.));
+    }
+
+    #[test]
+    fn dominant_third_resists_a_brief_fifth_from_a_second_voice() {
+        // H2, H3 and another singer at 1.5x alone are ambiguous. Let the
+        // surrounding voiced frames establish which singer is the lead.
+        let stem = render(44100, 0.65, |t| {
+            let a = TAU * 414. * t;
+            let voice = if (0.20..0.40).contains(&t) {
+                0.085 * (1.5 * a).sin()
+            } else {
+                0.18 * a.sin() + 0.12 * (4. * a).sin()
+            };
+            0.5 * (3. * a).sin() + 0.08 * (2. * a).sin() + voice
+        });
+        let f = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
+        assert!(f.iter().all(|f| cents(f.hz, 414.) < 12.), "{:?}", f[18]);
+    }
+
+    #[test]
+    fn short_true_octave_between_lower_notes_survives() {
+        let stem = render(44100, 1., |t| {
+            let a = TAU * 250. * t;
+            let n = if (0.36..0.56).contains(&t) { 2. } else { 1. };
+            0.4 * (n * a).sin() + 0.16 * (2. * n * a).sin()
+        });
+        let f = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
+        assert!(f[25..33].iter().all(|f| cents(f.hz, 500.) < 10.));
+        assert!(f[37..].iter().all(|f| cents(f.hz, 250.) < 10.));
+    }
+
+    #[test]
+    fn bright_fourth_partial_keeps_the_fundamental_with_a_weak_second() {
+        for hz in [220., 293.66, 369.99] {
+            let stem = render(44100, 0.6, |t| {
+                let a = TAU * hz * t;
+                0.14 * (2. * a).sin() + 0.08 * (3. * a).sin() + 0.5 * (4. * a).sin()
+            });
+            let frames = vocals(&stem, &stem, &stem, 44100, &mut |_| true).unwrap();
+            assert!(
+                frames.iter().all(|f| cents(f.hz, hz) < 12.),
+                "{hz} {:?}",
+                frames[12]
+            );
+        }
+    }
+
+    #[test]
+    fn octave_repair_needs_both_context_and_lower_partial_support() {
+        for (anchor, support) in [(true, true), (true, false), (false, true)] {
+            let mut frames = vec![
+                Frame {
+                    hz: if anchor { 300. } else { 450. },
+                    confidence: 0.9,
+                    ..Default::default()
+                };
+                60
+            ];
+            let mut rows = vec![Row::default(); frames.len()];
+            for i in 24..36 {
+                frames[i].hz = 600. + (i - 24) as f32;
+                rows[i].len = 1;
+                rows[i].choices[0].hz = 300.;
+                rows[i].choices[0].octave_support = support && i % 2 == 0;
+            }
+            repair_octaves(&mut frames, &rows);
+            assert_eq!(frames[34].hz, if anchor && support { 305. } else { 610. });
+        }
+    }
+
+    #[test]
+    fn short_leaks_inside_a_voiced_run_do_not_split_the_lead() {
+        let mut frames = vec![
+            Frame {
+                hz: 250.,
+                confidence: 0.94,
+                ..Default::default()
+            };
+            80
+        ];
+        let mut energy = vec![(1., 1.); 80];
+        for f in &mut frames[20..31] {
+            f.hz = 770.;
+        }
+        energy[20..31].fill((0.12, 1.));
+        for f in &mut frames[40..45] {
+            f.hz = 280.;
+        }
+        energy[40..45].fill((0.08, 1.));
+        for f in &mut frames[55..61] {
+            f.hz = 525.;
+        }
+        reject_bleed(&mut frames, &energy);
+        assert!(frames[20..31]
+            .iter()
+            .all(|f| f.hz == 0. && f.confidence == 0.));
+        assert!(frames[40..45].iter().all(|f| f.hz == 280.));
+        assert!(frames[55..61].iter().all(|f| f.hz == 525.));
+    }
+
+    #[test]
+    fn weak_isolated_cluster_is_not_a_phrase() {
+        let mut frames = vec![Frame::default(); 160];
+        let mut energy = vec![(0.11, 1.); 160];
+        for span in [10..28, 32..45, 90..108, 112..125] {
+            for f in &mut frames[span] {
+                f.hz = 370.;
+                f.confidence = 0.72;
+            }
+        }
+        energy[90..].fill((1., 1.));
+        reject_bleed(&mut frames, &energy);
+        assert!(frames[..90].iter().all(|f| f.hz == 0.));
+        assert_eq!(frames.iter().filter(|f| f.hz > 0.).count(), 31);
     }
 
     #[test]

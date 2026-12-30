@@ -1,0 +1,142 @@
+/* The clocks, curves and selected states are readable without animation. */
+#pitchDial,#beatDots { display:none }
+[data-style=aurora] .summary #art:not(.other) { border-radius:50% }
+#pitchDial {
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:76px; height:76px; pointer-events:none; overflow:visible
+}
+#pitchDial .dial-base { stroke:var(--line); stroke-width:3.5; stroke-linecap:round }
+#centArc { stroke:var(--signal); stroke-width:3.5; stroke-linecap:round }
+#centDot { fill:var(--fg); filter:drop-shadow(0 0 4px var(--signal)) }
+#strobe { stroke:var(--accent); stroke-width:1.5; opacity:.62 }
+[data-style=aurora] .metrics:has(#gauge em[hidden]) #pitchDial { opacity:.55 }
+#vinyl,#reel { flex:none; border-radius:50%; padding:0 }
+#reel { width:38px; height:38px; border:1px solid var(--line); background:var(--screen); box-shadow:0 1px 1px var(--line),inset 0 1px 4px var(--black) }
+#reel svg { width:96%; height:96%; stroke:var(--muted); stroke-width:1.3 }
+#reel .hub { fill:var(--hot); stroke:var(--screen) }
+#reel .index { fill:var(--signal); stroke:none }
+#reel:hover { border-color:var(--hot) }
+.rack .coil div i { position:absolute; left:50%; bottom:-4px; transform:translateX(-50%); width:11px; height:11px; background:var(--secondary); border:2px solid var(--screen); border-radius:50% }
+.rack .coil { height:78px }
+.rack .coil div { bottom:5px }
+.rack .coil:before { bottom:calc(-100% + 10px) }
+.rack .coil:after { content:''; position:absolute; left:50%; height:7px; width:2px; top:0; background:var(--signal); box-shadow:0 0 5px var(--signal) }
+.rack #encoders label:active i { border-color:var(--hot) }
+.gallery #note { transition:color .18s }
+.gallery #folioLines { padding-inline:3px }
+#folioLines button[aria-current] { transform:translateX(-2px) }
+#pitchAura {
+  position:absolute; left:0; top:0; width:32px; height:32px; margin:-16px; pointer-events:none;
+  border-radius:50%; border:1px solid color-mix(in srgb,var(--pitch) 74%,transparent);
+  box-shadow:0 0 11px color-mix(in srgb,var(--pitch) 23%,transparent);
+}
+#pitchAura:before { content:''; position:absolute; inset:-11px; border-radius:50%; background:radial-gradient(closest-side,transparent 17%,color-mix(in srgb,var(--pitch) 76%,transparent) 34%,transparent 100%) }
+[data-style=aurora] :is(.header-row nav,#stems){
+  position:relative; isolation:isolate; --pill-x:0px; --pill-width:0px;
+}
+[data-style=aurora] :is(.header-row nav,#stems):before {
+  content:''; position:absolute; pointer-events:none; inset:3px auto 3px 0; z-index:-1;
+  width:var(--pill-width); transform:translateX(var(--pill-x)); border-radius:8px;
+  background:linear-gradient(130deg,var(--signal-bg),var(--selected));
+  box-shadow:inset 0 0 0 1px var(--accent-deep),inset 0 2px 0 var(--border),0 2px 12px var(--selected)
+}
+[data-style=aurora] #stems:before { box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--signal) 45%,transparent) }
+[data-style=aurora] .header-row nav button[aria-pressed=true],
+[data-style=aurora] #stems button[aria-pressed=true] {
+  color:var(--fg); background:none; border:0; box-shadow:none; text-shadow:0 0 10px color-mix(in srgb,var(--signal) 43%,transparent)
+}
+[data-style=aurora] #stems button { font-weight:550; position:relative; gap:6px }
+[data-style=aurora] #stems button:before {
+  content:''; width:3px; height:14px; background:linear-gradient(to top,var(--signal),var(--accent));
+  border-radius:2px; transform-origin:bottom; transform:scaleY(var(--amplitude,0.15));
+  box-shadow:0 0 5px color-mix(in srgb,var(--signal) 33%,transparent)
+}
+[data-style=aurora] #stems button { --amplitude:.15 }
+@media (min-width:1020px){
+  [data-style=aurora] #beatDots { display:flex; gap:3px; align-items:center; margin-right:2px }
+  [data-style=aurora] #beatDots i { width:5px; height:5px; background:var(--wave); border-radius:50% }
+  [data-style=aurora] #beatDots .lit { background:var(--signal); box-shadow:0 0 7px var(--signal) }
+  [data-style=aurora] #metro>svg { display:none }
+}
+@media(max-width:920px){
+  [data-style=aurora] #stems button:before { display:none }
+}
+@keyframes prismIn {
+  from { opacity:0; transform:translateY(14px) scale(.985) }
+  to { opacity:1; transform:translateY(0) scale(1) }
+}
+@keyframes halo {
+  from { scale:.67; opacity:.62 }
+  to { scale:1.14; opacity:1 }
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-style=aurora] #pitchAura { animation:halo .393s ease-in-out infinite alternate }
+  [data-style=aurora] .summary #art:not(.other) { animation:spinDisc 8s linear infinite paused }
+  [data-style=aurora] .playing .summary #art:not(.other) { animation-play-state:running }
+  [data-style=aurora] :is(.header-row nav,#stems)[data-slide]:before {
+    transition:transform .42s cubic-bezier(.22,1.32,.36,1),width .34s cubic-bezier(.22,1,.36,1)
+  }
+  [data-style=aurora] #stems[data-slide]:before { transition-duration:.36s,.24s }
+  [data-style=aurora] #stems button:before { transition:transform .07s linear }
+  [data-style=aurora] :is(#insights,#review,#videoSetup):not([hidden]) {
+    animation:prismIn .38s cubic-bezier(.22,1,.36,1)
+  }
+  [data-style=aurora] :is(.rv-pcard,.rv-sheet-line) { transition:background-color .2s,border-color .2s,transform .2s }
+  [data-style=aurora] :is(.rv-pcard,.rv-sheet-line):hover { transform:translateY(-2px) }
+  [data-style=aurora] #import:enabled:hover { transform:translateY(-1px) }
+  :is([data-style=aurora],[data-style=chromatic]) :is(#play,#vinyl) { transition:transform .2s cubic-bezier(.22,1.4,.36,1),box-shadow .2s }
+  :is([data-style=aurora],[data-style=chromatic]) :is(#play,#vinyl):hover:not(:active) { transform:scale(1.08) }
+  [data-style=titanium] :is(.btn,nav button,#play,#stems button,#switches button) { transition:transform 70ms, box-shadow 70ms, border-color .15s }
+  [data-style=titanium] :is(nav,#stems,#switches) button[aria-pressed=true] { transform:translateY(1px) }
+  [data-style=titanium] :is(.btn,nav button,#play,#stems button,#switches button):active:enabled {
+    transform:translateY(2px); box-shadow:inset 0 2px 5px color-mix(in srgb,var(--black) 44%,transparent)
+  }
+  .rack #encoders i:before { transition:transform .24s cubic-bezier(.22,1.3,.36,1) }
+  .rack #encoders label.turning i:before { transition:transform .055s linear }
+  .gallery #folioLines button { transition:background-color .32s,border-color .32s,color .32s,box-shadow .32s }
+  .gallery .record,.gallery .header-row nav button { transition:background-color .2s,color .2s,box-shadow .2s }
+}
+@media(prefers-reduced-motion:reduce) {
+  #pitchAura { display:none }
+}
+
+.ly-phrases { display:flex; justify-content:center; min-width:0; align-items:center; gap:15px }
+#lyFollowing { display:none; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:12px; max-width:40% }
+#lyCurrent { --sweep:0%; min-width:0; width:max-content; max-width:100%; flex:0 1 auto }
+@media(min-width:1060px) {
+  :is([data-style=aurora],[data-style=titanium]) #lyFollowing:not(:empty) { display:block; flex:0 2 auto }
+}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  #lyCurrent.ly-plain,#lyCurrent .ly-syllable {
+    background:linear-gradient(to right,var(--signal) var(--sweep),var(--secondary) var(--sweep));
+    background-clip:text; -webkit-background-clip:text; color:transparent
+  }
+}
+
+.key-strike {
+  position:absolute; left:0; pointer-events:none; overflow:hidden; --strike:var(--signal);
+  --face:var(--key-white); --edge:var(--key-edge);
+  border-radius:0 2px 2px 0; background:var(--key-black);
+  box-shadow:inset -1px 0 var(--line)
+}
+.key-strike.sharp { --face:var(--key-shade); --edge:var(--key-black) }
+.key-strike:before {
+  content:''; position:absolute; inset:0; border-radius:inherit; transform-origin:left center;
+  background:linear-gradient(to bottom,var(--key-black),transparent 34%,transparent 80%,var(--edge)),
+    linear-gradient(90deg,var(--edge),color-mix(in srgb,var(--face) 76%,var(--strike)) 60%,var(--strike));
+  box-shadow:inset -2px 0 var(--strike),inset -4px 0 4px var(--edge);
+  transform:perspective(95px) rotateY(12deg);
+}
+.key-strike.sharp:before { transform:perspective(90px) rotateY(9deg) }
+@media(prefers-reduced-motion:no-preference) {
+  .key-strike:before { animation:keyDown 70ms cubic-bezier(.25,.65,.45,1) }
+  .key-strike.released:before { animation:keyUp 200ms ease-out forwards }
+}
+@keyframes keyDown {
+  from { transform:perspective(95px) rotateY(0); filter:brightness(1.12) }
+}
+@keyframes keyUp {
+  52% { transform:perspective(95px) rotateY(0); filter:brightness(1.12) }
+  72% { transform:perspective(95px) rotateY(3deg) }
+  to { transform:perspective(95px) rotateY(0); opacity:0 }
+}

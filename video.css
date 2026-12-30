@@ -22,6 +22,22 @@ body.filming #jobs { margin:0 }
 .film-top { gap:12px; height:clamp(48px,6.9vh,70px); padding:0 var(--space); border-bottom:1px solid var(--film-edge); flex:none }
 .film-top h2 { font-size:16px; font-weight:620; white-space:nowrap }
 #videoClose { margin-inline:-8px -4px; flex:none }
+#saveDraft,#openDraft,#filmDrafts button { padding:6px 10px; border-radius:var(--radius-control); background:var(--field); color:var(--accent); white-space:nowrap; font-size:var(--font-label) }
+#saveDraft:hover,#openDraft:hover,#filmDrafts button:hover { background:var(--hover) }
+#filmDrafts #draftSubmit { background:var(--accent); color:var(--on-accent) }
+#draftName { width:100%; margin:16px 0; padding:10px; border:1px solid var(--line); background:var(--field); color:var(--fg); border-radius:var(--radius-control) }
+#draftForm div,#draftList article { display:flex; align-items:center; justify-content:flex-end; gap:8px }
+#draftList article { padding:12px 0; border-bottom:1px solid var(--line) }
+#draftList article div { flex:1; min-width:0; overflow-wrap:anywhere }
+#draftList small,#draftStatus { display:block; color:var(--muted); margin-top:6px; font-size:var(--font-label) }
+#draftStatus { margin-top:14px }
+#filmDrafts { width:min(535px,92vw) }
+#draftLocation { margin-top:15px; padding:11px 13px; border:1px solid var(--line); background:var(--card); border-radius:var(--radius-control); font-size:var(--font-label) }
+#draftLocation div { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+#draftLocation strong { margin-right:auto }
+#draftPath { margin:7px 0 0; line-height:1.6; color:var(--secondary); overflow-wrap:anywhere; user-select:text; cursor:text }
+#draftList { max-height:52vh; overflow:auto }
+#draftList button:last-child { color:var(--danger) }
 #filmSong { color:var(--muted); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; font-size:var(--font-label) }
 #filmFormat { margin-left:auto; font:500 12px var(--num); color:var(--secondary); white-space:nowrap }
 #filmReset,#filmToStart { margin-left:auto; gap:5px; color:var(--secondary); font-size:var(--font-label); padding-block:5px }
@@ -159,3 +175,119 @@ body.film-expanded .film-stage { background:var(--black); padding:0 }
   #videoSetup #filmRange { width:100% }
   .film-trim { justify-content:space-between }
 }
+
+#layerTools small { color:var(--muted); overflow-wrap:anywhere }
+#layerTools button,#layerImport,#layerRaw { border:1px solid var(--border); background:var(--field); color:var(--secondary); padding:6px 10px; border-radius:var(--radius-control); white-space:nowrap; font-size:var(--font-label); justify-content:center }
+#layerTools #cornerControls button[aria-pressed=true] { background:color-mix(in srgb,var(--accent) 15%,var(--card)); color:var(--accent); border-color:var(--accent) }
+#layerTools button:hover,#layerImport:hover,#layerRaw:hover { color:var(--accent); border-color:var(--accent) }
+#layerTools .editRow { display:flex; align-items:center; gap:8px; font-size:var(--font-label); color:var(--secondary) }
+#layerTools .editRow>* { flex:1; min-width:0 }
+#layerTools #quickUndo { flex:0 0 auto; padding-inline:6px }
+#controls,#pictureSettings { display:grid; gap:10px }
+#layerTools [hidden],#layerOutline[hidden],#subtitleGuide[hidden],#layerRaw[hidden] { display:none }
+#filmStage.marking { cursor:crosshair; touch-action:none }
+#filmStage.marking #layerOutline { pointer-events:none; background:color-mix(in srgb,var(--accent) 20%,transparent) }
+#layerTools #autoLayout { flex:1.6; background:var(--accent); color:var(--on-accent); font-weight:600; min-height:34px }
+#layerTools #undoLayout:disabled { opacity:.45 }
+#layerTools #drawMosaic { color:var(--accent); border-color:var(--accent) }
+#layerTools .editRow:has(input[type=range]) {
+  display:grid; grid-template-columns:4.5em minmax(0,1fr) 3.4em; gap:8px;
+}
+#layerTools .editRow output {
+  text-align:right; color:var(--accent); font-variant-numeric:tabular-nums; font-weight:600
+}
+#layerTools input[type=range] {
+  height:26px;
+  background:linear-gradient(to right,var(--accent) var(--percent,0%),color-mix(in srgb,var(--fg) 38%,var(--card)) var(--percent,0%)) center/100% 6px no-repeat;
+}
+#layerTools input[type=range]::-webkit-slider-thumb {
+  width:15px; height:15px; border:2px solid var(--card); box-shadow:0 0 0 1px var(--accent)
+}
+#layerTools input[type=range]:hover::-webkit-slider-thumb {
+  box-shadow:0 0 0 1px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 20%,transparent)
+}
+.filmSnapLine { position:absolute; pointer-events:none; z-index:4; background:var(--accent); box-shadow:0 0 3px var(--bg) }
+.filmSnapLine.x { min-width:2px; transform:translateX(-1px) }
+.filmSnapLine.y { min-height:2px; transform:translateY(-1px) }
+#layerOutline,#subtitleGuide { position:absolute; box-sizing:border-box; z-index:2 }
+#layerOutline { border:1px dashed var(--accent); touch-action:none; cursor:move }
+#layerOutline i { position:absolute; right:-5px; bottom:-5px; width:12px; height:12px; border:1px solid var(--bg); background:var(--accent); border-radius:3px; cursor:nwse-resize }
+#subtitleGuide { border:1px dashed var(--signal); color:var(--signal); background:color-mix(in srgb,var(--bg) 45%,transparent); pointer-events:none; text-align:center; font-size:12px }
+#layerTools #layerNumbers label,#pictureSettings label { min-height:28px }
+#layerTools #controls label { font-size:var(--font-label) }
+#layerTools input[type=range] { width:100% }
+
+/* Video workspace: persistent navigation and grouped visibility controls. */
+.film-form > [hidden] { display:none }
+#filmTabs,#cutBar { display:flex; align-items:center; gap:5px }
+#filmTabs { padding:3px; background:var(--field); border-radius:var(--radius-control) }
+#filmTabs button,#cutBar button { padding:6px 10px; border-radius:6px; color:var(--secondary); font-size:13px; white-space:nowrap }
+#filmTabs button[aria-pressed=true],#cutBar button:hover { background:color-mix(in srgb,var(--accent) 18%,transparent); color:var(--accent) }
+#cutBar { padding-bottom:8px; color:var(--muted); font-size:12px }
+#cutBar button { background:var(--field); border:1px solid var(--border); padding:4px 10px }
+#cutsHint { margin-right:auto }
+#layerPanel,#layoutPanel,#layerList { display:grid; gap:10px; min-width:0 }
+#layerTools .editRow h3 { flex:2; white-space:normal }
+#layerTools #quickArrange { color:var(--accent); border-color:var(--accent) }
+#layerList .layerGroup { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px }
+.layerGroup small { grid-column:1/-1; font-size:12px }
+.layerRow { display:flex; align-items:center; gap:6px; padding-left:8px; background:var(--field); border-radius:7px; border:1px solid var(--border) }
+.layerRow:has(:checked) { background:color-mix(in srgb,var(--accent) 9%,var(--field)) }
+.layerRow:has([aria-pressed=true]),.layerRow:hover { border-color:var(--accent) }
+#layerTools .layerRow input { cursor:pointer; width:15px; height:15px; accent-color:var(--accent); margin:0; flex:none }
+#layerTools .layerRow button { justify-content:flex-start; flex:1; min-width:0; padding:6px 0; border:0; background:none; color:var(--muted); font-size:13px }
+#layerTools .layerRow :checked+button { color:var(--fg) }
+#layerTools .layerRow button:hover { color:var(--accent) }
+#layerTools #controls { border-top:1px solid var(--border); padding-top:12px; margin-top:4px }
+#layerTools #controls .editRow h3 { color:var(--accent) }
+#filmTabs button:focus-visible,#layerList :focus-visible { outline:2px solid var(--accent) }
+@media(max-height:800px){
+  #layerList,#layerPanel { gap:6px }
+  #layerTools .layerRow button { padding-block:4px; font-size:12px }
+  #layerList .layerGroup { gap:3px }
+  #cutBar { padding-bottom:4px }
+}
+@media(max-width:1080px){#filmFormat { display:none }}
+
+#reuseBar { display:flex; align-items:center; gap:12px; padding:7px var(--space); background:color-mix(in srgb,var(--accent) 8%,var(--card)); border-bottom:1px solid var(--border); font-size:var(--font-label) }
+body > #reuseBar { position:fixed; top:12%; left:50%; transform:translateX(-50%); width:min(680px,94vw); z-index:1000; background:var(--card); padding:12px 16px; border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px color-mix(in srgb,var(--fg) 18%,transparent) }
+#reuseName { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#reuseBar label { display:flex; align-items:center; gap:6px; white-space:nowrap; color:var(--secondary) }
+#reuseBar button,#reuseStop { padding:5px 10px; font-size:var(--font-label); color:var(--accent) }
+#reuseBar #reuseApply { background:var(--accent); color:var(--on-accent); font-weight:600 }
+#reuseBar #reuseSkip:hover,#reuseStop:hover { background:var(--hover) }
+@media(max-width:700px){#reuseBar { flex-wrap:wrap; gap:5px } #reuseName { flex-basis:100% }}
+
+/* Layer controls belong to the desktop workspace. The video can independently
+   override its palette without affecting the editing controls. */
+[data-style=aurora] #layerTools .layerRow:has(:checked) {
+  background:linear-gradient(115deg,var(--signal-bg),var(--selected));
+  border-color:var(--accent-deep)
+}
+[data-style=aurora] #layerTools .layerRow:has([aria-pressed=true]) {
+  border-color:var(--signal); box-shadow:inset 0 0 12px var(--signal-bg)
+}
+[data-style=aurora] #layerTools .layerRow input { accent-color:var(--signal) }
+[data-style=aurora] #layerOutline { border-color:var(--signal) }
+[data-style=aurora] #layerOutline i { background:var(--signal); border-radius:50% }
+[data-style=titanium] #layerTools .layerRow {
+  background:linear-gradient(var(--raised),var(--card)); border-color:var(--line);
+  border-radius:5px; box-shadow:inset 0 1px var(--border),0 2px 2px var(--screen)
+}
+[data-style=titanium] #layerTools .layerRow:has(:checked) {
+  background:var(--screen); border-color:var(--accent-deep); box-shadow:inset 0 0 12px var(--signal-bg)
+}
+[data-style=titanium] #layerTools .layerRow :checked+button { color:var(--signal) }
+[data-style=titanium] #layerTools .layerRow:has([aria-pressed=true]),
+[data-style=titanium] #layerOutline { border-color:var(--hot) }
+[data-style=titanium] #layerOutline i { border-radius:0; background:var(--hot) }
+[data-style=titanium] #layerTools .layerGroup small { font:12px var(--mono) }
+[data-style=chromatic] #layerTools .layerGroup small { font:600 13px var(--serif); color:var(--fg) }
+[data-style=chromatic] #layerTools .layerRow { border-radius:10px; background:var(--rail) }
+[data-style=chromatic] #layerTools .layerRow:has(:checked) {
+  background:var(--raised); border-color:var(--line); box-shadow:0 2px 5px var(--border)
+}
+[data-style=chromatic] #layerTools .layerRow:has([aria-pressed=true]),
+[data-style=chromatic] #layerOutline { border-color:var(--hot) }
+[data-style=chromatic] #layerOutline i { border-radius:50%; background:var(--hot) }
+#layerTools .layerRow:has(button:hover) { border-color:var(--accent) }

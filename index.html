@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101116">
+  <meta name="theme-color" content="#05060d">
   <title>Phonalyze · 音高分析</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23171820' width='40' height='40' rx='10'/%3E%3Cpath d='M6 16v8m7-15v22m7-17v12m7-18v24m7-16v8' stroke='%23b9a3ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="components.css">
@@ -15,6 +15,8 @@
   <link rel="stylesheet" href="review.css">
   <link rel="stylesheet" href="video.css">
   <link rel="stylesheet" href="appearance.css">
+  <link rel="stylesheet" href="editions.css">
+  <link rel="stylesheet" href="motion.css">
   <script defer src="theme.js"></script>
   <script defer src="appearance.js"></script>
   <script defer src="icons.js"></script>
@@ -35,8 +37,11 @@
   <script defer src="mp4.js"></script>
   <script defer src="video-scene.js"></script>
   <script defer src="video-worker.js"></script>
+  <script defer src="film-layers.js"></script>
   <script defer src="video-studio.js"></script>
   <script defer src="video.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="editions.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -47,9 +52,13 @@
           <defs><linearGradient id="logo" x2="1" y2=".65"><stop stop-color="var(--accent-soft)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>
           <path d="M4 18v6M12 11v19M20 5v30M28 11v15M36 15v6" fill="none" stroke="url(#logo)" stroke-width="5.1" stroke-linecap="round" transform="skewX(-10) translate(3.5)"/>
         </svg>
-        Phonalyze<small id="version">v1.5.0</small>
+        Phonalyze<small id="version">v2.0.0</small>
       </div>
       <span class="divider brand-line"></span>
+      <div id="folio">
+        <div class="record"><button id="vinyl" title="唱片 · 播放或暂停" aria-label="唱片 · 播放或暂停"><i aria-hidden="true"></i></button><div><b id="folioTitle"></b><small id="folioKey"></small></div></div>
+        <div id="folioBus"></div>
+      </div>
       <nav aria-label="工作区">
         <button id="pitchView" aria-pressed="true" title="音高分析"><i data-i="wave"></i>音高分析</button>
         <button id="statsView" aria-pressed="false" title="音域统计"><i data-i="stats"></i>音域统计</button>
@@ -57,6 +66,7 @@
         <button id="videoView" aria-pressed="false" title="视频制作 · 一键生成音乐分析视频"><i data-i="film"></i>视频制作</button>
         <button id="library" title="本地曲库与任务"><i data-i="library"></i>曲库</button>
       </nav>
+      <div id="folioHarmonics"></div>
       <div class="actions">
         <button id="engine" title="选择导入时使用的分析引擎" hidden><span></span><b></b><i data-i="chevron"></i></button>
         <button class="btn mic" id="live" title="用麦克风实时检测音高"><i data-i="mic"></i><span>实时测音</span></button>
@@ -85,13 +95,38 @@
         </div>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
+      <div id="rackBus"></div>
       <div class="metrics">
-        <div class="metric current" title="当前音高 · 上方为音符平均置信度"><span id="confidence" aria-label="音符平均置信度">当前音高</span><strong id="note" aria-label="当前音高">—</strong></div>
+
+        <div class="metric current" title="当前音高 · 上方为音符平均置信度"><svg id="pitchDial" viewBox="0 0 80 80" aria-hidden="true" fill="none">
+            <circle id="strobe" cx="40" cy="40" r="38" stroke-dasharray="1 4" pathLength="200"/>
+            <path class="dial-base" d="M16.67 63.33A33 33 0 1 1 63.33 63.33"/>
+            <path id="centArc"/>
+            <circle id="centDot" cx="40" cy="7" r="3.4"/>
+          </svg><span id="confidence" aria-label="音符平均置信度">当前音高</span><strong id="note" aria-label="当前音高">—</strong></div>
         <div class="metric"><span>基频</span><strong><b id="hz">—</b> <small>Hz</small></strong></div>
         <div class="metric midi"><span>MIDI</span><strong id="midi">—</strong></div>
         <div class="metric deviation"><span>音分偏差</span><strong><b id="cent">—</b> <small>ct</small><span id="gauge"><em></em></span></strong></div>
+        <div class="coil" aria-hidden="true"><div><i></i></div></div>
         <div class="metric compass"><span>音域</span><strong id="compass">—</strong></div>
       </div>
+      <div id="overtones" title="当前基频与泛音的相对强度">
+        <span>HARMONICS</span>
+        <div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div id="rackControls">
+        <div id="encoders" aria-label="旋钮调节"></div>
+        <div id="switches"></div>
+        <div id="deckClock">
+          <button id="reel" title="走带轮 · 播放或暂停" aria-label="走带轮 · 播放或暂停">
+            <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <circle cx="20" cy="20" r="17.5"/><circle cx="20" cy="20" r="13" stroke-dasharray="2 4"/>
+              <path d="M20 20V3 M20 20L5.3 28.5 M20 20L34.7 28.5"/>
+              <circle class="hub" cx="20" cy="20" r="4.5"/><circle class="index" cx="20" cy="6" r="1.8"/>
+            </svg>
+          </button><span>POSITION</span><time></time></div>
+      </div>
+      <div id="auroraPractice"></div>
       <div class="popover-host export-host">
         <button class="btn" id="export" aria-haspopup="true" aria-expanded="false"><i data-i="download"></i>导出<i data-i="chevron"></i></button>
         <div class="popover" id="exports" hidden>
@@ -158,6 +193,7 @@
           </div>
         </div>
       </div>
+      <div id="auroraReadout"></div>
       <div class="toolbar">
         <h2><i data-i="pulse"></i>音高轨迹</h2>
         <span class="divider"></span>
@@ -185,14 +221,22 @@
           <button class="icon-btn" id="expand" title="专注模式 (F)"><i data-i="expand"></i></button>
         </div>
       </div>
+      <div class="overview-strip"><canvas id="scoreMap" aria-label="全曲音高概览，点击或拖动定位" title="全曲音高概览 · 点击或拖动定位"></canvas></div>
       <div class="visual">
         <canvas id="plot" aria-label="音高曲线与频谱图，点击定位，拖动浏览，单击琴键试听" tabindex="0"></canvas>
+        <div id="pitchAura" aria-hidden="true" hidden></div>
+        <button id="scopeMode" hidden></button>
         <div class="tip" id="tip" hidden></div>
         <div id="noPitch" hidden>未检测到稳定音高，试试清晰的独唱或单音乐器</div>
       </div>
     </section>
     <section id="insights" class="card" hidden></section>
     <section id="review" hidden aria-label="演唱复盘工作区"></section>
+    <aside id="folioLyrics" aria-label="同步歌词">
+      <button id="folioEdit" title="查看全部歌词和编辑时间轴">同步歌词<span>全部歌词 ↗</span></button>
+      <div id="folioLines"></div>
+      <div class="folio-range">全曲音域<strong></strong></div>
+    </aside>
     <div id="lyricStrip" hidden></div>
 
     <section class="player" aria-label="播放控制">
@@ -217,7 +261,7 @@
         </div>
         <div class="sound">
           <div class="popover-host">
-            <button id="metro" aria-expanded="false" title="节拍器"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 3h5l5 18H4zM7 16h9m-5 0L20 4m-4 2 3 2"/></svg><b id="tempoLabel">BPM</b></button>
+            <button id="metro" aria-expanded="false" title="节拍器"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 3h5l5 18H4zM7 16h9m-5 0L20 4m-4 2 3 2"/></svg><span id="beatDots" aria-hidden="true"></span><b id="tempoLabel">BPM</b></button>
             <div class="popover" id="metroPanel" hidden>
               <label>跟随播放打拍<input type="checkbox" id="metroOn"></label>
               <label>速度 BPM<input id="bpm" type="number" min="30" max="300" step="0.1" value="120"></label>
@@ -251,7 +295,13 @@
         <div class="film-top">
           <button class="icon-btn" id="videoClose" title="返回工作台 (Esc)" aria-label="返回工作台"><i data-i="arrowLeft"></i></button>
           <h2>音乐分析视频</h2><span class="divider"></span><span id="filmSong"></span>
-          <span id="filmFormat"></span>
+          <button id="saveDraft" title="保存草稿 (Ctrl+S)">保存草稿</button><button id="openDraft">草稿箱</button>
+          <button id="reuseStop" hidden title="停止自动沿用上个视频的配置">连续沿用中 ×</button><button id="layerImport">导入视频</button><button id="layerRaw" hidden>对照原片</button><span id="filmFormat"></span>
+        </div>
+        <div id="reuseBar" hidden>
+          <span id="reuseName"></span>
+          <label><input type="checkbox" id="reuseAlways"> 本次连续沿用</label>
+          <button id="reuseApply">沿用配置</button><button id="reuseSkip">跳过</button>
         </div>
         <div id="filmStage" class="film-stage">
           <canvas id="filmPreview" aria-label="视频画面预览"></canvas>
@@ -266,6 +316,9 @@
           <button class="icon-btn" id="filmExpand" aria-label="放大预览" title="放大预览 (F)"><i data-i="expand"></i></button>
         </div>
         <div class="film-timeline">
+          <div id="cutBar"><span id="cutsHint" title="点击波形定位，拖动两端裁剪"></span>
+            <button id="splitClip">分割</button><button id="cutClip">删除当前段</button><button id="undoClip">撤销剪辑</button>
+          </div>
           <div class="film-wave">
             <canvas id="filmWave" aria-hidden="true"></canvas>
             <input id="filmSeek" aria-label="预览时间" type="range" min="0" step=".001">
@@ -286,10 +339,13 @@
       </div>
       <aside class="film-options card" aria-label="视频设置">
         <div class="film-top">
-          <h2>视频设置</h2>
+          <div id="filmTabs" role="group" aria-label="视频设置">
+            <button data-panel="layers">图层</button><button data-panel="layout">构图</button><button data-panel="output">输出</button>
+          </div>
           <button id="filmReset" title="恢复默认视频设置"><i data-i="reset"></i>重置</button>
         </div>
         <div class="film-form">
+          <div class="film-section" id="layerTools"></div>
           <div class="film-section">
             <h3>作品信息</h3>
             <label class="film-field">曲名<input id="filmName" maxlength="100" placeholder="默认使用源文件名"></label>
@@ -309,10 +365,10 @@
             <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option></select></label>
           </div>
           <div class="film-section">
-            <h3>画面内容</h3>
+            <h3>分析显示</h3>
             <div class="film-flags">
               <label>同步歌词<input class="switch" type="checkbox" id="filmLyrics"></label>
-              <label>频谱<input class="switch" type="checkbox" id="filmSpec"></label>
+              <label>内嵌频谱<input class="switch" type="checkbox" id="filmSpec"></label>
               <label>歌曲封面<input class="switch" type="checkbox" id="filmCover"></label>
               <label>音符置信度<input class="switch" type="checkbox" id="filmConfidence"></label>
             </div>
@@ -340,6 +396,19 @@
   </section>
   <audio id="stemAudio" preload="auto" hidden></audio>
   <audio id="takeAudio" preload="auto" hidden></audio>
+  <dialog id="filmDrafts" aria-labelledby="draftHeading">
+    <div class="dialog-title"><h2 id="draftHeading">草稿箱</h2><button id="draftClose" aria-label="关闭">×</button></div>
+    <form id="draftForm">
+      <input id="draftName" aria-label="草稿名称" placeholder="输入草稿名称" maxlength="80" required>
+      <div><button type="button" id="draftCopy">另存为新草稿</button><button class="primary" id="draftSubmit">保存</button></div>
+    </form>
+    <div id="draftList"></div>
+    <section id="draftLocation">
+      <div><strong>草稿所在目录</strong><button id="draftReveal" hidden>打开目录</button><button id="draftPathCopy" hidden>复制路径</button></div>
+      <p id="draftPath">草稿保存在当前浏览器的本地数据库中</p>
+    </section>
+    <p id="draftStatus" role="status"></p>
+  </dialog>
   <dialog id="shelf">
     <div class="dialog-title"><h2><i data-i="library"></i>本地曲库</h2><button class="icon-btn" id="shelfClose" title="关闭"><i data-i="close"></i></button></div>
     <div class="search-row"><i data-i="search"></i><input type="search" id="search" placeholder="搜索歌曲" aria-label="搜索歌曲"></div>

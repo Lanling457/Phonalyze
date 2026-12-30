@@ -1,23 +1,41 @@
-// One shared gain for both channels and the entire selection. Leave 1 dB of
-// headroom for AAC reconstruction without compressing or boosting quiet tracks.
-function movieAudio({sampleRate,start,end,mix,vocal,source,stereo}){
+// Map output timestamps back onto the original song after ripple deletion.
+function filmTimeline(start,end,segments){
+  const parts=segments||[[start,end]];
+  let duration=0;
+  const ends=parts.map(([a,b])=>(duration+=b-a));
+  function at(t){
+    let lo=0,hi=ends.length-1;
+    while(lo<hi){
+      const mid=(lo+hi)>>1;
+      if(t+1e-9>=ends[mid])lo=mid+1;else hi=mid;
+    }
+    return parts[lo][0]+Math.max(0,t-(ends[lo-1]||0));
+  }
+  return {duration,at};
+}
+function movieAudio({sampleRate,start,end,mix,vocal,source,stereo,segments}){
+  const timeline=filmTimeline(start,end,segments);
   const rate=sampleRate===44100?44100:48000;
-  const samples=Math.max(1,Math.round((end-start)*rate));
+  const samples=Math.max(1,Math.round(timeline.duration*rate));
   const planes=source==='voice'?[vocal,vocal]:stereo||[mix,mix];
   const subtract=source==='backing'?vocal:null;
   const origin=start*sampleRate;
-  const last=Math.min(mix.length-1,Math.ceil(origin+(samples-1)*sampleRate/rate));
+  const last=segments?mix.length-1:Math.min(mix.length-1,Math.ceil(origin+(samples-1)*sampleRate/rate));
   let peak=0;
-  for(let i=Math.floor(origin);i<=last;i++){
-    const sub=subtract?subtract[i]:0;
-    peak=Math.max(peak,Math.abs(planes[0][i]-sub),Math.abs(planes[1][i]-sub));
+  // Excluded sections must not attenuate retained audio.
+  for(const [a,b] of segments||[[start,end]]){
+    const stop=Math.min(last,Math.ceil(b*sampleRate)-1);
+    for(let i=Math.floor(a*sampleRate);i<=stop;i++){
+      const sub=subtract?subtract[i]:0;
+      peak=Math.max(peak,Math.abs(planes[0][i]-sub),Math.abs(planes[1][i]-sub));
+    }
   }
   const gain=Math.min(1,10**(-1/20)/(peak||1));
   function packet(index){
     const data=new Float32Array(2048);
     const count=Math.min(1024,samples-index);
     for(let j=0;j<count;j++){
-      const pos=origin+(index+j)*sampleRate/rate;
+      const pos=segments?timeline.at((index+j)/rate)*sampleRate:origin+(index+j)*sampleRate/rate;
       const p=Math.min(last,Math.floor(pos)),q=Math.min(last,p+1),frac=pos-p;
       const sub=subtract?subtract[p]+frac*(subtract[q]-subtract[p]):0;
       for(let ch=0;ch<2;ch++){
@@ -27,7 +45,7 @@ function movieAudio({sampleRate,start,end,mix,vocal,source,stereo}){
     }
     return data;
   }
-  return {rate,samples,packet};
+  return {rate,samples,packet,at:timeline.at};
 }
 
 // A deterministic offline export. Render one video frame per output time and
@@ -35,7 +53,7 @@ function movieAudio({sampleRate,start,end,mix,vocal,source,stereo}){
 async function encodeMovie(project,sink,progress){
   const {width,height,fps,start,platform,aacFallback}=project;
   const mac=platform==='macos';
-  const {rate,samples,packet}=movieAudio(project);
+  const {rate,samples,packet,at}=movieAudio(project);
   const audioConfig={codec:'mp4a.40.2',sampleRate:rate,numberOfChannels:2,bitrate:192000,aac:{format:'aac'}};
   const bitrate=Math.round((height*width/2073600)*(fps===60?15:10)*1e6);
   let videoConfig;
@@ -139,7 +157,9 @@ async function encodeMovie(project,sink,progress){
         pcm+=1024;
       }
       const us=Math.round(i*1e6/fps);
-      draw(start+i/fps);
+      const t=at(i/fps);
+      const image=project.hasVideo?await sink('frame',t):null;
+      try{draw(t,image)}finally{image?.close()}
       const frame=new VideoFrame(canvas,{timestamp:us,duration:Math.round((i+1)*1e6/fps)-us});
       try{video.encode(frame,{keyFrame:i%(fps*2)===0})}finally{frame.close()}
       if(performance.now()-last>240){

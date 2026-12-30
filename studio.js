@@ -1,7 +1,10 @@
 (() => {
   const $=id=>document.getElementById(id);
   const native=window.phonalyzeDesktop;
-  const pitchRevision=4;
+  const pitchRevision=5;
+  function canReuseStem(track,voice){
+    return voice?.length===track.samples.length&&voice.byteLength*(track.channels===2?3:2)<=512*1024*1024;
+  }
   const example={name:'暮色回声',demo:true,duration:54.4};
   async function loadExample(){
     const fetchPart=async part=>{
@@ -258,7 +261,7 @@
       for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing],[data-save=stems]')) btn.hidden=!song.voice;
     }};
   }
-  globalThis.createStudio=function({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume}){
+  globalThis.createStudio=function({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume}){
     const queue=[];
     const monitor=createMonitor(audio,volume);
     const shelf=$('shelf');
@@ -287,7 +290,7 @@
             if(!r.ok)return;
             const st=await r.json();
             if(st.stage===1){
-              const total=Math.max(1,st.total||66731884);
+              const total=Math.max(1,st.total||66762490);
               const pct=Math.min(1,st.downloaded/total);
               prog.value=pct;
               text.textContent='正在下载模型… '+(st.downloaded/1048576).toFixed(1)+' MB / '+(total/1048576).toFixed(1)+' MB（'+Math.round(pct*100)+'%）';
@@ -441,6 +444,7 @@
       while(queue.length){
         const q=queue[0],signal=q.controller.signal;
         const {file}=q;
+        let preview=null;
         const commit=()=>{
           if(q.committing)return;
           q.committing=true;
@@ -452,8 +456,19 @@
           signal.throwIfAborted();
           const decoded=await decode(file);
           signal.throwIfAborted();
+          // Publish the decoded media before starting the expensive separation.
+          // Keep analysis and persistence independent of mutable preview state.
+          if(q.select&&!s.live&&(/^(MP4|M4V|MOV|WEBM)$/i.test(decoded.format)||file.type.startsWith('video/'))){
+            preview={...decoded,key,mode:q.mode,video:true,analyzing:true,frames:[],hop:.016};
+            ++rev;
+            let pos=0;
+            try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
+            useTrack(preview,Music.clamp(pos,0,preview.duration));
+            if(q.lyric)await lyrics.importFile(q.lyric);
+            signal.throwIfAborted();
+          }
           const split=['dsp','mdx'].includes(q.mode);
-          const cached=q.voice && q.voice.length===decoded.samples.length && q.voice.byteLength*(decoded.channels===2?3:2)<=512*1024*1024;
+          const cached=canReuseStem(decoded,q.voice);
           const info=await run(cached?{...decoded,voice:q.voice}:decoded,cached?'stem':q.mode,signal,p=>report(!cached&&split&&p<.8?modes[q.mode]:'音高分析',p));
           signal.throwIfAborted();
           const song={...decoded,...info,key,mode:q.mode,saved:false};
@@ -469,7 +484,13 @@
           }
           signal.throwIfAborted();
           commit();
-          if(q.select||!song.saved){
+          if(preview){
+            // Switching songs during analysis must not steal focus back.
+            if(s.track===preview&&!s.live){
+              Object.assign(preview,info,{saved:song.saved,mdxBackend:song.mdxBackend,analyzing:false});
+              analysisChanged(preview);
+            }
+          }else if(q.select||!song.saved){
             ++rev;
             let pos=0;
             try{if(q.resume)pos=Number(localStorage.getItem('position:'+q.resume))||0}catch{}
@@ -480,6 +501,10 @@
           }
           if(!song.saved && !q.select) toast('未保存到曲库，请在切换曲目前导出');
         }catch(e){
+          if(preview?.analyzing&&s.track===preview){
+            preview.analyzing=false;
+            analysisChanged(preview);
+          }
           if(!signal.aborted) {
             console.error(e);
             toast(file.name+' · '+(e.name==='EncodingError'?'无法解码音轨，请尝试 WAV 或 MP3':e.message||'分析失败'),5500);
@@ -503,6 +528,7 @@
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,decode,enqueue,storePosition,loadExample,choose,isBusy:()=>busy,modelReady:()=>modelReady};
+    return {monitor,run,decode,enqueue,storePosition,loadExample,choose,isBusy:()=>busy,modelReady:()=>modelReady,
+      pitchRevision,needsPitchUpdate:song=>!!native&&song.pitchRevision!==pitchRevision&&canReuseStem(song,song.voice)};
   };
 })();

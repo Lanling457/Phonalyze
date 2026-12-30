@@ -1,6 +1,32 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  if(window.phonalyzeCaption){
+    const send=action=>window.ipc.postMessage('caption:'+action);
+    const bar=document.createElement('div');
+    bar.id='desktopCaption';
+    bar.innerHTML='<span>Phonalyze　·　音高工作台</span>';
+    document.body.prepend(bar);
+    const grip=bar.firstChild;
+    grip.onmousedown=e=>{if(e.button===0)send(e.detail===2?'max':'move')};
+    for(const [key,label,path] of [['min','最小化','M1 6.5H11'],['max','最大化或还原','M1.5 1.5H10.5V10.5H1.5Z'],['close','关闭','M1 1L11 11M11 1L1 11']]){
+      const button=document.createElement('button');
+      button.title=label;button.setAttribute('aria-label',label);
+      button.innerHTML='<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"><path d="'+path+'"/></svg>';
+      button.onclick=()=>send(key);bar.append(button);
+    }
+    for(const edge of ['n','s','e','w','ne','nw','se','sw']){
+      const el=document.createElement('div');
+      el.className='captionEdge';
+      el.style.cursor=edge+'-resize';
+      el.style.width=edge.length===2?'8px':/[ew]/.test(edge)?'4px':'100%';
+      el.style.height=edge.length===2?'8px':/[ns]/.test(edge)?'4px':'100%';
+      el.style[edge.includes('s')?'bottom':'top']='0';
+      el.style[edge.includes('e')?'right':'left']='0';
+      el.onmousedown=e=>{if(e.button===0)send(edge)};
+      document.body.append(el);
+    }
+  }
   const {time, note, filteredMidi, at, clamp, prepare} = Music;
   if(window.phonalyzeDesktop) $('version').textContent='v'+window.phonalyzeDesktop.version;
   const audio = $('media');
@@ -30,7 +56,7 @@
   }
   applyDisplayPrefs();
   const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
-  const studio=createStudio({s,toast,showDialog,useTrack,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
+  const studio=createStudio({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
@@ -38,10 +64,15 @@
     onReview:()=>{videoWorkspace.close();setView('review')}});
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   const metronome=createMetronome(audio,soundContext,toast);
-  const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference(){
+  const videoExport=createVideoExporter({s,lyrics,toast,hideMenus,soundContext,useTrack,studio,pauseReference(){
     wantsPlay=false;audio.pause();metronome.stopFree();
   }});
   const videoWorkspace=videoExport.workspace;
+  $('scopeMode').onclick=()=>{
+    s.detailSpectrum=!s.detailSpectrum;
+    render();
+  };
+  const editions=createEditions(s,lyrics,seek);
   setupAppearance();
   window.addEventListener('appearancechange',()=>{
     render();
@@ -163,7 +194,7 @@
     $('settings').title=prefs.cutoff?'分析设置 · 最低 '+prefs.cutoff+' Hz':'分析设置';
     document.querySelector('[data-save=mid]').disabled=!track.notes.length;
     $('noPitch').hidden = s.live || isFinite(track.low);
-    $('noPitch').textContent = s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，请降低最低置信度或低音过滤门限' :
+    $('noPitch').textContent = track.analyzing?'正在后台分析，原片可播放':s.prefs.cutoff || s.prefs.minConfidence ? '未检测到稳定音高，请降低最低置信度或低音过滤门限' :
       '未检测到稳定音高，试试清晰的独唱或单音乐器';
     $('tip').hidden=true;
     updateRange();
@@ -194,12 +225,12 @@
     $('hz').textContent=n?f.hz.toFixed(1):'—';
     $('midi').textContent=n?Math.round(n):'—';
     $('cent').textContent=n?(cents>0?'+':'')+cents:'—';
-    const needle=$('gauge').firstElementChild;
-    needle.hidden=!n;
-    needle.style.left=50+cents+'%';
+    editions.meter(n,cents);
+    $('gauge').firstElementChild.hidden=!n;
   }
   function render() {
     if (!s.track) return;
+    editions.frame();
     practice.tick();
     if(editor.hidden) {
       updatePitch(at(s.track,s.t));
@@ -209,6 +240,8 @@
     if (!s.live) {
       lyrics.tick(s.t);
       Roll.waveform(wave,s,editor.hidden);
+      editions.draw();
+      metronome.indicate(s.t);
       $('now').textContent=time(s.t);
       $('seek').setAttribute('aria-valuenow',s.t.toFixed(2));
       $('seek').setAttribute('aria-valuetext',time(s.t));
@@ -242,6 +275,17 @@
     showPitch();
     describe();
     videoWorkspace.load();
+    render();
+  }
+  function analysisChanged(track){
+    prepareSong(track);
+    track.spec=createSpectrogram(track.voice||track.samples,track.sampleRate);
+    studio.monitor.load(track);
+    s.camera=null;
+    describe();
+    if(!$('insights').hidden)insights.load(track,s.prefs);
+    if(!$('review').hidden||review.isFloatOpen?.())review.refresh();
+    videoWorkspace.analysisChanged(track);
     render();
   }
   async function demo() {
@@ -379,6 +423,7 @@
   };
   function setVolume(v) {
     slider('volume',v);
+    editions.syncVolume();
     studio.monitor.level();
     metronome.reset();
     $('mute').innerHTML=icon(v===0?'muted':'volume');
@@ -465,6 +510,34 @@
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(start+.86);
   }
+  // Overlay only the struck key. The media clock and detected note stay intact.
+  function pressKey(e,n){
+    const g=s.camera,sharp=Roll.black(n),upper=Roll.black(n+1),lower=Roll.black(n-1);
+    const top=sharp?g.y(n)-g.row*.48:Math.round(g.y(n)-g.row*(upper?1:.5));
+    const bottom=sharp?top+g.row*.96:Math.round(g.y(n)+g.row*(lower?1:.5))-1;
+    const y=Math.max(g.ruler,top),height=Math.max(1,Math.min(g.bottom,bottom)-y);
+    const cap=v=>clamp(v-y,0,height)+'px';
+    const a=upper?cap(g.y(n)-g.row*.52):'0px',b=lower?cap(g.y(n)+g.row*.52):height+'px';
+    const flash=document.createElement('span'),paint=Theme.current;
+    flash.className=sharp?'key-strike sharp':'key-strike';
+    flash.style.setProperty('--strike',paint.style==='titanium'?paint.hot:paint.light?paint.notes[n%12]:paint.signal);
+    const started=performance.now();
+    flash.setAttribute('aria-hidden','true');
+    Object.assign(flash.style,{top:y+'px',height:height+'px',width:g.keyboard*(sharp ? .64 : 1)+'px',
+      clipPath:sharp?'none':'polygon(64% 0,100% 0,100% 100%,64% 100%,64% '+b+',0 '+b+',0 '+a+',64% '+a+')'});
+    plot.after(flash);
+    const release=event=>{
+      if(event.pointerId!==e.pointerId)return;
+      plot.removeEventListener('lostpointercapture',release);
+      // Even a quick tap should reach the bottom of the key travel.
+      setTimeout(()=>{
+        flash.classList.add('released');
+        setTimeout(()=>flash.remove(),225);
+      },Math.max(0,80-(performance.now()-started)));
+    };
+    plot.addEventListener('lostpointercapture',release);
+    plot.setPointerCapture(e.pointerId);
+  }
   let drag;
   function point(e) {
     const g=s.camera,r=plot.getBoundingClientRect();
@@ -477,7 +550,7 @@
   function begin(e,waveform) {
     if(e.button!==0 || s.live || drag) return;
     const p=waveform?{x:0,t:0,y:0}:point(e);
-    if (!waveform && p.keys) {preview(p.key);return}
+    if (!waveform && p.keys) {pressKey(e,p.key);preview(p.key);return}
     if (!waveform && p.x<s.camera.left) return;
     e.preventDefault();
     $('tip').hidden=true;
@@ -545,7 +618,7 @@
       }
     }
     tip.hidden=false;
-    tip.style.left=clamp(p.x+12,5,s.camera.w-tip.offsetWidth-6)+'px';
+    tip.style.left=clamp(p.keys?s.camera.left+6:p.x+12,5,s.camera.w-tip.offsetWidth-6)+'px';
     tip.style.top=(p.y>tip.offsetHeight+12?p.y-tip.offsetHeight-9:p.y+19)+'px';
   };
   plot.onpointerleave=()=>$('tip').hidden=true;
@@ -960,6 +1033,7 @@
       }
     }
     if(document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if(e.target.closest('select'))return;
     if(videoWorkspace.visible)return videoWorkspace.keydown(e);
     const k=e.key.toLowerCase();
     if (k==='escape') {

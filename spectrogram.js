@@ -136,9 +136,17 @@ function initSpectrogram(){
         rgba[i] = rgb[Math.max(0, Math.min(255, Math.round((db + 70) * 255 / 59)))];
       }
       ctx.putImageData(pixels, 0, 0);
-      cache.set(key, canvas);
+      // Reduce the same log-frequency bins for the optional scope views.
+      // Store only eight magnitudes per column, independent of display size.
+      const peaks=new Float32Array(COLS*8);
+      for(let i=0;i<power.length;i++){
+        const j=Math.floor(i/(COLS*ROWS/8))*COLS+i%COLS;
+        if(power[i]>peaks[j])peaks[j]=power[i];
+      }
+      const result={canvas,peaks};
+      cache.set(key,result);
       if (cache.size > 32) cache.delete(cache.keys().next().value);
-      return canvas;
+      return result;
     }
 
     // Compose whole tiles before cropping the fractional view. This avoids
@@ -162,7 +170,7 @@ function initSpectrogram(){
         if (lastView !== view) {
           strip.width = (last - first) * COLS;
           const target = strip.getContext('2d');
-          for (let i = first; i < last; i++) target.drawImage(tile(i, density), (i - first) * COLS, 0);
+          for (let i = first; i < last; i++) target.drawImage(tile(i, density).canvas, (i - first) * COLS, 0);
           lastView = view;
         }
         ctx.imageSmoothingEnabled = true;
@@ -171,7 +179,81 @@ function initSpectrogram(){
       }
       ctx.restore();
     }
-    return {draw};
+    let hold;
+    function scope(ctx,x,y,width,height,start,end,paint,motion){
+      const span=end-start,led=paint.style==='titanium';
+      if(span<=0||width<=0||height<=0)return;
+      const density=Math.min(256,2**Math.round(Math.log2(Math.min(2048,width)/span)));
+      // On the VFD the segments are mounted in a fixed grid. Sample a
+      // moving interval per column instead of sliding the display itself.
+      const lanes=Math.max(1,Math.min(76,Math.floor(width/7)));
+      const stride=led?density*span/lanes:Math.max(1,Math.round(density*span*9/width));
+      const dx=led?width/lanes:stride*width/(density*span);
+      const first=led?start*density:Math.floor(start*density/stride)*stride;
+      const bands=led?1:8;
+      const values=Array.from({length:bands},()=>[]);
+      let index=-1,data;
+      const columns=led?lanes:Math.ceil((end*density-first)/stride)+1;
+      const peak=new Float32Array(bands);
+      for(let i=0;i<columns;i++){
+        const pos=first+i*stride;
+        peak.fill(0);
+        for(let col=Math.floor(pos);col<pos+stride;col++){
+          if(col<0||col>=duration*density)continue;
+          if(index!==Math.floor(col/COLS)){
+            index=Math.floor(col/COLS);
+            data=tile(index,density).peaks;
+          }
+          for(let b=0;b<8;b++){
+            const k=led?0:b;
+            peak[k]=Math.max(peak[k],data[b*COLS+col%COLS]);
+          }
+        }
+        for(let b=0;b<bands;b++){
+          const value=Math.min(1,Math.max(0,(10*Math.log10(peak[b]+1e-12)+gainDb+52)/55));
+          values[b].push(led?value**1.55:value);
+        }
+      }
+      ctx.save();ctx.translate(x,y);
+      ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
+      ctx.fillStyle=paint.screen;ctx.fillRect(0,0,width,height);
+      const left=led?0:(first/density-start)*width/span;
+      if(led){
+        const rows=Math.max(8,Math.floor(height/7)),step=height/(rows+1);
+        const animate=motion?.animated&&!motion.jump;
+        // A fractional pan can change the computed span by a few ulps.
+        if(!animate||hold?.lanes!==lanes||hold.rows!==rows||Math.abs(hold.span-span)>1e-6||motion.now-hold.time>150)
+          hold={lanes,rows,span,peaks:new Float32Array(lanes)};
+        hold.time=motion?.now;
+        for(let row=0;row<rows;row++){
+          ctx.fillStyle=row/rows>.8?paint.hot:row/rows>.6?paint.gold:paint.signal;
+          for(let i=0;i<values[0].length;i++){
+            if(values[0][i]*rows>row)ctx.fillRect(left+i*dx+1,height-(row+1)*step+1,Math.max(1,dx-2),step-2);
+          }
+        }
+        ctx.fillStyle=paint.hot;
+        for(let i=0;i<lanes;i++){
+          const level=Math.ceil(values[0][i]*rows);
+          const cap=hold.peaks[i]=Math.max(level,hold.peaks[i]-(motion?.dt||0)*9.5);
+          if(cap>0)ctx.fillRect(left+i*dx+1,Math.max(0,height-(cap+.75)*step),Math.max(1,dx-2),2);
+        }
+      }else{
+        hold=null;
+        for(let b=0;b<8;b++){
+          const color=paint.notes[10-Math.round(b*10/7)];
+          ctx.beginPath();
+          // Stagger the ridgelines vertically but preserve silence and use
+          // the magnitude of each band directly for the relief.
+          const lift=Math.min(36,height*.34),base=lift+b*(height-lift-3)/7;
+          for(let i=0;i<values[b].length;i++)ctx.lineTo(left+i*dx,base-lift*values[b][i]);
+          ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.stroke();
+          ctx.lineTo(width,height);ctx.lineTo(left,height);ctx.closePath();
+          ctx.fillStyle=color+'31';ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    return {draw,scope};
   };
 }
 initSpectrogram();

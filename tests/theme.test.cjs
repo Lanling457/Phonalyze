@@ -25,11 +25,11 @@ test('theme roles are complete, readable on panels and safe for video workers',(
     assert.ok(theme.ratio(p.accentSoft,p.selected)>=4.5,p.name);
   }
 });
-test('cover analysis ignores neutral pixels and falls back to Midnight',()=>{
+test('cover analysis ignores neutral pixels and falls back to Aurora',()=>{
   assert.equal(theme.dominant([1,1,1,255,255,255,255,255,255,12,2,0]),null);
   assert.equal(theme.dominant([255,80,60,255,255,80,60,255,10,50,240,255]),'#ff503c');
   for(const id of ['album','invalid','constructor']){
-    assert.deepEqual(theme.palette(id,null),theme.palette('midnight'));
+    assert.deepEqual(theme.palette(id,null),theme.palette('aurora'));
   }
 });
 test('low contrast user colours are adjusted without changing text or other palettes',()=>{
@@ -62,4 +62,30 @@ test('UI styles and renderers reference defined theme roles rather than literal 
       assert.ok(Object.hasOwn(theme.current,key),file+' missing '+key);
     }
   }
+});
+
+test('the three editions replace the old picker and migrate saved video palettes',()=>{
+  assert.deepEqual(theme.names,['aurora','titanium','chromatic']);
+  const old={midnight:'aurora',glacier:'chromatic',studio:'titanium',sakura:'aurora'};
+  for(const [before,after] of Object.entries(old)){
+    assert.equal(theme.normalize(before),after);
+    assert.deepEqual(theme.resolve(before),theme.resolve(after));
+  }
+  assert.equal(theme.normalize('album'),'album');
+  assert.equal(theme.normalize('__proto__'),'aurora');
+});
+test('chromatic notes stay legible, repeat by octave and respect the custom colour',()=>{
+  const p=theme.palette('chromatic');
+  assert.equal(new Set(p.notes).size,12);
+  assert.equal(p.labels.length,12);
+  for(const c of p.labels)assert.ok(theme.ratio(c,p.card)>=4.5);
+  require('../music.js');
+  const stops=[];
+  const context={createLinearGradient:()=>({addColorStop:(t,c)=>stops.push([t,c])})};
+  Music.pitchStroke(context,p,n=>80-n,60,72);
+  assert.equal(stops.length,13);
+  assert.equal(stops[0][1],stops.at(-1)[1]);
+  const fixed=theme.palette('chromatic',null,'#204080');
+  assert.equal(Music.pitchStroke(context,fixed,n=>80-n,60,72),fixed.pitch);
+  assert.deepEqual([...new Set(fixed.notes)],[fixed.pitch]);
 });

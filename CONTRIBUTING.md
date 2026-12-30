@@ -20,7 +20,7 @@ cargo clippy --release --locked --all-targets -- -D warnings
 
 `tests/theme.test.cjs` 会检查颜色引用、缺失的变量、主要文字对比度和封面取色回退。桌面端端到端测试见 [README](README.md#测试)。
 
-### 可选的浏览器布局检查
+### 可选的浏览器布局和动效检查
 
 需要已安装的 Google Chrome。下面的测试工具只装在本地忽略目录，应用运行和常规测试无需 npm 依赖。
 
@@ -28,6 +28,9 @@ cargo clippy --release --locked --all-targets -- -D warnings
 node build.cjs
 npm install --prefix .tools/qa --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
 node tests/theme-layout.cjs
+node tests/theme-motion.cjs
 ```
 
-脚本使用独立的临时浏览器配置，在 860×640、1280×720（150% 像素密度）和 1440×900 下验证控件是否可达、主题切换、频谱缓存、偏好恢复、视频独立配色及横竖屏预览。截图保存在 `.tools/theme-screens/`，可对照检查图例、文字、音高线和频谱的辨识度。
+布局测试使用独立的临时浏览器配置，在 860×640、1100×660、1280×720（150% 像素密度）、1440×900 和 1920×1080 下验证控件是否可达、播放中换肤、旋钮、歌词、频谱缓存、旧设置迁移、视频独立配色及横竖屏预览。可设置环境变量 `BROWSER_CHANNEL=msedge` 使用 Edge。截图保存在 `.tools/theme-screens/`，可对照检查图例、文字、音高线和频谱的辨识度。
+
+动效测试会在静音浏览器中播放内置练习曲，检查光环位置、选中框滑动、节拍灯、A/B 循环、表针、走带轮、频谱峰值、唱片续转、歌词换行及系统减少动态效果时的表现。

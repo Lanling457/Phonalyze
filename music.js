@@ -10,6 +10,14 @@ function initMusic(){
     const n = Math.round(value);
     return (prefs.notation === 'flat' ? flat : sharp)[n % 12] + (Math.floor(n / 12) - 1);
   }
+  // A gradient anchored to the same semitone coordinates as the grid. Both
+  // the live canvas and the offline renderer use it for continuous glides.
+  function pitchStroke(c,paint,y,low,high) {
+    if(!paint.multi || high<=low)return paint.pitch;
+    const gradient=c.createLinearGradient(0,y(low),0,y(high));
+    for(let n=low;n<=high;n++)gradient.addColorStop((n-low)/(high-low),paint.notes[(n%12+12)%12]);
+    return gradient;
+  }
   function time(t, decimal = true) {
     const cs = Math.max(0, Math.round(t * 100));
     const two = n => String(Math.floor(n)).padStart(2, '0');
@@ -220,6 +228,6 @@ function initMusic(){
     const end=new Uint8Array([80,75,5,6,0,0,0,0,2,0,2,0,...u32(directory[0].length+directory[1].length),...u32(offset),0,0]);
     return new Blob([...parts,...directory,end],{type:'application/zip'});
   }
-  globalThis.Music = {clamp,midi,note,time,lower,at,filteredMidi,prepare,percent,filterBlocks,wave,csv,midiFile,stemZip};
+  globalThis.Music = {clamp,midi,note,pitchStroke,time,lower,at,filteredMidi,prepare,percent,filterBlocks,wave,csv,midiFile,stemZip};
 }
 initMusic();

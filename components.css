@@ -31,7 +31,7 @@ button:focus-visible,canvas:focus-visible,input:focus-visible,[tabindex]:focus-v
 .popover button[aria-pressed=true],.popover button[aria-pressed=true] svg { color:var(--accent) }
 h2 { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:600; letter-spacing:.02em; white-space:nowrap }
 h2 svg { width:22px; height:22px; color:var(--accent); stroke-width:2.1 }
-input[type=range] { width:96px; appearance:none; height:18px; background:linear-gradient(to right,var(--fill,var(--accent)) var(--percent),var(--line) var(--percent)) left/100% 4px no-repeat; border-radius:5px }
+input[type=range] { width:96px; appearance:none; height:18px; background:linear-gradient(to right,var(--fill,var(--accent)) var(--percent,0%),var(--line) var(--percent,0%)) left/100% 4px no-repeat; border-radius:5px }
 input[type=range]::-webkit-slider-thumb { appearance:none; border:none; width:12px; height:12px; border-radius:50%; background:var(--fill,var(--accent)) }
 input[type=range]::-moz-range-thumb { border:none; width:12px; height:12px; border-radius:50%; background:var(--fill,var(--accent)) }
 dialog { border:1px solid var(--line); border-radius:18px; padding:26px; width:min(460px,92vw); color:var(--fg); background:linear-gradient(140deg,var(--raised),var(--card)); max-height:92dvh; scrollbar-width:thin; scrollbar-color:var(--wave) transparent; box-shadow:0 24px 75px color-mix(in srgb,var(--black) 47%,transparent) }
@@ -54,3 +54,101 @@ kbd { padding:3px 6px; background:var(--hover); border:1px solid var(--line); bo
 @media(prefers-reduced-motion:reduce) {
   button,.switch,.switch:before { transition:none }
 }
+
+/* Shared single-choice controls. Older WebKit keeps its native picker. */
+select:not([multiple]) {
+  border:1px solid var(--line);
+  border-radius:var(--radius-control);
+  background-color:var(--raised);
+  color:var(--fg);
+  transition:border-color .14s,box-shadow .14s,background-color .14s;
+}
+select:not([multiple]) option { color:var(--fg); background:var(--raised) }
+select:not([multiple]) option:disabled { color:var(--muted) }
+select:disabled { cursor:not-allowed; opacity:.55 }
+:is(#videoSetup,#metroPanel,.pref,body) select:enabled:hover {
+  border-color:color-mix(in srgb,var(--accent) 65%,var(--line));
+}
+:is(#videoSetup,#metroPanel,.pref,body) select:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+@supports (appearance:base-select) and selector(select::picker(select)) {
+  select:not([multiple]),select:not([multiple])::picker(select) { appearance:base-select }
+  select:not([multiple]) {
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding-inline:10px 12px;
+    line-height:1.4;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  select::picker-icon {
+    content:"";
+    flex:none;
+    width:7px;
+    height:7px;
+    margin:0 2px 3px;
+    border:solid var(--secondary);
+    border-width:0 1.6px 1.6px 0;
+    transform:rotate(45deg);
+    transition:transform .15s;
+  }
+  select:open::picker-icon { transform:translateY(3px) rotate(225deg); border-color:var(--accent) }
+  :is(#videoSetup,#metroPanel,.pref,body) select:open {
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent);
+  }
+  select:not([multiple])::picker(select) {
+    margin-block:5px;
+    padding:5px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:var(--raised);
+    color:var(--fg);
+    box-shadow:0 10px 30px color-mix(in srgb,var(--black) 28%,transparent);
+    max-height:min(360px,48dvh);
+    max-width:min(460px,94vw);
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    scrollbar-color:var(--line) transparent;
+    font:inherit;
+  }
+  select:not([multiple]) option {
+    display:flex;
+    align-items:center;
+    gap:14px;
+    min-height:34px;
+    padding:7px 10px;
+    border-radius:7px;
+    cursor:pointer;
+    font:inherit;
+    line-height:1.4;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  select option::checkmark { order:1; margin-left:auto; color:var(--accent); font-weight:700 }
+  select:not([multiple]) option:enabled:hover {
+    background:color-mix(in srgb,var(--fg) 7%,var(--raised));
+  }
+  select:not([multiple]) option:checked {
+    background:color-mix(in srgb,var(--accent) 16%,var(--raised));
+    color:var(--accent);
+    font-weight:600;
+  }
+  select option:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+  select:not([multiple]) option:disabled { cursor:not-allowed; font-weight:400 }
+  @media (prefers-reduced-motion:reduce) { select::picker-icon { transition:none } }
+}
+
+/* Windows 10 fallback when DWM cannot color the native caption. */
+#desktopCaption { display:flex; flex:none; height:32px; background:var(--card); color:var(--fg) }
+#desktopCaption span { flex:1; display:flex; align-items:center; gap:9px; padding-left:14px; font-size:12px }
+#desktopCaption span::before { content:""; width:5px; height:13px; border-radius:3px; background:var(--accent) }
+#desktopCaption button { width:46px; display:grid; place-items:center; padding:0; color:inherit; border-radius:0 }
+#desktopCaption button svg { width:12px; height:12px; stroke-width:1; pointer-events:none }
+#desktopCaption button:hover { background:var(--hover) }
+#desktopCaption button:last-child:hover { background:var(--danger); color:var(--card) }
+.captionEdge { position:fixed; z-index:9999 }

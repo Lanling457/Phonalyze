@@ -104,6 +104,7 @@
       el.onclick = () => jump(bin);
       if (!marks.has(bin.n)) marks.set(bin.n, []);
       marks.get(bin.n).push(el);
+      el.style.setProperty('--tone','var(--tone-'+bin.n%12+')');
     }
     function resize() {
       if (!columns || panel.hidden) return;
@@ -188,6 +189,30 @@
         rows.append(row);
       }
     }
+    function pitchClasses() {
+      // Combine octaves using the same filtered frame durations as the bars.
+      const totals=new Float64Array(12);
+      for(const bin of data.notes)totals[bin.n%12]+=bin.seconds;
+      const max=Math.max(...totals),peak=totals.indexOf(max);
+      const names=Array.from(totals,(_,i)=>name(60+i).slice(0,-1));
+      const point=(i,r)=>[Math.sin(i*Math.PI/6)*r,-Math.cos(i*Math.PI/6)*r];
+      const ring=[23,46,69,92].map(r=>'<circle r="'+r+'"/>').join('');
+      const spokes=[],labels=[],sectors=[],points=[];
+      for(let i=0;i<12;i++){
+        const [x,y]=point(i,109),[u,v]=point(i,92);
+        const r=92*totals[i]/max;
+        const label=names[i]+' · '+pct(totals[i]/data.voiced);
+        spokes.push('<path d="M0 0L'+u+' '+v+'"/>');
+        labels.push('<text x="'+x+'" y="'+y+'"><title>'+label+'</title>'+names[i]+'</text>');
+        points.push(point(i,r).join(','));
+        if(r>0)sectors.push('<path fill="var(--tone-'+i+')" d="M0 0L'+point(i-.44,r)+'A'+r+' '+r+' 0 0 1 '+point(i+.44,r)+'Z"><title>'+label+'</title></path>');
+      }
+      query('wheel').innerHTML='<h3>十二音级分布</h3><small>合并八度 · 按有效时长</small>'+
+        '<svg viewBox="-122 -122 244 244" role="img" aria-label="十二音级时长占比">'+
+        '<g class="is-rings">'+ring+spokes.join('')+'</g><polygon points="'+points.join(' ')+'"/>'+
+        '<g class="is-petals">'+sectors.join('')+'</g>'+labels.join('')+'</svg>'+
+        '<span>最常出现 <b>'+names[peak]+' · '+pct(max/data.voiced)+'</b></span>';
+    }
     function deviations() {
       const histogram = query('cents');
       const max = Math.max(...data.cents);
@@ -216,6 +241,7 @@
         return;
       }
       panel.innerHTML = `
+        <aside class="is-wheel"></aside>
         <div class="is-main">
           <div class="is-head">
             <h2>${barsIcon}音高分布 <small class="is-full"></small></h2>
@@ -256,6 +282,7 @@
       held.querySelector('strong').append(name(longest.n), make('small', '', seconds(longest.longest)));
       held.title = '定位到 ' + time(longest.at);
       held.onclick = () => jump(longest);
+      pitchClasses();
       distribution();
       frequent();
       deviations();

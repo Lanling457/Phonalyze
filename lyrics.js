@@ -98,14 +98,14 @@
     }
     return {source, lines};
   }
-  function activeIndex(lines, t) {
+  function activeIndex(lines, t, includeGaps=false) {
     let lo = 0, hi = lines.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
       if (lines[mid].start <= t) lo = mid + 1;
       else hi = mid;
     }
-    return lo && t < (lines[lo - 1].end ?? Infinity) ? lo - 1 : -1;
+    return includeGaps||lo&&t<(lines[lo-1].end??Infinity)?lo-1:-1;
   }
   function exportLrc(lines, delay) {
     return lines.map(({start, end, text, words}, i) => {
@@ -213,11 +213,12 @@
     document.body.append(panel);
     strip.innerHTML = `<button id="lyOpen" aria-haspopup="dialog" aria-controls="lyricsPanel">
       <span class="ly-label">${icon('music')}<span id="lyKind"></span></span>
-      <span id="lyCurrent"></span>
+      <span class="ly-phrases"><span id="lyCurrent"></span><span id="lyFollowing"></span></span>
       <span class="ly-more">全部歌词${icon('chevron')}</span>
     </button>`;
     const list = $('lyList'), editor = $('lyEditor'), field = $('lyText'), current = $('lyCurrent');
     let track, key, source = '', lines = [], delay = 0, visible = false, original = false;
+    let anchor=-1;
     let active = -2, lastWord = -2, activeRow, followAfter = 0, importId = 0, alignUndo = null;
     const now = () => Math.round(getTime() * 1000);
     const storageKey = songKey => 'phonalyze-lyrics:' + songKey;
@@ -255,6 +256,12 @@
       }
       const index = activeIndex(lines, t - delay);
       const line = lines[index];
+      const position=index<0?activeIndex(lines,t-delay,true):index;
+      if(active!==index||position!==anchor){
+        anchor=position;
+        const next=lines[anchor+1];
+        $('lyFollowing').textContent=next?'下一句　'+next.text:'';
+      }
       if (active !== index) {
         if (activeRow) {
           activeRow.removeAttribute('aria-current');
@@ -263,6 +270,7 @@
         active = index;
         lastWord = -2;
         renderWords(current, line);
+        current.classList.toggle('ly-plain',!!line&&!line.words.length);
         current.title = line?.text || '查看全部歌词';
         activeRow = open && editor.hidden && list.children[index];
         if (activeRow) {
@@ -274,8 +282,15 @@
           }
         }
       }
-      if (!line?.words.length) return;
-      const word = activeIndex(line.words, t - delay);
+      if(!line)return;
+      // Use word timing if available. For plain LRC, sweep the whole line
+      // across its interval without inventing individual syllable timings.
+      const word=line.words.length?activeIndex(line.words,t-delay):-1;
+      const start=line.words[word]?.start??line.start;
+      const end=Math.min(line.words[word+1]?.start??Infinity,line.end,track.duration*1000-delay);
+      const fraction=Math.max(0,Math.min(1,(t-delay-start)/Math.max(1,end-start)));
+      current.style.setProperty('--sweep',(100*fraction).toFixed(2)+'%');
+      if(!line.words.length)return;
       if (word === lastWord) return;
       lastWord = word;
       for (const el of [current, activeRow?.lastElementChild]) {
@@ -359,6 +374,7 @@
       key = song.demo ? storageKey('demo') : song.builtin ? storageKey('demo-tao') : song.saved && song.key ? storageKey(song.key) : null;
       let saved;
       try { if (key) saved = JSON.parse(localStorage.getItem(key)); } catch { /* private browsing */ }
+      if(song.draftLyrics){saved=song.draftLyrics;key=null}
       original = !!song.demo && !saved?.source;
       const text = original ? practice : typeof saved?.source === 'string' ? saved.source : song.embedded || '';
       try { ({source, lines} = parse(text)); }
@@ -582,6 +598,7 @@
       shiftBy:deltaMs=>shift(delay+deltaMs),
       resetDelay:()=>shift(0),
       applyTimeTransform, alignFromLine, undoAlign, canUndoAlign:()=>!!alignUndo,
-      snapshot:()=>({lines,delay,visible})};
+      readTimed:async file=>parse(await readLyrics(file)).lines,
+      draft:()=>({source,delay,visible}),snapshot:()=>({lines,delay,visible,index:active,anchor})};
   };
 })();

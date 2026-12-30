@@ -15,8 +15,9 @@ function filmProject(song,settings,lyrics,options,preview=false){
     track.notes=notes.map(({start,end,n,confidence})=>({start,end,n,confidence}));
   }
   return {
+    layers:options.layers, translation:options.translation, segments:options.segments,
     palette:(typeof module==='undefined'?Theme:require('./theme.js')).resolve(options.theme),
-    track,prefs:{...settings,showConfidence:options.confidence??settings.showConfidence},stats:summarizePitch(track),
+    track,prefs:{...settings,labels:options.labels??settings.labels,showConfidence:options.confidence??settings.showConfidence},stats:summarizePitch(track),
     title:options.title.trim()||song.title||song.name,artist:options.artist.trim(),
     bpm:song.bpm,lines:options.lyrics?lyrics.lines:[],delay:lyrics.delay,
     showSpectrum:options.spectrum,melody:!!song.demo,
@@ -28,7 +29,7 @@ function filmProject(song,settings,lyrics,options,preview=false){
   };
 }
 
-function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReference}){
+function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,useTrack,studio,pauseReference}){
   const $=id=>document.getElementById(id),card=$('renderJob');
   const native=!!window.phonalyzeDesktop;
   const mac=window.phonalyzeDesktop?.platform==='macos'||/Mac/i.test(navigator.platform||'');
@@ -44,13 +45,14 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReferen
     try{await image.decode();return image}catch{return null}
   }
   function available(){
+    if(s.track?.analyzing){toast('分析完成后即可导出视频');return false}
     if(active){toast('视频正在生成中');return false}
     if(!s.track||s.live||document.body.classList.contains('singing')){
       toast('请先结束录音并载入歌曲');return false;
     }
     return true;
   }
-  const workspace=createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,pauseReference,
+  const workspace=createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,studio,pauseReference,
     defaults,artwork,exportMovie(song,lyric,opts){
       if(available())start(song,lyric,opts);
     }});
@@ -89,7 +91,7 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReferen
   async function dispose(job,error){
     if(job!==active||job.closing)return;
     job.closing=true;
-    job.worker?.terminate();
+    job.worker?.terminate();job.reader?.close();
     $('filmCancel').disabled=true;
     if(native && (job.started||job.aacStarted)){
       // Wait for an in-flight begin/append before dropping the temporary file.
@@ -122,6 +124,12 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReferen
   async function process(job,message){
     if(active!==job||job.closing)return;
     const {type,data}=message;
+    if(type==='frame'){
+      const image=await job.reader.frame(data);
+      if(job.closing){image.close();return}
+      job.worker.postMessage({type:'ack',data:image},[image]);
+      return;
+    }
     if(type==='error')throw Error(message.message);
     if(type==='progress'){
       const {count,total}=message,p=count/total;
@@ -158,7 +166,7 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReferen
       job.finishing=true;$('filmCancel').disabled=true;
       if(native)renderedPath=await command(job,type,job.seq,data);
       else webSave([data,...job.parts],job.name);
-      job.worker.terminate();
+      job.worker.terminate();job.reader?.close();
       active=null;
       status('done',native?'分析视频已保存':'分析视频已生成',native?renderedPath:job.name+'.mp4');
       return;
@@ -174,6 +182,11 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReferen
     $('filmProgress').value=0;
     try{
       const data=filmProject(song,s.prefs,lyric,opts);
+      if(opts.videoFile && data.layers?.some(l=>l.id==='video'&&l.visible)){
+        job.reader=filmReader(opts.videoFile);
+        data.hasVideo=true;
+      }
+      if(data.layers)data.layers=structuredClone(data.layers);
       data.platform=window.phonalyzeDesktop?.platform||'';
       data.aacFallback=!!window.phonalyzeDesktop?.aacFallback;
       const art=opts.cover?await artwork(song):null;
@@ -185,7 +198,7 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,pauseReferen
       data.bpm??=song.bpm;
       if(art)data.art=await createImageBitmap(art);
       if(active!==job){data.art?.close();return}
-      const code=[initMusic,initSpectrogram,createMovieMux,placeLabels,createVideoScene,movieAudio,encodeMovie,runMovieWorker]
+      const code=[initMusic,initSpectrogram,createMovieMux,placeLabels,fittedFilmLayer,createVideoScene,filmTimeline,movieAudio,encodeMovie,runMovieWorker]
         .map(fn=>fn.toString()).join('\n')+'\ninitMusic();initSpectrogram();runMovieWorker();';
       const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
       try{job.worker=new Worker(url)}finally{URL.revokeObjectURL(url)}

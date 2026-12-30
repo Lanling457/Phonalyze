@@ -371,7 +371,7 @@ const STRIDE: usize = SEGMENT - 2 * GUARD - FADE;
 const MODEL: &str = "UVR-MDX-NET-Voc_FT.onnx";
 const MODEL_HASH: &str = "534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111";
 #[cfg(any(windows, target_os = "macos"))]
-const MODEL_EXPECTED_BYTES: u64 = 66_731_884;
+const MODEL_EXPECTED_BYTES: u64 = 66_762_490;
 #[cfg(any(windows, target_os = "macos"))]
 const MODEL_URLS: &[&str] = &[
     "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx",

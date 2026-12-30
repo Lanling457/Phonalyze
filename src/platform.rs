@@ -301,6 +301,16 @@ pub fn startup_error(error: &dyn std::error::Error) {
 
 #[cfg(windows)]
 pub fn reveal_export(path: &Path, folder: &Path) -> Result<(), String> {
+    shell_open(Some(path), folder)
+}
+
+#[cfg(windows)]
+pub fn open_directory(folder: &Path) -> Result<(), String> {
+    shell_open(None, folder)
+}
+
+#[cfg(windows)]
+fn shell_open(path: Option<&Path>, folder: &Path) -> Result<(), String> {
     use std::{ffi::c_void, os::windows::ffi::OsStrExt, ptr::null_mut};
     #[link(name = "ole32")]
     extern "system" {
@@ -333,7 +343,7 @@ pub fn reveal_export(path: &Path, folder: &Path) -> Result<(), String> {
         ) -> isize;
     }
     let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
-    let file = wide(path);
+    let file = path.map(wide);
     let dir = wide(folder);
     // SAFETY: buffers stay alive through each synchronous call. Release the
     // shell PIDL and balance both S_OK and S_FALSE on this same thread.
@@ -341,11 +351,14 @@ pub fn reveal_export(path: &Path, folder: &Path) -> Result<(), String> {
         let init = CoInitializeEx(null_mut(), 2 /* COINIT_APARTMENTTHREADED */);
         if init < 0 {
             return Err(format!(
-                "无法打开视频目录（0x{init:08X}），请点击「复制路径」手动定位"
+                "无法打开目录（0x{init:08X}），请点击「复制路径」手动定位"
             ));
         }
         let mut item = null_mut();
-        let mut hr = SHParseDisplayName(file.as_ptr(), null_mut(), &mut item, 0, null_mut());
+        let mut hr = match file {
+            Some(file) => SHParseDisplayName(file.as_ptr(), null_mut(), &mut item, 0, null_mut()),
+            None => -1,
+        };
         if hr >= 0 {
             // With zero children the absolute PIDL identifies the file to select.
             hr = SHOpenFolderAndSelectItems(item, 0, std::ptr::null(), 0);
@@ -369,7 +382,7 @@ pub fn reveal_export(path: &Path, folder: &Path) -> Result<(), String> {
     };
     if hr < 0 {
         Err(format!(
-            "无法打开视频目录（0x{hr:08X}），请点击「复制路径」手动定位"
+            "无法打开目录（0x{hr:08X}），请点击「复制路径」手动定位"
         ))
     } else {
         Ok(())

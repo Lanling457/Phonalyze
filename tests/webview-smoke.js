@@ -26,7 +26,7 @@
     report('MP4 '+$('filmDetail').textContent);
     $('filmCancel').click();
   }
-  async function clipVideo(from,to,source){
+  async function clipVideo(from,to,source,palette='chromatic'){
     if(source==='original'){
       // A custom clip can be made entirely in the video workspace.
       for(const [id,sec] of [['filmIn',from],['filmOut',to]]){
@@ -46,9 +46,29 @@
     expect(!$('videoSetup').hidden,'movie workspace');
     expect($('videoView').ariaPressed==='true' && !document.querySelector('.summary').offsetHeight,'distinct video page');
     expect($('filmStart').getBoundingClientRect().bottom<=innerHeight,'full export button in viewport');
-    $('filmTheme').value='glacier';
+    document.querySelector('#filmTabs [data-panel=output]').click();
+    if(window.phonalyzeDesktop.platform==='windows'){
+      for(const id of ['saveDraft','openDraft']){
+        $(id).click();
+        await wait(()=>$('filmDrafts').open&&!$('filmDrafts').hasAttribute('aria-busy'));
+        expect($('draftPath').textContent.endsWith('EBWebView\\Default\\IndexedDB')&&
+          $('draftPathCopy').offsetWidth&&$('draftReveal').offsetWidth,'Windows draft location '+id);
+        $('draftClose').click();
+      }
+    }
+    if(source==='backing'){
+      // Exercise the editable layer path in the actual worker and MP4 encoder.
+      for(const id of ['distribution','stats','waveform','progress','spectrum']){
+        const el=document.querySelector('#layerList [data-layer="'+id+'"]');
+        if(!el.checked)el.click();
+        expect(el.checked,'visible export layer '+id);
+      }
+      $('autoLayout').click();
+    }
+    $('filmTheme').value=palette;
+    expect($('filmTheme').value===palette,'export palette '+palette);
     $('filmTheme').dispatchEvent(new Event('input',{bubbles:true}));
-    expect(document.documentElement.dataset.theme==='midnight','video theme independent');
+    expect(document.documentElement.dataset.theme==='aurora','video theme independent');
     document.querySelector('[data-layout=tall]').click();
     $('filmAudio').value=source;
     if(source==='backing'){
@@ -115,7 +135,7 @@
     report('WebView ready '+location.origin+' '+JSON.stringify(window.phonalyzeDesktop));
     expect($('version').textContent==='v'+window.phonalyzeDesktop.version && $('version').offsetWidth,'version badge');
     $('appearance').click();
-    for(const mode of ['studio','sakura','glacier','album','midnight']){
+    for(const mode of ['titanium','chromatic','album','aurora']){
       document.querySelector('[data-palette='+mode+']').click();
       expect(document.documentElement.dataset.theme===mode,'appearance '+mode);
     }
@@ -271,6 +291,7 @@
     // confidence. Returning to the analysis page must not reset either clock.
     const original=$('now').textContent;
     $('videoView').click();
+    document.querySelector('#filmTabs [data-panel=output]').click();
     $('filmConfidence').focus();$('filmConfidence').click();
     for(const [key,t] of [['i',9.3],['o',31.25]]){
       $('filmSeek').value=t;$('filmSeek').dispatchEvent(new Event('input'));
@@ -294,6 +315,8 @@
     expect($('renderJob').dataset.state==='cancelled','cancel video');
     $('filmCancel').click();
     await clipVideo(11.1,14.2,'backing');
+    await clipVideo(18.5,19.7,'backing','titanium');
+    await clipVideo(21.5,22.7,'backing','aurora');
     $('lySeek').oninput({target:{value:'12.2'}});
     const sample=createDemo();
     await importTake(Music.wave(sample.samples,sample.sampleRate),'dry');

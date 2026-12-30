@@ -71,6 +71,8 @@ mod desktop {
 
     #[derive(Default)]
     struct Shared {
+        #[cfg(windows)]
+        draft_dir: PathBuf,
         active: Mutex<Option<Arc<Job>>>,
         upload: Mutex<Option<Upload>>,
         exports: Mutex<HashMap<u64, crate::export::ExportFile>>,
@@ -224,6 +226,19 @@ mod desktop {
                 };
                 thread::spawn(move || reply(resp, 200, mime, bytes));
             }
+            #[cfg(windows)]
+            Some("movie") if req.method() == "POST" && path == "/engine/movie/drafts-folder" => {
+                thread::spawn(move || {
+                    let dir = &shared.draft_dir;
+                    if !dir.is_dir() {
+                        return reply(resp, 404, plain, "尚未创建草稿目录，请先保存草稿");
+                    }
+                    match platform::open_directory(dir) {
+                        Ok(()) => reply(resp, 200, plain, "ok"),
+                        Err(e) => reply(resp, 422, plain, e),
+                    }
+                });
+            }
             Some("movie") if req.method() == "POST" && path == "/engine/movie/reveal" => {
                 thread::spawn(move || match crate::movie::show_folder() {
                     Ok(()) => reply(resp, 200, plain, "ok"),
@@ -327,7 +342,7 @@ mod desktop {
                 static BUSY: AtomicBool = AtomicBool::new(false);
                 static INSTALL_STAGE: AtomicU32 = AtomicU32::new(0);
                 static INSTALL_DONE: AtomicU64 = AtomicU64::new(0);
-                static INSTALL_TOTAL: AtomicU64 = AtomicU64::new(66_731_884);
+                static INSTALL_TOTAL: AtomicU64 = AtomicU64::new(66_762_490);
                 if req.method() == "GET" && parts.get(3).copied() == Some("status") {
                     let json = serde_json::json!({
                         "stage": INSTALL_STAGE.load(Ordering::Relaxed),
@@ -450,10 +465,33 @@ mod desktop {
         }
     }
 
+    #[cfg(windows)]
+    fn caption_colors(window: &tao::window::Window, background: &str, text: &str) -> bool {
+        use tao::platform::windows::WindowExtWindows;
+        #[link(name = "dwmapi")]
+        extern "system" {
+            fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: *const u32, size: u32) -> i32;
+        }
+        // Windows 11 caption and text COLORREFs. Unsupported attributes return E_INVALIDARG.
+        for (attr, hex) in [(35, background), (36, text)] {
+            if hex.len() != 7 || !hex.starts_with('#') {
+                continue;
+            }
+            if let Ok(rgb) = u32::from_str_radix(&hex[1..], 16) {
+                let color = rgb.swap_bytes() >> 8;
+                // SAFETY: the live window owns the handle and DWM copies the DWORD synchronously.
+                if unsafe { DwmSetWindowAttribute(window.hwnd(), attr, &color, 4) } < 0 {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let paths = AppPaths::current()?;
         #[cfg(windows)]
-        let mut context = {
+        let (mut context, draft_dir) = {
             let home = paths.exe_dir();
             let data = PathBuf::from(
                 std::env::var_os("LOCALAPPDATA")
@@ -484,7 +522,8 @@ mod desktop {
             } else {
                 data.join("WebView")
             };
-            WebContext::new(Some(profile))
+            let dir = profile.join("EBWebView").join("Default").join("IndexedDB");
+            (WebContext::new(Some(profile)), dir)
         };
 
         let threads = thread::available_parallelism()
@@ -517,7 +556,6 @@ mod desktop {
         });
         let win_builder = WindowBuilder::new()
             .with_title("Phonalyze  ·  音高工作台")
-            .with_theme(Some(Theme::Dark))
             .with_inner_size(initial)
             .with_min_inner_size(minimum)
             .with_visible(false);
@@ -530,11 +568,19 @@ mod desktop {
         };
         let window = win_builder.build(&event_loop)?;
 
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Shared {
+            #[cfg(windows)]
+            draft_dir,
+            ..Shared::default()
+        });
+        #[cfg(windows)]
+        let draft_location = serde_json::to_string(&shared.draft_dir.to_string_lossy())?;
+        #[cfg(not(windows))]
+        let draft_location = "null";
         let shared_protocol = shared.clone();
         let paths_protocol = paths.clone();
         let init = format!(
-            "window.phonalyzeDesktop=Object.freeze({{version:'{}',platform:'{}',mdx:{},threads:{},localDemo:{},aacFallback:{}}});",
+            "window.phonalyzeDesktop=Object.freeze({{draftDir:{draft_location},version:'{}',platform:'{}',mdx:{},threads:{},localDemo:{},aacFallback:{}}});",
             env!("CARGO_PKG_VERSION"),
             platform::platform_name(),
             phonalyze::mdx::available(paths.exe_dir()),
@@ -544,7 +590,16 @@ mod desktop {
         );
 
         #[cfg(windows)]
-        let builder = WebViewBuilder::new_with_web_context(&mut context).with_https_scheme(true);
+        let builder = {
+            let builder =
+                WebViewBuilder::new_with_web_context(&mut context).with_https_scheme(true);
+            if caption_colors(&window, "#0e111d", "#f5f7ff") {
+                builder
+            } else {
+                window.set_decorations(false);
+                builder.with_initialization_script("window.phonalyzeCaption=true;")
+            }
+        };
         #[cfg(target_os = "macos")]
         let builder = {
             let b = WebViewBuilder::new();
@@ -564,7 +619,7 @@ mod desktop {
             b
         };
         let builder = builder
-            .with_background_color((16, 17, 22, 255))
+            .with_background_color((5, 6, 13, 255))
             .with_initialization_script(init)
             .with_url("phonalyze://localhost/")
             .with_navigation_handler(|url| url == ORIGIN || url == "phonalyze://localhost/")
@@ -622,7 +677,10 @@ mod desktop {
                 if body == "workspace-ready" {
                     ready.store(true, Ordering::Release);
                     let _ = proxy.send_event(msg.into_body());
-                } else if body.starts_with("zoom:") {
+                } else if body.starts_with("zoom:")
+                    || body.starts_with("window-theme:")
+                    || body.starts_with("caption:")
+                {
                     let _ = proxy.send_event(msg.into_body());
                 }
             })
@@ -642,6 +700,50 @@ mod desktop {
                     #[cfg(not(feature = "smoke"))]
                     {
                         *flow = ControlFlow::Exit;
+                    }
+                }
+                #[cfg(windows)]
+                Event::UserEvent(msg) if msg.starts_with("caption:") => {
+                    use tao::window::ResizeDirection::*;
+                    match &msg[8..] {
+                        "min" => window.set_minimized(true),
+                        "max" => window.set_maximized(!window.is_maximized()),
+                        "close" => {
+                            shared.shutdown();
+                            crate::movie::shutdown();
+                            *flow = ControlFlow::Exit;
+                        }
+                        "move" => {
+                            let _ = window.drag_window();
+                        }
+                        edge if !window.is_maximized() => {
+                            let direction = match edge {
+                                "n" => North,
+                                "s" => South,
+                                "e" => East,
+                                "w" => West,
+                                "ne" => NorthEast,
+                                "nw" => NorthWest,
+                                "se" => SouthEast,
+                                "sw" => SouthWest,
+                                _ => return,
+                            };
+                            let _ = window.drag_resize_window(direction);
+                        }
+                        _ => {}
+                    }
+                }
+                Event::UserEvent(msg) if msg.starts_with("window-theme:") => {
+                    let mut fields = msg.split(':').skip(1);
+                    let theme = match fields.next() {
+                        Some("light") => Theme::Light,
+                        Some("dark") => Theme::Dark,
+                        _ => return,
+                    };
+                    window.set_theme(Some(theme));
+                    #[cfg(windows)]
+                    if let (Some(bg), Some(fg)) = (fields.next(), fields.next()) {
+                        caption_colors(&window, bg, fg);
                     }
                 }
                 Event::LoopDestroyed => {

@@ -49,10 +49,10 @@ test('movie snapshot freezes the displayed pitch and uses MP3 tags, timing and c
   assert.deepEqual([data.track.frames[0].value,data.track.frames[0].y,data.track.notes[0].n],[69,69,69]);
   assert.equal(data.stats.ranked[0].n,69);
   assert.equal(data.prefs.showConfidence,true);
-  const alternate=project(s,prefs,lyric,{...opts,layout:'tall',size:720,fps:60,title:' 片段 ',lyrics:false,spectrum:false,confidence:true,theme:'glacier'});
-  assert.equal(data.palette.name,'星夜紫');
-  assert.equal(alternate.palette.name,'冰川白');
-  assert.deepEqual(structuredClone(alternate.palette),Theme.palette('glacier'));
+  const alternate=project(s,prefs,lyric,{...opts,layout:'tall',size:720,fps:60,title:' 片段 ',lyrics:false,spectrum:false,confidence:true,theme:'chromatic'});
+  assert.equal(data.palette.name,'棱镜极光舱');
+  assert.equal(alternate.palette.name,'联觉流体画廊');
+  assert.deepEqual(structuredClone(alternate.palette),Theme.palette('chromatic'));
   assert.deepEqual([alternate.width,alternate.height,alternate.fps,alternate.title],[720,1280,60,'片段']);
   assert.deepEqual(alternate.lines,[]);
   assert.equal(alternate.showSpectrum,false);
