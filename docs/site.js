@@ -30,28 +30,28 @@
         spectrum: ['#060711', '#1b1138', '#331d66', '#215ea8', '#1fb8cf', '#48f5d6', '#e058b8', '#f5c79e', '#fff5d6']
       },
       vfd: {
-        name: '荧光示波 · 钛金', fullName: '荧光示波 · VFD Titanium（钛金暗夜）',
+        name: '荧光示波台 · 钛金', fullName: '荧光示波台 · VFD Titanium（钛金暗夜）',
         sub: '硬件机架 · 双机身', family: 'vfd', shot: 'assets/theme-vfd-titanium.webp',
         bg: '#15171d', card: '#1e2129', raised: '#262a34', fg: '#eceef4', muted: '#929aaf',
         accent: '#ff703d', signal: '#00f5d4', take: '#ffb703', wave: '#4a5366',
         spectrum: ['#06080c', '#081b1e', '#0a3335', '#007a6f', '#00c4ab', '#00f5d4', '#ffb703', '#ff5a1f', '#ffd8b0']
       },
       'vfd-ceramic': {
-        name: '荧光示波 · 陶瓷银', fullName: '荧光示波 · VFD Titanium（博朗陶瓷银）',
+        name: '荧光示波台 · 陶瓷银', fullName: '荧光示波台 · VFD Titanium（博朗陶瓷银）',
         sub: '硬件机架 · 陶瓷银', family: 'vfd', light: true, shot: 'assets/theme-vfd-ceramic.webp',
         bg: '#dfded8', card: '#f3f2ed', raised: '#e5e4dd', fg: '#16171a', muted: '#545861',
         accent: '#c93c0a', signal: '#00746a', take: '#9f5800', wave: '#9c9b93',
         spectrum: ['#080b10', '#0a2628', '#005e56', '#00a896', '#00f5d4', '#ffb703', '#ff5a1f', '#ffd4a3', '#fff4e0']
       },
       chromatic: {
-        name: '联觉画廊 · 宣白', fullName: '联觉画廊 · Chromatic（昼光宣白）',
+        name: '流体画廊 · 宣白', fullName: '流体画廊 · Chromatic（昼光宣白）',
         sub: '十二音联觉 · 昼夜双境', family: 'chromatic', light: true, shot: 'assets/theme-chromatic-day.webp',
         bg: '#f4f1ea', card: '#faf8f3', raised: '#ece7dc', fg: '#161514', muted: '#5e5850',
         accent: '#6d28d9', signal: '#0f766e', take: '#c8373e', wave: '#b5afa3',
         spectrum: ['#f5f1e8', '#e6def4', '#c9d7f5', '#a8dfd8', '#79c2b8', '#7c3aed', '#d97706', '#e5484d', '#581c87']
       },
       'chromatic-velvet': {
-        name: '联觉画廊 · 夜幕', fullName: '联觉画廊 · Chromatic（丝绒夜幕）',
+        name: '流体画廊 · 夜幕', fullName: '流体画廊 · Chromatic（丝绒夜幕）',
         sub: '十二音联觉 · 丝绒夜幕', family: 'chromatic', shot: 'assets/theme-chromatic-velvet.webp',
         bg: '#0e0d12', card: '#1b1924', raised: '#242130', fg: '#f4f1ea', muted: '#a59eb8',
         accent: '#b47aff', signal: '#2dd4bf', take: '#ff5c77', wave: '#504a63',
@@ -174,7 +174,7 @@
       if ($('tpThemeName')) $('tpThemeName').textContent = preview.fullName;
       if ($('tpThemeDesc')) {
         $('tpThemeDesc').textContent = previewMode === siteMode
-          ? '即将随新版本实装 · 已同步至全站、工作台与频谱渲染管线'
+          ? 'Phonalyze 2.0 · 已同步至全站、工作台与频谱渲染管线'
           : '轮播预览中 · 点击任一主题卡即可同步至全站';
       }
       if ($('tpContrastBadge')) $('tpContrastBadge').textContent = `对比度 ${preview.contrast.toFixed(1)}∶1`;
@@ -2476,7 +2476,7 @@
       aurora: {
         src: 'assets/theme-aurora.webp',
         alt: '棱镜极光主题主舞台：全曲和弦导览、光学频闪调音环与等离子 CQT 热力瀑布谱',
-        title: '棱镜极光 · 悬浮光场主舞台（即将实装）',
+        title: '棱镜极光 · 悬浮光场主舞台',
         desc: '取消传统多层条带堆叠，集成全曲和弦导览、光学频闪调音环、调内音阶琴键、等离子 CQT 瀑布谱与三轨跳动电平底栏。'
       },
       auroraStats: {
@@ -2493,26 +2493,26 @@
       },
       vfdTitanium: {
         src: 'assets/theme-vfd-titanium.webp',
-        alt: '荧光示波主题钛金暗夜机身：暖光动圈检流表、四枚旋钮与峰值保持频谱仪',
-        title: '荧光示波 · 钛金暗夜硬件机身',
+        alt: '荧光示波台主题钛金暗夜机身：暖光动圈检流表、四枚旋钮与峰值保持频谱仪',
+        title: '荧光示波台 · 钛金暗夜硬件机身',
         desc: '左机架整合三通道彩灯电平推子、二阶阻尼暖光线圈表头与四枚步进旋钮；右屏为荧光青/橙 VFD 示波器与重力峰值频谱帽。'
       },
       vfdCeramic: {
         src: 'assets/theme-vfd-ceramic.webp',
-        alt: '荧光示波主题博朗陶瓷银机身一键切换效果',
-        title: '荧光示波 · 博朗陶瓷银机身',
+        alt: '荧光示波台主题博朗陶瓷银机身一键切换效果',
+        title: '荧光示波台 · 博朗陶瓷银机身',
         desc: '同一套硬件示波机架支持一键切换陶瓷银浅灰机身，配合深黑内嵌 OLED 屏幕形成强烈工业对比。'
       },
       chromaticDay: {
         src: 'assets/theme-chromatic-day.webp',
-        alt: '联觉画廊主题昼光宣白：十二音联觉渐变彩带、3D 谐波山脊与同步唱词栏',
-        title: '联觉画廊 · 昼光宣白三栏总谱',
+        alt: '流体画廊主题昼光宣白：十二音联觉渐变彩带、3D 谐波山脊与同步唱词栏',
+        title: '流体画廊 · 昼光宣白三栏总谱',
         desc: '每个音级对应专属联觉色彩并贯穿全曲 DNA 条码、书法渐变主曲线与 8 层立体谐波山脊，右侧常驻带评分线的同步唱词栏。'
       },
       chromaticVelvet: {
         src: 'assets/theme-chromatic-velvet.webp',
-        alt: '联觉画廊主题丝绒夜幕暗色画廊效果',
-        title: '联觉画廊 · 丝绒夜幕画廊模式',
+        alt: '流体画廊主题丝绒夜幕暗色画廊效果',
+        title: '流体画廊 · 丝绒夜幕画廊模式',
         desc: '低照度丝绒暗底衬托十二音彩色曲线与泛音山脊，适合夜间沉浸练唱与录制竖屏音乐艺术短片。'
       }
     };
