@@ -1,0 +1,1425 @@
+/* =====================================================================
+   Phonalyze Android · Apple iOS 26 Daylight Porcelain Liquid Glass
+   - True Snell's-law rounded-rect SDF displacement refraction (SVG + blob)
+   - Pure colorless crystal Fresnel rims (zero neon/rainbow glow borders)
+   - Strict content vs floating-control material hierarchy
+   - Modern Studio Porcelain + Signal Coral (#FF2D55) + Ultramarine (#3B63F6)
+   - Scroll-under floating dock so content bends optically beneath the lens
+   ===================================================================== */
+
+:root {
+  --bg: #eef1f6;
+  --panel: rgba(255, 255, 255, 0.72);
+  --field: rgba(17, 19, 24, 0.055);
+  --ink: #111318;
+  --soft: #5c6370;
+  --accent: #ff2d55;
+  --second: #3b63f6;
+  --amber: #e67700;
+  --teal: #0b9b8a;
+  --line: rgba(17, 19, 24, 0.085);
+  --glow: rgba(59, 99, 246, 0.14);
+
+  /* Canvas chart tokens read by mobile.js */
+  --key-black: #232730;
+  --key-white: #ffffff;
+  --tag-bg: rgba(255, 255, 255, 0.94);
+  --playhead-ring: #ffffff;
+
+  /* Apple Liquid Glass physical materials */
+  --glass-clear: rgba(255, 255, 255, 0.42);
+  --glass-lens: rgba(255, 255, 255, 0.68);
+  --glass-card: rgba(255, 255, 255, 0.72);
+  --glass-sheet: rgba(246, 248, 252, 0.78);
+
+  --rim-outer: rgba(17, 19, 24, 0.075);
+  --rim-spec-hi: rgba(255, 255, 255, 0.96);
+  --rim-spec-mid: rgba(255, 255, 255, 0.48);
+  --rim-spec-lo: rgba(255, 255, 255, 0.06);
+
+  --shadow-card:
+    0 1px 2px rgba(17, 22, 34, 0.03),
+    0 8px 24px rgba(17, 22, 34, 0.048);
+  --shadow-float:
+    0 2px 6px rgba(17, 22, 34, 0.06),
+    0 14px 36px rgba(17, 22, 34, 0.11),
+    0 0 0 0.5px rgba(17, 19, 24, 0.065);
+  --shadow-lens:
+    0 2px 8px rgba(17, 22, 34, 0.09),
+    0 1px 2px rgba(17, 22, 34, 0.05),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(17, 22, 34, 0.04);
+
+  --inner-glass:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.88),
+    inset 0 -0.5px 1px rgba(17, 22, 34, 0.05);
+
+  --spring: cubic-bezier(0.24, 1.24, 0.36, 1);
+
+  /* Live gravity/sensor specular grazing angle (updated by Main.java) */
+  --light-angle: 135deg;
+  --spec-x: 28%;
+  --spec-y: 12%;
+  --tilt-x: 0px;
+  --tilt-y: 0px;
+}
+
+/* ==================== 1. LUMINOUS STUDIO PORCELAIN SUBSTRATE ==================== */
+html, body {
+  background: #eef1f6 !important;
+  color: var(--ink) !important;
+}
+body {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 92% 58% at 86% -8%, rgba(154, 194, 255, 0.36), transparent 64%),
+    radial-gradient(ellipse 74% 52% at 8% 12%, rgba(255, 206, 192, 0.32), transparent 66%),
+    radial-gradient(ellipse 84% 56% at 50% 106%, rgba(182, 228, 222, 0.28), transparent 62%),
+    #eef1f6 !important;
+  color: var(--ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Soft daylight prism washes drifting subtly behind scrolling glass */
+#liquidAura {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+#liquidAura i {
+  position: absolute;
+  width: 96vw;
+  height: 96vw;
+  max-width: 680px;
+  max-height: 680px;
+  border-radius: 50%;
+  opacity: 0.62;
+  background: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+#liquidAura .orb-1 {
+  top: -26%;
+  right: -28%;
+  background: radial-gradient(circle, rgba(146, 184, 255, 0.44) 0%, rgba(186, 205, 255, 0.20) 36%, transparent 70%);
+  animation: lgFloatA 22s ease-in-out infinite alternate;
+}
+#liquidAura .orb-2 {
+  top: 20%;
+  left: -32%;
+  background: radial-gradient(circle, rgba(255, 190, 178, 0.40) 0%, rgba(255, 220, 210, 0.16) 36%, transparent 70%);
+  animation: lgFloatB 26s ease-in-out infinite alternate;
+}
+#liquidAura .orb-3 {
+  bottom: -4%;
+  right: -26%;
+  background: radial-gradient(circle, rgba(176, 174, 255, 0.30) 0%, rgba(210, 208, 255, 0.12) 38%, transparent 70%);
+  animation: lgFloatC 24s ease-in-out infinite alternate;
+}
+#liquidAura .orb-4 {
+  bottom: -22%;
+  left: 4%;
+  background: radial-gradient(circle, rgba(148, 228, 218, 0.34) 0%, rgba(184, 240, 232, 0.13) 38%, transparent 70%);
+  animation: lgFloatD 28s ease-in-out infinite alternate;
+}
+/* Pause heavy backdrop invalidation while live mic/oscilloscope runs at 60-120fps */
+body.is-live #liquidAura i {
+  animation-play-state: paused !important;
+}
+body.is-live .lg-nav-glass,
+body.is-live #stems,
+body.is-live #lyric {
+  backdrop-filter: blur(10px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+}
+@keyframes lgFloatA {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-12vw, 9vh, 0) scale(1.08); }
+}
+@keyframes lgFloatB {
+  from { transform: translate3d(0, 0, 0) scale(1.04); }
+  to   { transform: translate3d(14vw, -8vh, 0) scale(0.95); }
+}
+@keyframes lgFloatC {
+  from { transform: translate3d(0, 0, 0) scale(0.96); }
+  to   { transform: translate3d(-10vw, -12vh, 0) scale(1.08); }
+}
+@keyframes lgFloatD {
+  from { transform: translate3d(0, 0, 0) scale(1.06); }
+  to   { transform: translate3d(12vw, -10vh, 0) scale(0.94); }
+}
+
+/* ==================== 2. PURE CRYSTAL FRESNEL SPECULAR RIM ==================== */
+/* Strictly colorless optical edge highlight on floating glass controls ONLY.
+   Zero cyan/purple/pink rainbow borders! */
+nav, #stems, #libTabs, #lyric, #track, dialog#sheet, .search, aside,
+.controls #speed, .controls #loop, .controls .skip {
+  position: relative;
+}
+.lg-nav-glass::before, #stems::before, #libTabs::before, #lyric::before,
+#track::before, dialog#sheet::before, .search::before, aside::before,
+.controls #speed::before, .controls #loop::before, .controls .skip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 4;
+  background: conic-gradient(
+    from var(--light-angle),
+    var(--rim-spec-hi) 0deg,
+    var(--rim-spec-mid) 36deg,
+    var(--rim-spec-lo) 92deg,
+    var(--rim-spec-lo) 152deg,
+    rgba(255, 255, 255, 0.72) 190deg,
+    var(--rim-spec-lo) 248deg,
+    var(--rim-spec-lo) 316deg,
+    var(--rim-spec-hi) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.92;
+}
+
+/* Subtle fingertip caustic flash */
+.lg-ripple {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+  transform: translate(-50%, -50%) scale(0.18);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.14) 44%, transparent 72%);
+  animation: lgRippleOut 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes lgRippleOut {
+  to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+
+/* ==================== 3. TYPOGRAPHY & HEADER ==================== */
+header {
+  position: relative;
+  z-index: 10;
+  padding: 10px 16px 6px;
+  min-height: 54px;
+  background: transparent;
+}
+header strong {
+  font-family: system-ui, -apple-system, "SF Pro Display", sans-serif;
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  white-space: nowrap;
+  text-shadow: none;
+}
+header .logo i {
+  background: var(--accent);
+  box-shadow: none;
+}
+#edition {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: var(--soft);
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 0.5px solid rgba(17, 19, 24, 0.08);
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+button {
+  color: var(--ink);
+  transition: transform 0.22s var(--spring), background 0.18s ease, box-shadow 0.2s ease;
+  overflow: hidden;
+}
+button:active {
+  transform: scale(0.945) !important;
+}
+
+/* Crisp Apple Music Signal Coral Primary Action (no candy rainbow!) */
+button.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background:
+    linear-gradient(180deg, #ff4569 0%, #ff2650 100%) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 999px;
+  border: 0.5px solid rgba(255, 255, 255, 0.34);
+  padding: 0 16px;
+  min-height: 38px;
+  box-shadow:
+    0 6px 18px rgba(255, 45, 85, 0.28),
+    0 1px 3px rgba(255, 45, 85, 0.18),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.42);
+  text-shadow: none;
+}
+
+/* Scroll layout: main extends behind floating bottom glass dock */
+main {
+  padding-bottom: 0;
+}
+#library, #practice, #profile {
+  padding: 4px 16px 96px;
+}
+
+/* ==================== 4. ANALYSIS HOME (#home) ==================== */
+#home {
+  gap: 8px;
+  padding: 4px 14px 80px;
+}
+
+/* Floating Glass Track Pill */
+#track {
+  height: 60px;
+  min-height: 60px;
+  max-height: 60px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-radius: 22px;
+  background: var(--glass-clear) !important;
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: none !important;
+  box-shadow: var(--shadow-float), var(--inner-glass);
+  contain: layout style;
+}
+#track #song {
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 16px;
+  line-height: 22px;
+  height: 22px;
+  letter-spacing: -0.015em;
+}
+#track #info {
+  color: var(--soft);
+  font-weight: 450;
+  line-height: 17px;
+  height: 17px;
+}
+#track button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.62);
+  border: 0.5px solid rgba(17, 19, 24, 0.08);
+  border-radius: 999px;
+  padding: 0 13px;
+  min-height: 38px;
+  height: 38px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(17, 22, 34, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+#track button svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+#cover, .artwork {
+  border-radius: 13px;
+  box-shadow: 0 4px 14px rgba(17, 22, 34, 0.16), 0 0 0 0.5px rgba(17, 19, 24, 0.06);
+}
+
+/* Clean Quiet Content Instrument Card (#scope) — opaque crisp surface avoids GPU re-blur behind live canvas */
+#scope {
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 0.5px solid rgba(17, 19, 24, 0.075) !important;
+  box-shadow:
+    0 1px 2px rgba(17, 22, 34, 0.03),
+    0 12px 32px rgba(17, 22, 34, 0.065),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  contain: layout style;
+}
+#meter {
+  height: 58px;
+  min-height: 58px;
+  max-height: 58px;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0 12px;
+  background: transparent !important;
+  border-bottom: 0.5px solid var(--line);
+  contain: layout style;
+}
+#note {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 30px;
+  width: 68px;
+  min-width: 68px;
+  height: 36px;
+  line-height: 36px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  letter-spacing: -0.03em;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+#freq {
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 18px;
+  height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+#cents {
+  display: block;
+  color: var(--soft);
+  line-height: 15px;
+  height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+#meter button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 600;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  background: rgba(17, 19, 24, 0.048);
+  border: 0.5px solid rgba(17, 19, 24, 0.06);
+  box-shadow: none;
+}
+#meter #duet,
+#threshold button.active {
+  color: var(--accent);
+  background: rgba(255, 45, 85, 0.10);
+  border-color: rgba(255, 45, 85, 0.20);
+  box-shadow: none;
+}
+#meter #more {
+  color: var(--soft);
+  background: rgba(17, 19, 24, 0.04);
+  border: none;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+#meter #more svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Crisp studio pitch sheet well (promoted GPU layer for smooth 60-120fps tracing) */
+#canvasBox {
+  background: #fafbfd !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  contain: strict;
+}
+#chart {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+#threshold, #micBar {
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
+  flex-shrink: 0;
+  overflow: hidden;
+  gap: 8px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.55);
+  border-top: 0.5px solid var(--line);
+  contain: layout style;
+}
+#threshold label, #micBar label {
+  color: var(--soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+#threshold output, #micBar output {
+  color: var(--ink);
+  font-weight: 600;
+  width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#meterProg {
+  height: 5px;
+  border-radius: 999px;
+  margin: 10px 0 6px;
+  overflow: hidden;
+  background: rgba(17, 19, 24, 0.10);
+}
+#meterProg i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: var(--accent);
+}
+.mr-card {
+  padding: 12px !important;
+  margin-top: 8px !important;
+}
+.mr-head {
+  gap: 8px;
+  margin-bottom: 8px !important;
+}
+#mrNote {
+  font-size: 26px !important;
+  line-height: 30px;
+  height: 30px;
+  min-width: 52px;
+  color: var(--accent) !important;
+  font-variant-numeric: tabular-nums;
+}
+#mrFreq {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+#mrCents {
+  display: block;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mr-meta {
+  white-space: nowrap;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+#mrChart {
+  position: static !important;
+  display: block;
+  width: 100%;
+  height: 164px;
+  border-radius: 12px;
+  background: #fafbfd;
+  border: 0.5px solid var(--line);
+  touch-action: none;
+}
+.mr-btns {
+  margin-top: 10px !important;
+}
+.mr-saves {
+  margin-top: 8px !important;
+}
+.mr-saves button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.84) !important;
+  border: 0.5px solid rgba(17, 19, 24, 0.08) !important;
+  border-radius: 999px;
+}
+.mr-saves svg {
+  width: 15px;
+  height: 15px;
+  color: var(--second);
+}
+.mr-saves button:last-child svg {
+  color: var(--accent);
+}
+#vu {
+  width: 44px;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(17, 19, 24, 0.10);
+  box-shadow: inset 0 0.5px 1.5px rgba(17, 19, 24, 0.08);
+}
+#vu i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: rgba(17, 19, 24, 0.30);
+  transition: transform 0.06s linear, background-color 0.12s ease;
+}
+#vu i.hot {
+  background: var(--accent);
+}
+#threshold button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0 12px;
+  min-height: 34px;
+  height: 34px;
+  background: rgba(17, 19, 24, 0.05);
+  border: 0.5px solid rgba(17, 19, 24, 0.06);
+}
+
+/* Floating Refractive Lyric Capsule */
+#lyric {
+  display: block;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-align: center;
+  height: 36px;
+  line-height: 36px;
+  align-self: center;
+  max-width: 96%;
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 550;
+  background: var(--glass-clear) !important;
+  backdrop-filter: var(--lg-filter-pill, blur(18px) saturate(165%));
+  -webkit-backdrop-filter: var(--lg-filter-pill, blur(18px) saturate(165%));
+  border: none !important;
+  box-shadow: var(--shadow-float), var(--inner-glass);
+  color: var(--soft);
+  text-shadow: none;
+}
+#lyric b {
+  color: var(--ink);
+  font-weight: 700;
+  text-shadow: none;
+}
+
+/* Optical Apple Music / Control Center Sliders */
+#limit, #seek, #sens, #panelSens {
+  appearance: none;
+  background: transparent;
+  height: 36px;
+  touch-action: pan-y;
+}
+#limit::-webkit-slider-runnable-track,
+#seek::-webkit-slider-runnable-track,
+#sens::-webkit-slider-runnable-track,
+#panelSens::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--level, 0%), rgba(17, 19, 24, 0.11) var(--level, 0%));
+  box-shadow: inset 0 0.5px 1.5px rgba(17, 19, 24, 0.08);
+}
+#seek::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--ink) 0%, var(--ink) var(--level, 0%), rgba(17, 19, 24, 0.12) var(--level, 0%));
+}
+#limit::-webkit-slider-thumb,
+#seek::-webkit-slider-thumb,
+#sens::-webkit-slider-thumb,
+#panelSens::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 18px;
+  margin-top: -6.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 0.5px solid rgba(17, 19, 24, 0.08);
+  box-shadow:
+    0 2px 8px rgba(17, 22, 34, 0.18),
+    0 0.5px 1.5px rgba(17, 22, 34, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  transition: transform 0.18s var(--spring);
+}
+#limit:active::-webkit-slider-thumb,
+#seek:active::-webkit-slider-thumb,
+#sens:active::-webkit-slider-thumb,
+#panelSens:active::-webkit-slider-thumb {
+  transform: scale(1.22);
+  background: rgba(255, 255, 255, 0.72) !important;
+}
+#scrub time {
+  color: var(--soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== 5. TRUE REFRACTIVE SEGMENTED CAPSULES ==================== */
+#stems, #libTabs {
+  position: relative;
+  display: flex;
+  border-radius: 999px;
+  padding: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.32) !important;
+  backdrop-filter: var(--lg-filter-seg, blur(18px) saturate(165%));
+  -webkit-backdrop-filter: var(--lg-filter-seg, blur(18px) saturate(165%));
+  border: none !important;
+  box-shadow:
+    inset 0 1px 2px rgba(17, 22, 34, 0.055),
+    0 6px 20px rgba(17, 22, 34, 0.065),
+    0 0 0 0.5px rgba(17, 19, 24, 0.06);
+  isolation: isolate;
+}
+#libTabs {
+  margin: 12px 0 8px;
+  gap: 2px;
+}
+#stems button, #libTabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex: 1;
+  text-align: center;
+  z-index: 2;
+  background: transparent !important;
+  border-radius: 999px;
+  color: var(--soft);
+  font-weight: 550;
+  font-size: 13.5px;
+  min-height: 36px;
+  padding: 0 6px;
+  transition: color 0.2s ease, transform 0.2s var(--spring);
+}
+#stems button.active, #libTabs button.active {
+  color: var(--ink) !important;
+  font-weight: 650;
+  text-shadow: none;
+}
+#libTabs button.active::after {
+  display: none !important;
+}
+
+/* Crisp elevated crystal pill lens (clear glass, NOT milky gradient!) */
+.lg-seg-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 999px;
+  z-index: 1;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.92);
+  border: 0.5px solid rgba(17, 19, 24, 0.045);
+  box-shadow: var(--shadow-lens);
+  transition: transform 0.36s var(--spring), width 0.32s var(--spring), opacity 0.18s ease;
+  will-change: transform, width;
+}
+
+/* Transport Controls & Signal Coral Jewel Play Orb */
+.controls {
+  gap: 8px;
+  padding: 2px 0;
+}
+#speed, #loop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  padding: 0 10px;
+  min-width: 54px;
+  min-height: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--glass-clear) !important;
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: none !important;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-float), var(--inner-glass);
+}
+#loop.active {
+  background: rgba(255, 45, 85, 0.14) !important;
+  color: var(--accent) !important;
+}
+.controls .skip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 0 0 !important;
+  color: var(--ink);
+  background: var(--glass-clear) !important;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: none !important;
+  box-shadow: var(--shadow-float), var(--inner-glass);
+}
+.controls .skip svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.controls #play, #miniPlay {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, #2e323d 0%, #1b1e26 52%, #111319 100%) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 10px 24px rgba(17, 22, 34, 0.22),
+    0 2px 6px rgba(17, 22, 34, 0.12),
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.28) !important;
+  color: #ffffff !important;
+}
+/* Play path M7 4l13 8-13 8Z already has bbox center x=13.5 and centroid x=11.33;
+   a tiny +0.5px shift aligns perceptual centroid dead-center without over-shifting right */
+#play[data-action="play"] svg,
+#miniPlay[data-action="play"] svg {
+  margin-left: 0.5px;
+}
+#play[data-action="pause"] svg,
+#play[data-action="stop"] svg,
+#miniPlay[data-action="pause"] svg {
+  margin-left: 0;
+}
+.controls #play {
+  width: 58px;
+  height: 58px;
+}
+#play[data-action=stop] {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.18) 0%, transparent 72%),
+    linear-gradient(180deg, #ff4569 0%, #e52047 100%) !important;
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 10px 22px rgba(255, 45, 85, 0.28),
+    0 2px 6px rgba(255, 45, 85, 0.16),
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.38) !important;
+}
+
+/* ==================== 6. APPLE iOS 26 FLOATING LIQUID GLASS TAB DOCK ==================== */
+/* Fixed floating over main so scrolling library/practice/profile rows
+   visibly pass underneath and bend optically through the curved glass! */
+nav {
+  position: fixed !important;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  z-index: 30;
+  margin: 0 !important;
+  padding: 4px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow:
+    0 2px 8px rgba(17, 22, 34, 0.06),
+    0 18px 44px rgba(17, 22, 34, 0.14),
+    0 0 0 0.5px rgba(17, 19, 24, 0.075) !important;
+  gap: 2px;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  contain: layout style;
+  transform: translateZ(0);
+}
+/* Static backdrop + refraction glass layer separated from moving lens/buttons to eliminate tile flicker */
+.lg-nav-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.34);
+  backdrop-filter: var(--lg-filter-nav, blur(22px) saturate(185%));
+  -webkit-backdrop-filter: var(--lg-filter-nav, blur(22px) saturate(185%));
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.86),
+    inset 0 -0.5px 1px rgba(17, 22, 34, 0.05);
+  transform: translateZ(0);
+}
+nav button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1;
+  z-index: 2;
+  min-height: 50px;
+  height: 50px;
+  border-radius: 999px !important;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(17, 19, 24, 0.62) !important;
+  padding: 0 4px !important;
+  transition: color 0.14s ease;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+nav button svg {
+  margin: 0 !important;
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.9;
+  transition: transform 0.24s var(--spring);
+}
+nav button:active {
+  transform: translateZ(0) scale(0.96) !important;
+}
+nav.is-dragging button:active {
+  transform: translateZ(0) !important;
+}
+nav button.active,
+nav.is-dragging button.is-hover {
+  color: var(--accent) !important;
+  background: transparent !important;
+}
+nav.is-dragging button.active:not(.is-hover) {
+  color: rgba(17, 19, 24, 0.56) !important;
+}
+nav button.active svg,
+nav.is-dragging button.is-hover svg {
+  filter: none;
+  transform: translateY(-0.5px) scale(1.06);
+}
+nav.is-dragging .lg-nav-lens {
+  transition: none !important;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 6px 20px rgba(17, 22, 34, 0.14),
+    0 1.5px 4px rgba(17, 22, 34, 0.08),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px rgba(17, 22, 34, 0.04);
+}
+nav button svg {
+  stroke-width: 1.9;
+  transition: transform 0.24s var(--spring);
+}
+
+/* Sliding crystal pill lens inside floating tab bar */
+.lg-nav-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  z-index: 1;
+  border-radius: 999px;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.72);
+  border: 0.5px solid rgba(17, 19, 24, 0.045);
+  box-shadow:
+    0 2px 10px rgba(17, 22, 34, 0.09),
+    0 0.5px 2px rgba(17, 22, 34, 0.05),
+    inset 0 1px 0.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(17, 22, 34, 0.035);
+  transition: transform 0.4s var(--spring), width 0.34s var(--spring), top 0.34s var(--spring), height 0.34s var(--spring), opacity 0.2s ease;
+  will-change: transform, width;
+  backface-visibility: hidden;
+}
+
+/* ==================== 7. QUIET PORCELAIN CONTENT VIEWS ==================== */
+.page-title h2, .hub-title h2 {
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.page-title small, .hub-title button {
+  color: var(--soft);
+}
+#practice .hub-title svg:first-child {
+  color: var(--accent);
+}
+
+/* Hero / Dashboard cards: clean porcelain surfaces (no rainbow border noise!) */
+.mini, .activity, .song-card {
+  background:
+    radial-gradient(ellipse 80% 70% at 96% 0%, rgba(59, 99, 246, 0.09), transparent 68%),
+    radial-gradient(ellipse 75% 65% at 6% 8%, rgba(255, 45, 85, 0.075), transparent 68%),
+    var(--glass-card) !important;
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 0.5px solid rgba(17, 19, 24, 0.07) !important;
+  border-radius: 26px !important;
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+}
+.mini small {
+  color: var(--accent);
+  font-weight: 600;
+}
+.mini strong, .now-song strong {
+  color: var(--ink);
+}
+
+/* Search Pill (floating glass input) */
+.search {
+  border-radius: 999px !important;
+  background: var(--glass-clear) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: none !important;
+  color: var(--soft);
+  box-shadow: var(--shadow-float), var(--inner-glass);
+}
+.search input {
+  color: var(--ink);
+}
+.search input::placeholder {
+  color: #828999;
+}
+
+.lib-row {
+  padding: 0 6px;
+  border-bottom: 0.5px solid var(--line);
+}
+.lib-row .row {
+  color: var(--ink);
+}
+.lib-row .current, .current .cut {
+  color: var(--accent);
+}
+.lib-row .symbol {
+  background: rgba(59, 99, 246, 0.09);
+  color: var(--second);
+  border: none;
+  border-radius: 13px;
+}
+.lib-row.current .symbol, .choice:first-of-type .symbol {
+  background: rgba(255, 45, 85, 0.11);
+  color: var(--accent);
+}
+.favorite[aria-pressed=true] svg {
+  color: var(--accent);
+}
+
+/* Practice Room */
+#practice {
+  padding: 4px 16px 80px;
+}
+#practice .hub-title {
+  margin: 0 1px 8px;
+}
+#practice .song-card {
+  padding: 14px;
+}
+#practice .actions {
+  margin-top: 12px;
+}
+#practice .swap {
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgba(17, 19, 24, 0.05) !important;
+  border: 0.5px solid rgba(17, 19, 24, 0.07) !important;
+  box-shadow: none;
+}
+.actions button:nth-child(2) {
+  border-radius: 999px;
+  color: var(--ink) !important;
+  background: rgba(17, 19, 24, 0.06) !important;
+  border: 0.5px solid rgba(17, 19, 24, 0.06) !important;
+  box-shadow: none;
+}
+.shortcuts {
+  margin-top: 12px;
+}
+.shortcuts button {
+  color: var(--ink);
+}
+.shortcuts span {
+  border-radius: 16px;
+  background: rgba(255, 45, 85, 0.10) !important;
+  color: var(--accent) !important;
+  border: 0.5px solid rgba(255, 45, 85, 0.12);
+  box-shadow: 0 4px 12px rgba(17, 22, 34, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.shortcuts button:nth-child(2) span {
+  background: rgba(59, 99, 246, 0.10) !important;
+  color: var(--second) !important;
+  border-color: rgba(59, 99, 246, 0.12);
+}
+.shortcuts button:nth-child(3) span {
+  background: rgba(230, 119, 0, 0.10) !important;
+  color: var(--amber) !important;
+  border-color: rgba(230, 119, 0, 0.12);
+}
+.shortcuts button:nth-child(4) span {
+  background: rgba(11, 155, 138, 0.10) !important;
+  color: var(--teal) !important;
+  border-color: rgba(11, 155, 138, 0.12);
+}
+#practice .skills h3 {
+  margin: 14px 0 9px;
+  color: var(--ink);
+  font-weight: 700;
+}
+#practice .skill-grid {
+  gap: 9px;
+}
+#practice .skill-grid button {
+  min-height: 66px;
+  padding: 10px 12px;
+  background: var(--glass-card) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 0.5px solid rgba(17, 19, 24, 0.068) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+.skill-grid strong {
+  color: var(--ink);
+}
+.skill-grid small {
+  color: var(--soft);
+}
+.skill-grid svg {
+  color: var(--accent) !important;
+}
+.skill-grid button:nth-child(n+3) svg {
+  color: var(--second) !important;
+}
+.skill-grid button:nth-child(n+5) svg {
+  color: var(--amber) !important;
+}
+
+/* Profile Dashboard */
+.activity strong {
+  color: var(--ink);
+}
+.activity .row > span:last-child {
+  color: var(--accent);
+}
+.activity svg {
+  width: 17px;
+  height: 17px;
+}
+.week > span {
+  color: var(--soft);
+}
+.week > span > span {
+  background: linear-gradient(180deg, rgba(59, 99, 246, 0.65), rgba(59, 99, 246, 0.35));
+  box-shadow: none;
+}
+.week > span:last-child > span {
+  background: var(--accent);
+  box-shadow: none;
+}
+.week > span:last-child {
+  color: var(--accent);
+}
+.personal button, .group {
+  background: var(--glass-card) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 0.5px solid rgba(17, 19, 24, 0.068) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+.personal svg { color: var(--accent); }
+.personal button + button svg { color: var(--second); }
+.personal strong { color: var(--ink); }
+.group .symbol {
+  background: rgba(59, 99, 246, 0.09);
+  color: var(--second);
+}
+.badge {
+  color: var(--accent);
+  background: rgba(255, 45, 85, 0.09);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+#profile h3 { color: var(--ink); font-weight: 700; }
+.privacy { color: var(--soft); }
+
+/* ==================== 8. FROSTED PORCELAIN BOTTOM SHEET & TOASTS ==================== */
+dialog#sheet {
+  border-radius: 30px 30px 0 0 !important;
+  border: none !important;
+  background: var(--glass-sheet) !important;
+  backdrop-filter: var(--lg-filter-sheet, blur(28px) saturate(180%)) !important;
+  -webkit-backdrop-filter: var(--lg-filter-sheet, blur(28px) saturate(180%)) !important;
+  box-shadow: 0 -12px 48px rgba(17, 22, 34, 0.16), var(--inner-glass) !important;
+  color: var(--ink);
+}
+dialog#sheet::backdrop {
+  background: rgba(17, 22, 34, 0.24) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+#sheet .sheet-head {
+  position: relative;
+  padding-top: 18px;
+  border-bottom: 0.5px solid var(--line);
+}
+#sheet .sheet-head::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 38px;
+  height: 4px;
+  margin-left: -19px;
+  border-radius: 999px;
+  background: rgba(17, 19, 24, 0.16);
+}
+.sheet-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  color: var(--soft);
+  background: rgba(17, 19, 24, 0.05);
+}
+.sheet-head button svg {
+  width: 19px;
+  height: 19px;
+}
+#options article, #options .list {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 0.5px solid rgba(17, 19, 24, 0.07) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 2px 10px rgba(17, 22, 34, 0.04);
+}
+#options article strong { color: var(--accent); }
+#options .list { color: var(--ink); }
+#options .list.active {
+  border-color: rgba(255, 45, 85, 0.35) !important;
+  background: rgba(255, 45, 85, 0.06) !important;
+}
+#options .tools-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1;
+  padding: 13px 4px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.78);
+  border: 0.5px solid rgba(17, 19, 24, 0.07);
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(17, 22, 34, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+.tools-grid button svg {
+  width: 22px;
+  height: 22px;
+}
+.tools-grid svg { color: var(--accent); }
+.tools-grid button:nth-child(n+4) svg { color: var(--second); }
+.choice { color: var(--ink); }
+.choice + .choice { border-top: 0.5px solid var(--line); }
+.lyric-row { color: var(--ink); }
+.lyric-row.active { color: var(--accent); }
+.rate-row .active {
+  background: rgba(255, 45, 85, 0.12);
+  border: 0.5px solid rgba(255, 45, 85, 0.25);
+  color: var(--accent);
+}
+.bar {
+  background: linear-gradient(90deg, var(--second), var(--accent));
+}
+.trend div {
+  background: linear-gradient(180deg, var(--accent), rgba(255, 45, 85, 0.2));
+}
+.listen button:first-child {
+  color: var(--accent);
+  background: rgba(255, 45, 85, 0.10);
+  border: 0.5px solid rgba(255, 45, 85, 0.18);
+}
+.listen button:last-child {
+  color: var(--second);
+  background: rgba(59, 99, 246, 0.10) !important;
+  border: 0.5px solid rgba(59, 99, 246, 0.18);
+}
+.danger, .remove {
+  color: #d92638;
+  border-color: rgba(217, 38, 56, 0.22);
+  background: rgba(217, 38, 56, 0.06);
+}
+
+aside {
+  border-radius: 999px !important;
+  padding: 12px 20px !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  color: var(--ink) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  border: none !important;
+  box-shadow: var(--shadow-float), var(--inner-glass) !important;
+}
+#toast {
+  background: rgba(17, 19, 24, 0.88) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
+
+/* ==================== 9. COMPACT & LANDSCAPE RESPONSIVE ==================== */
+@media (max-width: 360px) {
+  header { padding: 8px 12px 5px; gap: 6px; }
+  header strong { font-size: 18px; }
+  header button.primary { padding: 6px 11px; font-size: 13px; min-height: 36px; }
+  #edition { font-size: 10px; padding: 2px 6px; }
+  #libTabs button { font-size: 13px; padding: 0 6px; }
+}
+@media (max-width: 365px) {
+  #meter { padding: 0 8px; gap: 5px; }
+  #note { font-size: 24px; width: 58px; min-width: 58px; height: 32px; line-height: 32px; }
+  #freq { font-size: 12px; }
+  #meter button { padding: 0 8px; font-size: 12px; }
+  #meter #more { width: 32px; height: 32px; min-height: 32px; }
+  #home .controls { gap: 4px; }
+  #home .controls #speed,
+  #home .controls #loop { min-width: 44px; padding: 0 8px; font-size: 12px; }
+  #home .controls .skip { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  #home .controls #play { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+}
+@media (max-height: 710px) {
+  nav { bottom: 8px; left: 12px; right: 12px; padding: 3px !important; }
+  nav button { min-height: 44px; padding: 4px 2px !important; }
+  #home { padding-bottom: 68px; gap: 4px; }
+  #library, #practice, #profile { padding-bottom: 76px; }
+  .controls #play { width: 48px; height: 48px; }
+  #lyric { min-height: 32px; height: 32px; line-height: 32px; padding: 0 14px; font-size: 15px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  body.wide {
+    flex-direction: column !important;
+  }
+  body.wide main {
+    width: 100% !important;
+    min-width: 0;
+    padding-left: 78px !important;
+  }
+  body.wide nav {
+    top: 10px;
+    bottom: 10px;
+    left: 10px;
+    right: auto;
+    width: 58px !important;
+    border-radius: 999px !important;
+    padding: 5px 4px !important;
+    flex-direction: column;
+    justify-content: center;
+  }
+  body.wide .lg-nav-lens {
+    left: 4px !important;
+    right: 4px !important;
+    width: auto !important;
+  }
+  #home {
+    grid-template-columns: minmax(0, 1fr) 226px;
+    padding: 8px 10px 8px 4px !important;
+  }
+  #home #meter {
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+  }
+  #home #track {
+    height: 52px;
+    min-height: 52px;
+    max-height: 52px;
+  }
+  #home #track button {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0 10px;
+    min-height: 36px;
+  }
+  #home #lyric {
+    padding: 5px 14px;
+    font-size: 14px;
+    max-width: 100%;
+    align-self: center;
+  }
+  #home #stems {
+    padding: 3px;
+  }
+  #home #stems button {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  #home .controls {
+    gap: 3px;
+    padding-bottom: 2px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #home .controls #speed,
+  #home .controls #loop {
+    min-width: 40px;
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  #home .controls .skip {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    flex-shrink: 0;
+    padding-top: 7px !important;
+  }
+  #home .controls #play {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #liquidAura i { animation: none !important; }
+  .lg-nav-lens, .lg-seg-lens, button, nav button svg { transition: none !important; }
+  .lg-ripple { display: none !important; }
+}

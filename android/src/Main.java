@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
+import android.hardware.*;
 import android.media.*;
 import android.net.Uri;
 import android.os.*;
@@ -23,7 +24,26 @@ public class Main extends Activity {
     final ExecutorService jobs=Executors.newSingleThreadExecutor();
     volatile boolean busy,recording;
     volatile ModelStore download;
-    File exporting;
+    SensorManager sensors;
+    Sensor tiltSensor;
+    long lastTiltAt;
+    float tiltX,tiltY;
+    final SensorEventListener tiltListener=new SensorEventListener(){
+        public void onSensorChanged(SensorEvent e){
+            if(!visible||!ready||web==null)return;
+            long now=SystemClock.uptimeMillis();
+            if(recording||now-lastTiltAt<48)return;
+            float nx=Math.max(-1f,Math.min(1f,e.values[0]/9.8f));
+            float ny=Math.max(-1f,Math.min(1f,(e.values[1]-5.2f)/9.8f));
+            if(Math.abs(nx-tiltX)<0.025f&&Math.abs(ny-tiltY)<0.025f)return;
+            tiltX=nx;tiltY=ny;lastTiltAt=now;
+            js(String.format(java.util.Locale.US,"if(window.liquidTilt)liquidTilt(%.3f,%.3f)",nx,ny));
+        }
+        public void onAccuracyChanged(Sensor s,int a){}
+    };
+    File exporting,saveTemp;
+    OutputStream saveOut;
+    String saveName="",saveMime="";
     String task="",parent="";
     int mode;
     static final String HOST="https://phonalyze.invalid/";
@@ -44,13 +64,18 @@ public class Main extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         web=new WebView(this);
-        web.setBackgroundColor(Color.rgb(11,15,25));
+        int surface=Color.rgb(238,241,246);
+        web.setBackgroundColor(surface);
         android.widget.FrameLayout root=new android.widget.FrameLayout(this);
+        root.setBackgroundColor(surface);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(surface));
         root.addView(web);root.setOnApplyWindowInsetsListener((view,insets)->{
             view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
         });
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            |View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         setContentView(root);
         WebSettings settings=web.getSettings();
@@ -79,6 +104,11 @@ public class Main extends Activity {
             public void onPageFinished(WebView v,String url){ready=true;boot();}
         });
         accept(getIntent());
+        sensors=(SensorManager)getSystemService(SENSOR_SERVICE);
+        if(sensors!=null){
+            tiltSensor=sensors.getDefaultSensor(Sensor.TYPE_GRAVITY);
+            if(tiltSensor==null)tiltSensor=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
         bindService(new Intent(this,Player.class),link,BIND_AUTO_CREATE);
         jobs.execute(()->{try{Engine.demo(this);}catch(Exception e){msg("示例加载失败");}runOnUiThread(()->{if(web!=null)web.loadUrl(HOST+"index.html");});});
     }
@@ -90,8 +120,15 @@ public class Main extends Activity {
     }
     @Override public void onNewIntent(Intent intent){super.onNewIntent(intent);accept(intent);if(shared!=null&&ready)js("shared()");}
     @Override public void onBackPressed(){js("back()");}
-    @Override public void onResume(){super.onResume();visible=true;}
-    @Override public void onPause(){visible=false;recording=false;if(ready)js("background()");super.onPause();}
+    @Override public void onResume(){
+        super.onResume();visible=true;
+        if(sensors!=null&&tiltSensor!=null)sensors.registerListener(tiltListener,tiltSensor,SensorManager.SENSOR_DELAY_UI);
+    }
+    @Override public void onPause(){
+        visible=false;recording=false;
+        if(sensors!=null)sensors.unregisterListener(tiltListener);
+        if(ready)js("background()");super.onPause();
+    }
     @Override public void onDestroy(){
         recording=false;if(download!=null)download.cancel();Engine.stopped=true;Engine.cancel(true);jobs.shutdown();
         unbindService(link);web.removeJavascriptInterface("Phone");web.destroy();web=null;super.onDestroy();
@@ -127,6 +164,30 @@ public class Main extends Activity {
         }
         @JavascriptInterface public void send(String raw){
             runOnUiThread(()->{try{command(new JSONObject(raw));}catch(Exception e){msg("操作失败 · "+e.getMessage());}});
+        }
+        @JavascriptInterface public boolean saveBegin(String name,String mime){
+            try{
+                if(saveOut!=null)try{saveOut.close();}catch(Exception ignored){}
+                saveTemp=new File(getCacheDir(),"export.tmp");
+                saveOut=new BufferedOutputStream(new FileOutputStream(saveTemp));
+                saveName=name;saveMime=mime;
+                return true;
+            }catch(Exception e){msg("保存失败 · "+e.getMessage());return false;}
+        }
+        @JavascriptInterface public boolean saveAppend(String b64){
+            try{
+                if(saveOut==null)return false;
+                saveOut.write(Base64.decode(b64,Base64.DEFAULT));
+                return true;
+            }catch(Exception e){msg("写入失败 · "+e.getMessage());return false;}
+        }
+        @JavascriptInterface public void saveFinish(){
+            try{if(saveOut!=null){saveOut.flush();saveOut.close();saveOut=null;}}catch(Exception ignored){}
+            final File src=saveTemp;
+            final String name=saveName,mime=saveMime;
+            if(src==null||!src.exists())return;
+            runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .setType(mime).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,name),6));
         }
         @JavascriptInterface public void hide(){runOnUiThread(()->moveTaskToBack(true));}
     }
@@ -212,6 +273,15 @@ public class Main extends Activity {
                 try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
                     Files.copy(src.toPath(),out);msg("已导出 WAV");
                 }catch(Exception e){msg("保存失败 · "+e.getMessage());}
+            });
+        }else if(request==6){
+            File src=saveTemp;
+            String label=saveMime.startsWith("video/")?"已保存视频":"已保存音频";
+            jobs.execute(()->{
+                try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                    Files.copy(src.toPath(),out);msg(label);
+                }catch(Exception e){msg("保存失败 · "+e.getMessage());}
+                finally{if(src!=null)src.delete();}
             });
         }else if(request==1)load(data.getData());
     }

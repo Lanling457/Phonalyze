@@ -247,6 +247,7 @@ function initPitchEngine() {
     const resampler = makeResampler(sampleRate);
     const fft = spectrum(resampler.rate);
     let previous = 0;
+    let hold = 0;
     return function detect(samples) {
       const input = samples.subarray(-fft.length * resampler.step);
       const signal = resampler.downsample(input);
@@ -254,14 +255,27 @@ function initPitchEngine() {
       let best;
       let highest = 0;
       for (const option of options) {
-        const score = previous ? option.score / (1 + 0.16 * transition(option.hz, previous)) : option.score;
+        let penalty = previous ? 0.22 * transition(option.hz, previous) : 0;
+        if (previous) {
+          const jump = distance(option.hz, previous);
+          // Discourage momentary harmonic/octave flips on sustained notes
+          if (jump > 10.5 && jump < 13.5) penalty += 0.45;
+          else if (jump > 17.5 && jump < 20.5) penalty += 0.40;
+        }
+        const score = option.score / (1 + penalty);
         if (score > highest) {
           highest = score;
           best = option;
         }
       }
-      previous = best ? best.hz : 0;
-      return best ? { hz: best.hz, confidence: best.confidence } : silence();
+      if (best) {
+        previous = best.hz;
+        hold = 0;
+        return { hz: best.hz, confidence: best.confidence };
+      }
+      // Keep last voiced reference briefly across consonants/breaths so next frame won't octave-snap
+      if (++hold > 4) previous = 0;
+      return silence();
     };
   }
 

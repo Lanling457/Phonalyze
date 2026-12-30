@@ -28,6 +28,7 @@ function duets(){
  panel('演唱对比',
   choice('mic','实时跟唱','建议佩戴耳机，录音自动保存在本机','sing()')+
   choice('up','导入演唱','清唱选干声，带伴奏的录音可先分离',"importPanel('take')")+
+  choice('signal','麦克风灵敏度',`当前 ${micSens}% · ${sensHint(micSens)}`,'sensitivityPanel()')+
   (take?choice('data','演唱复盘','单句音准、歌词音高谱与延迟校正','review()'):'')+
   choice('down','导出音频','保存原曲、分轨或当前录音','exportsPanel()')+
   '<h3>这首歌的录音</h3>'+ (takes().map(x=>item(x.name,new Date(x.at).toLocaleString(),`attach('${x.id}')`,x.id===take?.id)).join('')||'<p>还没有录音</p>'));
