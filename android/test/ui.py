@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     js("setLoop(-1,-1);switchStem('back')")
     assert js("commands.some(c=>c.cmd==='open'&&c.stem==='back')")
     js("stats();closeSheet();lyricsPanel();closeSheet();go(2);rangeIntro();useRange(48,64);transpose(-3)")
-    assert js("commands.at(-1).pitch<1")
+    assert js("commands.filter(x=>x.cmd==='speed').at(-1).pitch<1")
     js("lessons();lessonAt(1)")
     assert '歌词音高谱' in page.locator('#options').inner_text()
     js("closeSheet();go(0);shift=0;take={...track,id:'sample',name:'测试',mode:0};review()")
@@ -45,10 +45,49 @@ with sync_playwright() as pw:
     js("closeSheet();go(0)")
     js("go(3)")
     assert '主题' not in page.locator('#profile').inner_text()
-    js("go(0)")
+    js("""()=>{
+        window.originalList=Phone.list;
+        Phone.list=()=>JSON.stringify([
+            {id:"song1",name:"试唱 A.mp3",mode:1,parent:"",at:3},
+            {id:"song2",name:"很长的文件名".repeat(15)+".wav",mode:0,parent:"",at:2},
+            {id:"voice1",name:"跟唱录音",mode:0,parent:"song1",at:5}
+        ]);
+        go(1)
+    }""")
+    page.fill("#query","试唱")
+    assert page.locator('.lib-row').count()==1
+    page.locator('.favorite').click()
+    page.fill("#query","")
+    page.locator('#libTabs button').nth(1).click()
+    assert page.locator('.lib-row').count()==1
+    page.locator('.favorite').click()
+    assert page.locator('.empty').count()==1
+    page.locator('.empty button').click()
+    assert page.locator('.lib-row').count()==3
+    page.locator('#libTabs button').nth(2).click()
+    assert page.locator('.lib-row').count()==1
+    page.locator('[aria-label="查看录音"]').click()
+    assert '试唱' in page.locator('#options').inner_text()
+    js("closeSheet();filterLibrary(0);go(3)")
+    assert js("document.querySelectorAll('.week>span').length===7")
+    page.locator('.personal button').first.click()
+    assert '我的录音' in page.locator('#heading').inner_text()
+    js("closeSheet();go(0);jump(11.5);lyricsPanel()")
+    assert '唱给月亮听' in page.locator('.lyric-row.active').inner_text()
+    page.locator('.lyric-row.active').click()
+    js('tools()')
+    page.locator('.tools-grid button').nth(1).click()
+    page.locator('.rate-row button').first.click()
+    assert js("speed===.5")
+    js("speed=1;params()")
     for w,h in [(320,650),(360,780),(390,810),(430,900),(820,390),(1280,800)]:
         page.set_viewport_size({'width':w,'height':h})
-        js("resize();go(2)")
+        js("resize()")
+        for tab in [0,1,2,3]:
+            js(f"go({tab})")
+            assert js("document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth"),(w,h,tab)
+            assert page.locator('nav').is_visible(),(w,h,tab)
+        js("go(2)")
         assert js('document.querySelectorAll(".skill-grid button").length===6 && document.querySelectorAll(".shortcuts button").length===4')
         assert js('Array.from($("practice").querySelectorAll("button")).every(b=>b.offsetHeight>=44 && b.scrollWidth<=b.clientWidth+1)'),(w,h)
         if h>=720:
@@ -56,7 +95,7 @@ with sync_playwright() as pw:
         js("go(0)")
         assert js('document.body.scrollWidth<=innerWidth && canvas.clientHeight>=100 && $("meter").scrollWidth<=$("meter").clientWidth'),(w,h)
     js("""()=>{
-        go(0);jump(5);
+        Phone.list=originalList;go(0);jump(5);
         window.painted=[];
         const render=draw;
         draw=(animated)=>{if(animated===true)painted.push(t);render(animated)};

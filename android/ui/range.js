@@ -50,7 +50,6 @@ function lessonAt(i){
 }
 addons.push({
  changed:()=>lesson=-1,
- tools:()=>item('升降调与适唱度',shiftName(shift),'fitPanel()')+item('单句练习','查看歌词音高谱','lessons()'),
  ready:type=>{if(type==='range'){rangeActive=true;ui('measure','结束测试')}},
  sample:()=>{if(mic==='range'&&live.length%6===0){const r=stableRange(live);ui('lyric','已测得 '+rangeLabel(r))}},
  end:type=>{if(type==='range'&&rangeActive){rangeActive=false;rangeResult()}}

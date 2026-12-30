@@ -7,25 +7,27 @@ function record(kind,seconds,data={}){
 }
 const day=at=>new Date(at).toLocaleDateString();
 const sumTime=rows=>rows.reduce((s,x)=>s+x.seconds,0);
-function summary(){
- const all=logbook(),current=all.filter(r=>day(r.at)===day(Date.now()));
- return `<article><small>今日练习</small><h2>${time(sumTime(current))}　·　${current.length} 次</h2><p>累计 ${Math.round(sumTime(all)/6)/10} 分钟　·　${new Set(all.filter(x=>x.song).map(x=>x.song)).size} 首歌</p></article>`+
- item('练习历史与成长记录','音准趋势、稳定音域与常错音符','historyView()');
-}
 function historyView(){
  const data=logbook(),scores=data.filter(x=>x.score!=null&&x.coverage!==0).slice(0,10);
  const ranges=data.filter(x=>x.kind==='音域测试').slice(0,5);
  const frequent={};
  for(const r of data)for(const n of r.missed||[])frequent[n]=(frequent[n]||0)+1;
  const errors=Object.entries(frequent).sort((x,y)=>y[1]-x[1]).slice(0,6);
- panel('成长记录',summary().split('<button')[0]+
+ const songs=new Set(data.filter(x=>x.song).map(x=>x.song)).size;
+ panel('成长记录',`<article class="score-board">
+ <div><small>练习次数</small><strong>${data.length}</strong></div>
+ <div><small>累计分钟</small><strong>${Math.round(sumTime(data)/6)/10}</strong></div>
+ <div><small>歌曲数</small><strong>${songs}</strong></div></article>`+
  '<h3>最近 10 次音准命中率</h3><p>按时间从早到晚，仅比较有有效音高的跟唱、模唱和长音练习。</p>'+
  (scores.length?`<div class="trend">${scores.reverse().map(s=>`<div style="height:${Math.max(1,s.score)}%"><small>${s.score}</small></div>`).join('')}</div>`:'<p>完成跟唱或音准训练后查看</p>')+
  '<h3>稳定音域变化</h3>'+ (ranges.map(x=>`<p>${day(x.at)}　<b>${rangeLabel(x)}</b></p>`).join('')||'<p>尚未完成音域测试</p>')+
  '<h3>容易偏离的目标音</h3>'+ (errors.map(([n,count])=>`<p>${note(+n)}　${count} 次练习</p>`).join('')||'<p>暂无记录</p>')+
- '<h3>最近练习</h3>'+data.slice(0,80).map(x=>item(x.kind+(x.title?' · '+x.title:''),new Date(x.at).toLocaleString()+' · '+time(x.seconds)+(x.score!=null?' · '+x.score+'%':'')+(x.result?' · '+x.result:''),
- x.take?`revisit('${x.take}')`:'historyView()')).join('')+
- item('清空练习统计','不会删除曲库、录音或当前音域','clearStats()'));
+ '<h3>最近练习</h3>'+data.slice(0,80).map(x=>{
+  const title=x.kind+(x.title?' · '+x.title:'');
+  const detail=new Date(x.at).toLocaleString()+' · '+time(x.seconds)+(x.score!=null?' · '+x.score+'%':'')+(x.result?' · '+x.result:'');
+  return x.take?choice('mic',title,detail,`revisit('${x.take}')`):`<p class="log-entry">${esc(title)}<small>${esc(detail)}</small></p>`;
+ }).join('')+
+ (data.length?'<button class="danger remove" onclick="clearStats()">清空练习统计</button>':choice('signal','开始练习','从测音或长音训练开始','closeSheet();go(2)')));
 }
 function clearStats(){panel('确认清空练习统计？',item('确认清空','此操作无法撤销','delete localStorage.historyData;closeSheet();go(3)'))}
 async function revisit(id){
@@ -119,7 +121,7 @@ function metroToggle(){
 }
 $('sheet').addEventListener('close',metroStop);
 addons.push({
- profile:summary,background:metroStop,
+ background:metroStop,
  ready:kind=>training=kind==='drill',
  sample:f=>{if(mic==='drill'&&training)drillFrame(f)},
  end:kind=>{if(kind==='drill')finishDrill();if(kind==='meter'&&live.length>25)record('实时测音',live.at(-1).time)},

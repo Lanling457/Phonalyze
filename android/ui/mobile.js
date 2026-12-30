@@ -14,7 +14,7 @@ function toast(message){
 }
 function panel(name,html){
  ui('heading',name);$('options').innerHTML=html;
- if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
+ if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;$('options').scrollTop=0;
 }
 function closeSheet(){$('sheet').close()}
 function back(){if($('sheet').open)closeSheet();else if(mic)stopMic();else if(page)go(0);else Phone.hide()}
@@ -25,18 +25,18 @@ function go(n){
  page=n;
  document.querySelectorAll('main>section').forEach((el,i)=>el.hidden=i!==n);
  document.querySelectorAll('nav button').forEach((el,i)=>toggle(el,i===n));
- if(n===1)$('library').innerHTML='<h2>本地曲库</h2>'+[demo,...entries().filter(x=>!x.parent)].map(x=>item(x.name,x===demo?'内置器乐练习曲':modes[x.mode],`choose('${x.id}')`,x.id===song.id)).join('');
+ if(n===1)libraryPage();
  if(n===2){
   $('practice').innerHTML=practicePage();
-  if(asset)$('practiceCover').style.backgroundImage='url('+asset+')';
+  setArt($('practiceCover'));
  }
- if(n===3)$('profile').innerHTML='<h2>我的</h2>'+addons.map(x=>x.profile?.()||'').join('')+item('AI 人声分离',Phone.model()?'模型已安装 · 管理模型':'在线下载或导入本地模型',"modelPanel()")+'<p>Phonalyze '+$('edition').textContent+' · Android<br>音频与练习记录保存在本机，仅在线下载模型时联网。<br>音高、音域和调性均为估计值，分离结果可能残留乐器或和声。</p>';
+ if(n===3)profilePage();
  document.querySelector('main').scrollTop=0;resize();animateChart();
 }
 function resize(){document.body.classList.toggle('wide',!page&&innerWidth>innerHeight&&innerHeight<600);draw()}
 window.addEventListener('resize',resize);
 function boot(){
- if(ready)return;ready=true;
+ if(ready)return;ready=true;initViews();
  const paths=['M3 12h3m0-5v10m4-14v18m4-15v12m4-9v6m1-3h2','M4 4v16M9 4v16M14 5l6 14','M8 5a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 10a8 8 0 0 0 16 0M12 18v4','M8 7a4 4 0 1 1 8 0a4 4 0 1 1-8 0M4 21a8 7 0 0 1 16 0'];
  document.querySelector('nav').innerHTML=['分析','曲库','练习','我的'].map((v,i)=>`<button onclick="go(${i})"><svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${v}</button>`).join('');
  go(0);choose(localStorage.last||'demo');
@@ -51,8 +51,8 @@ const modes=['干声分析','快速分离','AI 人声分离'];
 function shared(){importPanel('shared')}
 function importPanel(kind='song'){
  panel(kind==='take'?'导入我的演唱':kind==='shared'?'接收分享的歌曲':'导入音频或视频',
- '<p>读取本地音轨，最长 8 分钟，文件不超过 512 MB。立体声混音建议先分离人声。</p>'+
- [1,2,0].map(i=>item(modes[i],['清唱或独奏 · 保留原音', '无需模型 · 可能保留伴奏',Phone.model()?'使用已验证的模型 · 需要更多内存':'下载或导入 Voc_FT 模型'][i],`pick('${kind}',${i})`)).join(''));
+ '<p>选择分析方式，再从手机中选择文件。</p>'+
+ [1,2,0].map(i=>choice(['mic','signal','ai'][i],modes[i],['清唱或独奏，保留原音', '无需模型，适合快速试听',Phone.model()?'已安装模型，适合带伴奏的歌曲':'下载或导入 Voc_FT 模型'][i],`pick('${kind}',${i})`)).join('')+'<p class="privacy">最长 8 分钟 · 单个文件不超过 512 MB</p>');
 }
 function pick(kind,how){
  if(mic)return toast('请先结束录音');
@@ -91,8 +91,8 @@ async function choose(id){
   addons.forEach(x=>x.changed?.());go(0);
   if(asset)URL.revokeObjectURL(asset);
   asset=track.cover?URL.createObjectURL(track.cover):null;
-  $('cover').style.backgroundImage=asset?'url('+asset+')':'';
-  ui('song',song.name);ui('end',time(track.duration));$('seek').max=track.duration;
+  setArt($('cover'));updatePlay();
+  ui('song',titleOf(song));ui('end',time(track.duration));$('seek').max=track.duration;
   stems();openTrack(false);lines=[];await reloadLyrics();draw();
  }catch(e){toast('加载失败 · '+e.message);if(next.id!=='demo')choose('demo')}
 }
@@ -149,7 +149,8 @@ function state(ms,playing,sent=0,reply=epoch){
  for(const x of addons)pos=x.position?.(pos)??pos;
  const changed=run!==playing;
  run=playing;
- if(changed)ui('play',run?'Ⅱ':'▶');
+ if(changed)updatePlay();
+ if(page===1&&(changed||Math.floor(t)!==Math.floor(pos)))miniStatus(pos);
  if(!run){
   playbackClock.reset();
   if(changed||t!==pos){t=pos;draw()}
@@ -178,26 +179,47 @@ function ab(){
  else if(t-a>.35){setLoop(a,t);jump(a)}else toast('终点应晚于起点 0.35 秒以上')
 }
 function params(){resetClock();send('speed',{speed,pitch:stem==='mine'?1:Math.pow(2,shift/12)});ui('speed',speed+'×');draw()}
-function speedPanel(){panel('播放速度',[.5,.75,1,1.25,1.5].map(v=>item(v+'×','保留音高',`speed=${v};params();closeSheet()`,v===speed)).join(''))}
+function speedPanel(){
+ panel('播放速度','<p>调整速度，保留当前音高。</p><div class="rate-row">'+
+  [.5,.75,1,1.25,1.5].map(v=>`<button class="${v===speed?'active':''}" onclick="speed=${v};params();closeSheet()">${v}×</button>`).join('')+'</div>');
+}
 function lyricsPanel(){
- panel('同步歌词',item('导入歌词',track.approx?'当前为纯文本估时':'支持 LRC、SRT 和纯文本',"pick('lyrics',0)")+lines.map(x=>item(x.text,time(x.start/1000),`jump(${x.start/1000});closeSheet()`)).join(''));
+ const active=Ly.activeIndex(lines,t*1000,true);
+ panel('同步歌词',choice('up','导入歌词',track.approx?'当前为纯文本估时':'支持 LRC、SRT 和纯文本',"pick('lyrics',0)")+
+ lines.map((x,i)=>`<button class="lyric-row ${i===active?'active':''}" onclick="jump(${x.start/1000});closeSheet()"><time>${time(x.start/1000)}</time><span>${esc(x.text)}</span></button>`).join(''));
+ const row=$('options').querySelector('.lyric-row.active');
+ if(row)row.scrollIntoView({block:'center'});
 }
 function tools(){
  if(mic)return toast('请先结束录音');
- panel('歌曲工具',item('歌词与定位','点按歌词跳转','lyricsPanel()')+item('播放速度','0.5× – 1.5×','speedPanel()')+item('音域统计','音高分布、调性与转调','stats()')+addons.map(x=>x.tools?.()||'').join('')+
- (song.id==='demo'?'':item('从曲库删除','移除这首歌曲及关联录音','deleteSong()')));
+ const actions=[
+  ['list','同步歌词','lyricsPanel()'],['clock','播放速度','speedPanel()'],['data','音域统计','stats()'],
+  ['tune','升降调','fitPanel()'],['lines','逐句练习','lessons()'],['mic','跟唱复盘','duets()']
+ ];
+ panel('歌曲工具','<div class="tools-grid">'+actions.map(([icon,text,action])=>
+  `<button onclick="${action}">${iconFor(icon)}${text}</button>`).join('')+'</div>'+
+  choice('down','导出音频','保存原曲、分轨或当前演唱','exportsPanel()')+
+  (song.id==='demo'?'':'<button class="danger remove" onclick="deleteSong()">从曲库删除</button>'));
 }
 function deleteSong(){panel('确定删除这首歌？',item('删除','本机分析和关联录音将被删除，原文件不受影响','erase()'))}
-function erase(){const id=song.id;send('pause');for(const x of entries())if(x.id===id||x.parent===id)Phone.remove(x.id);choose('demo')}
+function erase(){const id=song.id;localStorage.removeItem('star:'+id);send('pause');for(const x of entries())if(x.id===id||x.parent===id)Phone.remove(x.id);choose('demo')}
 function stats(){
  const bins=new Map();
  for(const {n,end,start} of track.notes)bins.set(n,(bins.get(n)||0)+end-start);
  const rows=Array.from(bins.keys()).sort((x,y)=>x-y),peak=Math.max(...bins.values());
- panel('音域与分布',rows.length?`<article><strong>${note(rows[0])} – ${note(rows.at(-1))}</strong><p>跨度 ${rows.at(-1)-rows[0]} 个半音 · 最低置信度 ${$('limit').value}%</p></article>`+bars(rows,bins,peak)+keys(): '<p>当前阈值下没有稳定音符</p>'+keys());
+ const main=rows.find(n=>bins.get(n)===peak);
+ const metric=(label,value)=>`<div><small>${label}</small><strong>${value}</strong></div>`;
+ panel('音域与分布',rows.length?`<article class="score-board">
+  ${metric('最低音',note(rows[0]))}${metric('最常唱',note(main))}${metric('最高音',note(rows.at(-1)))}</article>
+  <p class="privacy">原调跨度 ${rows.at(-1)-rows[0]} 个半音 · 最低置信度 ${$('limit').value}%</p>`+
+  keys()+'<h3>各音高时长</h3>'+bars(rows,bins,peak):'<p>当前阈值下没有稳定音符</p>'+keys());
 }
-function bars(rows,bins,peak){return rows.map(n=>`<div class="row"><small style="width:40px">${note(n)}</small><div class="grow"><div class="bar" style="width:${100*bins.get(n)/peak}%"></div></div><small>${bins.get(n).toFixed(1)} s</small></div>`).join('')}
+function bars(rows,bins,peak){
+ return rows.map(n=>`<div class="row pitch-bin"><small>${note(n)}</small><div class="grow">
+  <div class="bar" style="width:${100*bins.get(n)/peak}%"></div></div><small>${bins.get(n).toFixed(1)} s</small></div>`).join('');
+}
 function keys(){return '<h3>调性与转调</h3>'+ (track.keys.map(k=>item(k.name,time(k.start),`jump(${k.start});closeSheet()`)).join('')||'<p>证据不足，未确定调性</p>')}
-$('limit').oninput=e=>{ui('pct',e.target.value+'%');Music.filterBlocks(track,+e.target.value);draw()};
+$('limit').oninput=e=>{ui('pct',e.target.value+'%');e.target.style.setProperty('--level',e.target.value+'%');Music.filterBlocks(track,+e.target.value);draw()};
 $('seek').oninput=e=>jump(+e.target.value);
 $('seek').onpointerdown=()=>drag=true;
 $('seek').onlostpointercapture=()=>{drag=false;pollPlayer()};
@@ -238,7 +260,7 @@ function draw(animated=false){
  const lyric=lines[Ly.activeIndex(lines,t*1000)];
  const html=mic==='range'?'保持长音，再逐个换音':solo?'对着麦克风唱一个长音':lyric?lyric.words.length?lyric.words.map(x=>x.start<=t*1000?'<b>'+esc(x.text)+'</b>':esc(x.text)).join(''):'<b>'+esc(lyric.text)+'</b>':lines.length?'···':'＋ 导入歌词';
  if(mic!=='drill'&&(mic!=='range'||live.length<6)&&$('lyric').innerHTML!==html)$('lyric').innerHTML=html;
- ui('elapsed',time(t));$('seek').value=t;
+ ui('elapsed',time(t));$('seek').value=t;$('seek').style.setProperty('--level',100*t/track.duration+'%');
  }
  const at=solo?span*.86:Math.min(span*.42,now);
  const left=now-at,edge=50,px=(w-edge)/span,X=s=>edge+(s-left)*px;
@@ -323,7 +345,7 @@ function startMic(kind){
 }
 function requestMic(){send('mic',mic==='take'?{song:song.id,start:Math.round(t*1000)}:{})}
 function permission(ok){if(ok&&mic)requestMic();else{micEnd();toast('请在设置中允许麦克风权限')}}
-function micReady(){ui('measure','结束');addons.forEach(x=>x.ready?.(mic))}
+function micReady(){updatePlay();ui('measure','结束');addons.forEach(x=>x.ready?.(mic))}
 function sample(raw){
  if(!mic)return;
  const bytes=atob(raw),len=bytes.length/2;
@@ -335,4 +357,4 @@ function sample(raw){
  addons.forEach(x=>x.sample?.(f));if(!raf)draw();
 }
 function stopMic(){if(mic)send('stop')}
-function micEnd(){const type=mic;mic='';ui('measure','实时测音');addons.forEach(x=>x.end?.(type));draw()}
+function micEnd(){const type=mic;mic='';updatePlay();ui('measure','实时测音');addons.forEach(x=>x.end?.(type));draw()}

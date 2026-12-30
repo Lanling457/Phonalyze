@@ -26,10 +26,10 @@ const showScore=s=>s.score==null?'没有对齐的有效音高':`命中 ${s.score
 function duets(){
  if(mic)return stopMic();
  panel('演唱对比',
-  item('实时跟唱','建议佩戴耳机，录音自动保存在本机','sing()')+
-  item('导入演唱','清唱选干声，带伴奏的录音可先分离',"importPanel('take')")+
-  (take?item('演唱复盘','单句音准、歌词音高谱与延迟校正','review()'):'')+
-  item('导出音频','保存原曲、分轨或当前录音','exportsPanel()')+
+  choice('mic','实时跟唱','建议佩戴耳机，录音自动保存在本机','sing()')+
+  choice('up','导入演唱','清唱选干声，带伴奏的录音可先分离',"importPanel('take')")+
+  (take?choice('data','演唱复盘','单句音准、歌词音高谱与延迟校正','review()'):'')+
+  choice('down','导出音频','保存原曲、分轨或当前录音','exportsPanel()')+
   '<h3>这首歌的录音</h3>'+ (takes().map(x=>item(x.name,new Date(x.at).toLocaleString(),`attach('${x.id}')`,x.id===take?.id)).join('')||'<p>还没有录音</p>'));
 }
 function exportsPanel(){
@@ -68,12 +68,17 @@ async function attach(id,auto=false){
 function review(){
  if(!take)return;
  const total=getScore(Math.max(0,offset()),Math.min(track.duration,offset()+take.duration));
- panel('演唱复盘',`<p>${esc(take.name)} · 第二条曲线为我的演唱</p>
- <article><strong>${total.score==null?'—':total.score+'%'}</strong><p>${showScore(total)}</p><small>命中指两轨都有音高时，偏差在 ±50 音分内的比例。覆盖为原曲有效音高中可对比的比例。</small></article>
- <div class="row"><button class="grow" onclick="listen('mix')">只听原曲</button><button class="grow" onclick="listen('mine')">只听自己</button></div>
- <h3>演唱位置校正 · ${manual} ms</h3><p>人声偏晚时向左调，偏早时向右调。</p>
- <div class="row"><button onclick="delayBy(-100)">−100</button><button onclick="delayBy(-10)">−10</button><button onclick="delayBy(10)">+10</button><button onclick="delayBy(100)">+100</button></div>`+
- item('自动对齐','在当前偏移前后 3 秒内匹配音高走势','alignTake()')+
+ panel('演唱复盘',`<p class="cut">${esc(take.name)} · 紫色曲线为我的演唱</p>
+ <article class="score-board">
+ <div><small>命中率</small><strong>${total.score==null?'—':total.score+'%'}</strong></div>
+ <div><small>有效覆盖</small><strong>${total.coverage}%</strong></div>
+ <div><small>平均误差</small><strong>${total.error==null?'—':total.error+' ct'}</strong></div>
+ </article>
+ <details><summary>怎样看这些数据？</summary><p>两轨都有音高时，偏差在 ±50 音分内视为命中。覆盖表示原曲有效音高中可对比的比例。</p></details>
+ <div class="row listen"><button class="grow" onclick="listen('mix')">${iconFor('play')}只听原曲</button><button class="grow" onclick="listen('mine')">${iconFor('play')}只听自己</button></div>
+ <div class="row"><h3 class="grow">位置校正　<b>${manual} ms</b></h3><button onclick="alignTake()">自动对齐</button></div>
+ <small>人声偏晚向左调，偏早向右调。</small>
+ <div class="row adjust"><button onclick="delayBy(-100)">−100</button><button onclick="delayBy(-10)">−10</button><button onclick="delayBy(10)">+10</button><button onclick="delayBy(100)">+100</button></div>`+
  '<h3>逐句精查</h3>'+phrases().map((p,i)=>[p,i]).filter(([p])=>p.to>offset()&&p.from<offset()+take.duration).map(([p,i])=>item(time(p.from)+'  '+p.text,showScore(getScore(p.from,p.to)),`phrase(${i})`)).join('')+
  item('删除这条录音','仅删除本机副本','removeTake()'));
 }
@@ -126,7 +131,6 @@ function sheetFor(p){
  return '<h3>'+(lines.length?'歌词音高谱':'音符')+'</h3>'+(lines.length&&!p.words.length?'<small>缺少逐字时间，按字数估算</small>':'')+'<div class="chips">'+chips+'</div>';
 }
 addons.push({
- tools:()=>item('跟唱与复盘','录音、音高对比、位置校准','duets()')+item('导出 WAV','保存到系统文件夹','exportsPanel()'),
  imported:x=>{if(x.parent===song.id){localStorage['key'+x.id]=shift;attach(x.id,true)}},
  changed:()=>{take=null},stems:rows=>{if(take)rows.push(['mine','自己'])},
  open:spec=>{
