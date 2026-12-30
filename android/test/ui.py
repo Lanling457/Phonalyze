@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     js("closeSheet();go(0);shift=0;take={...track,id:'sample',name:'测试',mode:0};review()")
     assert js("getScore(0,54).score===100")
     js("delayBy(-100);listen('mine')")
-    assert js("commands.at(-1).id==='sample'&&commands.at(-1).stem==='mix'")
+    assert js("commands.filter(c=>c.cmd==='open').at(-1).id==='sample'&&commands.filter(c=>c.cmd==='open').at(-1).stem==='mix'")
     js("take=null;stem='mix';go(2);quizStart(1);question(quiz.answer);closeSheet();prepareDrill(1,57);startMic('drill');micReady()")
     js("""()=>{for(let i=0;i<178;i++){
         const data=new Int16Array(640);
@@ -43,11 +43,26 @@ with sync_playwright() as pw:
     js("closeSheet();go(3);historyView()")
     assert js("document.querySelectorAll('.trend div').length===1")
     js("closeSheet();go(0)")
-    for w,h in [(320,650),(390,810),(820,390),(1280,800)]:
+    js("go(3)")
+    assert '主题' not in page.locator('#profile').inner_text()
+    js("go(0)")
+    for w,h in [(320,650),(360,780),(390,810),(430,900),(820,390),(1280,800)]:
         page.set_viewport_size({'width':w,'height':h})
-        for i in range(3):
-            js(f'theme({i});resize()')
-            assert js('document.body.scrollWidth<=innerWidth && canvas.clientHeight>=100 && $("meter").scrollWidth<=$("meter").clientWidth'),(w,h,i)
+        js("resize()")
+        assert js('document.body.scrollWidth<=innerWidth && canvas.clientHeight>=100 && $("meter").scrollWidth<=$("meter").clientWidth'),(w,h)
+    js("""()=>{
+        go(0);jump(5);
+        window.painted=[];
+        const render=draw;
+        draw=(animated)=>{if(animated===true)painted.push(t);render(animated)};
+        window.originTest=performance.now();
+        window.source=setInterval(()=>state(5000+performance.now()-originTest,true),110)
+    }""")
+    page.wait_for_timeout(2300)
+    samples=js("clearInterval(source);state(7300,false);painted")
+    print('Animated frames over 2.3s:',len(samples))
+    assert len(samples)>45 and all(b>=a for a,b in zip(samples,samples[1:])),samples[:10]
+    assert abs(js('t')-7.3)<.001
     assert not errors,errors
     browser.close()
-print('Mobile UI, practice scoring and 12 layouts passed')
+print('Mobile UI, practice scoring and 6 layouts passed')

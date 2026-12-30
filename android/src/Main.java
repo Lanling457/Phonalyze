@@ -128,7 +128,7 @@ public class Main extends Activity {
     void command(JSONObject o)throws Exception{
         if(player==null)return;
         switch(o.getString("cmd")){
-        case "state":js("state("+player.pos()+","+player.playing()+")");break;
+        case "state":js("state("+player.pos()+","+player.playing()+","+o.optDouble("sent",0)+","+o.optInt("epoch",0)+")");break;
         case "open":player.open(o.getString("id"),o.getString("stem"),o.getString("title"),o.getInt("ms"),o.getBoolean("run"));break;
         case "play":player.play();break;
         case "pause":player.pause();break;
