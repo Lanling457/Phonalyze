@@ -35,7 +35,7 @@
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note',lyricSource:'both',biliLimit:20};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note',lyricSource:'both',biliLimit:20,autoGenderSplit:false,duetDir:'',duetFidelity:0.2};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -55,14 +55,20 @@
     if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
   }
   applyDisplayPrefs();
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
-  const studio=createStudio({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
+  let gender;
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{gender?.lyricsChanged(song);videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
+  const studio=createStudio({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100,
+    onStemChange:stem=>gender?.onStemChanged(stem),
+    onMdxReady:song=>{if(s.prefs.autoGenderSplit)gender?.startSplit(song,true)}});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
     onChange:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
+  gender=createGenderController({s,studio,lyrics,toast,showDialog,hideMenus,seek,
+    onVoicePartChange:part=>applyVoicePart(part),
+    onDuetUpdated:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh();render()}});
   const onlineFetch=createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
   if($('onlineImport')) $('onlineImport').onclick=()=>onlineFetch.open();
   const metronome=createMetronome(audio,soundContext,toast);
@@ -135,6 +141,7 @@
   function hideMenus() {
     for (const id of ['exports','rates','metroPanel']) $(id).hidden = true;
     for (const id of ['export','speed','metro']) $(id).setAttribute('aria-expanded','false');
+    gender?.closeMenu();
   }
   for (const [id,menu] of [['export','exports'],['speed','rates'],['metro','metroPanel']]) {
     $(id).onclick=()=>{
@@ -252,10 +259,35 @@
   new ResizeObserver(render).observe(plot);
   new ResizeObserver(render).observe(wave);
 
+  function applyVoicePart(part) {
+    const track=s.track;
+    if(!track||s.live)return;
+    const targetFrames=part==='male'&&track.duet?.maleFrames?.length?track.duet.maleFrames
+      :part==='female'&&track.duet?.femaleFrames?.length?track.duet.femaleFrames
+      :(track.baseFrames||track.frames);
+    if(track.frames!==targetFrames){
+      track.frames=targetFrames;
+      prepareSong(track);
+      const specAudio=part==='male'&&track.duet?.maleOut?track.duet.maleOut
+        :part==='female'&&track.duet?.femaleOut?track.duet.femaleOut
+        :(track.voice&&!track.demo?track.voice:track.samples);
+      track.spec=createSpectrogram(specAudio,track.sampleRate);
+      s.camera=null;
+      practice.refresh();
+      pitchSummary();
+      if(!$('insights').hidden) insights.load(track,s.prefs);
+      if(!$('review').hidden||review.isFloatOpen?.()) review.refresh();
+      render();
+    } else if(!$('review').hidden||review.isFloatOpen?.()) {
+      review.refresh();
+    }
+  }
   function useTrack(track,pos=0) {
     studio.storePosition();
     wantsPlay=false;
     audio.pause();
+    track.baseFrames=track.baseFrames||track.frames;
+    track.frames=track.baseFrames;
     studio.monitor.load(track);
     videoSize(false);
     prepareSong(track);
@@ -271,6 +303,7 @@
     audio.currentTime=pos;
     audio.playbackRate=audio.defaultPlaybackRate;
     lyrics.load(track);
+    gender.load(track);
     practice.load(track);
     metronome.load(track);
     overview(false);
@@ -280,9 +313,11 @@
     render();
   }
   function analysisChanged(track){
+    track.baseFrames=track.frames;
     prepareSong(track);
     track.spec=createSpectrogram(track.voice||track.samples,track.sampleRate);
     studio.monitor.load(track);
+    gender.load(track);
     s.camera=null;
     describe();
     if(!$('insights').hidden)insights.load(track,s.prefs);
@@ -779,16 +814,20 @@
     if (ext==='csv') download(Music.csv(s.track,s.prefs),ext);
     if (ext==='mid') download(Music.midiFile(s.track),ext);
     if (ext==='wav') download(Music.wave(s.track.samples,s.track.sampleRate),ext);
-    if (['vocal','backing','stems'].includes(ext)) {
+    if (['vocal','backing','stems','male','female','practice-male','practice-female'].includes(ext)) {
       const track=s.track,button=e.target.closest('button');
       if(!track.voice || button.disabled)return;
+      if(['male','female','practice-male','practice-female'].includes(ext)&&!track.duet?.maleOut)return;
       button.disabled=true;
       try {
         if(ext==='stems'){
           toast('正在打包两个 WAV 音轨…');
           const zip=await Music.stemZip(studio.monitor.wav('vocal'),studio.monitor.wav('backing'),track.demo);
           await download(zip,'分轨.zip',track.name);
-        }else await download(studio.monitor.wav(ext),ext==='backing'?'伴奏.wav':track.demo?'主旋律.wav':'人声.wav');
+        }else{
+          const suffix={backing:'伴奏.wav',vocal:track.demo?'主旋律.wav':'人声.wav',male:'纯男声.wav',female:'纯女声.wav','practice-male':'练男声伴奏(伴奏+女声).wav','practice-female':'练女声伴奏(伴奏+男声).wav'}[ext];
+          await download(studio.monitor.wav(ext),suffix);
+        }
       } catch {toast('无法生成分轨文件，请检查可用内存或分别导出')}
       finally {button.disabled=false}
     }
@@ -893,6 +932,10 @@
       if($('sheetFormat')) $('sheetFormat').value=p.sheetFormat==='jianpu'?'jianpu':'note';
       if($('lyricSourceRow')) $('lyricSourceRow').hidden=!isWinDesktop;
       if($('biliLimitRow')) $('biliLimitRow').hidden=!isWinDesktop;
+      if($('autoGenderSplitRow')) $('autoGenderSplitRow').hidden=!isWinDesktop;
+      if($('duetDirRow')) $('duetDirRow').hidden=!isWinDesktop;
+      if($('autoGenderSplit')) $('autoGenderSplit').checked=!!p.autoGenderSplit;
+      if($('duetDir')) $('duetDir').value=p.duetDir||'';
       if($('lyricSource')) $('lyricSource').value=['netease','lrclib'].includes(p.lyricSource)?p.lyricSource:'both';
       if($('biliLimit')) $('biliLimit').value=String(Number(p.biliLimit)||20);
       if($('uiScaleRow')) $('uiScaleRow').hidden=!window.phonalyzeDesktop;
@@ -929,6 +972,20 @@
         resetExportDir().then(paintExportDir).catch(err=>toast('恢复默认失败 · '+err.message,4500));
       };
     }
+    if(isWinDesktop && $('duetDirRow') && $('duetCheckBtn')){
+      const runDuetCheck=()=>{
+        const noteEl=$('duetStatusNote');
+        if(noteEl) noteEl.textContent='正在检测…';
+        fetch('/engine/duet/check',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({dir:$('duetDir')?.value||''})})
+          .then(r=>r.ok?r.json():null)
+          .then(info=>{
+            if(!info||!document.body.contains(noteEl))return;
+            noteEl.textContent=info.ready?('已就绪 · '+(info.model_name||info.dir)):info.message;
+          }).catch(()=>{if(noteEl)noteEl.textContent='检测失败'});
+      };
+      $('duetCheckBtn').onclick=runDuetCheck;
+      runDuetCheck();
+    }
     if(isWinDesktop && $('mdxDeviceRow') && $('mdxDevice')){
       $('mdxDeviceRow').hidden=false;
       const sel=$('mdxDevice');
@@ -958,6 +1015,8 @@
                sheetFormat:$('sheetFormat')?$('sheetFormat').value:'note',
                lyricSource:$('lyricSource')?$('lyricSource').value:'both',
                biliLimit:$('biliLimit')?+$('biliLimit').value:20,
+               autoGenderSplit:$('autoGenderSplit')?$('autoGenderSplit').checked:false,
+               duetDir:$('duetDir')?$('duetDir').value.trim():'',
                ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&s.prefs.minConfidence>0,
                uiScale:$('uiScale')?$('uiScale').value:'auto',
                fontSize:$('fontSize')?$('fontSize').value:'normal'};

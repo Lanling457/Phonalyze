@@ -80,8 +80,16 @@
       try{
         if(item){
           const {name,duration,original,mode,sampleRate,chroma,frames,hop,voice,elapsed,mdxBackend}=item;
-          tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,chroma,frames,hop,voice,elapsed,mdxBackend,pitchRevision},key);
+          const duet=item.duet?.maleAi&&item.duet?.femaleAi?{
+            maleAi:item.duet.maleAi,femaleAi:item.duet.femaleAi,
+            maleFrames:item.duet.maleFrames,femaleFrames:item.duet.femaleFrames,
+            hop:item.duet.hop,fidelity:item.duet.fidelity,roles:item.duet.roles,
+            modelName:item.duet.modelName,device:item.duet.device,elapsedMs:item.duet.elapsedMs
+          }:null;
+          const duetBytes=duet?(duet.maleAi.byteLength+duet.femaleAi.byteLength):0;
+          const baseFrames=item.baseFrames||frames;
+          tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)+duetBytes});
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,chroma,frames:baseFrames,hop,voice,elapsed,mdxBackend,duet,pitchRevision},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -193,7 +201,7 @@
 
   // Previewing a stem preserves the original media as the master clock, so
   // video, lyrics and seeking continue to use the same timeline.
-  function createMonitor(audio,volume) {
+  function createMonitor(audio,volume,onStemChange) {
     const player=$('stemAudio'), take=$('takeAudio');
     let url=null,track,stem='mix';
     let referenceLevel=1,takeLevel=0;
@@ -229,13 +237,18 @@
     }
     function wav(which) {
       if(which==='vocal')return Music.wave(track.voice,track.sampleRate);
+      if(which==='male'&&track.duet?.maleOut)return Music.wave(track.duet.maleOut,track.sampleRate);
+      if(which==='female'&&track.duet?.femaleOut)return Music.wave(track.duet.femaleOut,track.sampleRate);
       // Subtract the same centered vocal from each channel of the original.
       const l=track.buffer?.getChannelData(0)||track.samples;
       const r=track.buffer?.numberOfChannels===2?track.buffer.getChannelData(1):null;
+      if(which==='practice-male'&&track.duet?.femaleOut)
+        return Music.wave(l,track.sampleRate,r,DuetGender.makeSubtract(track.voice,track.duet.femaleOut));
+      if(which==='practice-female'&&track.duet?.maleOut)
+        return Music.wave(l,track.sampleRate,r,DuetGender.makeSubtract(track.voice,track.duet.maleOut));
       return Music.wave(l,track.sampleRate,r,track.voice);
     }
-    function switchTo(which) {
-      if(which===stem) return;
+    function applyStemAudio(which) {
       player.pause();
       if(url){URL.revokeObjectURL(url);url=null;}
       stem=which;
@@ -246,14 +259,24 @@
       level();
       for(const b of group.children) b.setAttribute('aria-pressed',b.dataset.stem===which);
     }
+    function switchTo(which) {
+      if(which===stem) return;
+      applyStemAudio(which);
+      onStemChange?.(which);
+    }
+    function refreshStem() {
+      if(['male','female','practice-male','practice-female'].includes(stem) && track?.duet?.maleOut) {
+        applyStemAudio(stem);
+      }
+    }
     audio.addEventListener('playing',play);
     for(const type of ['pause','waiting','seeking','ended']) audio.addEventListener(type,()=>player.pause());
     audio.addEventListener('seeked',()=>{sync(true);if(!audio.paused)play()});
     audio.addEventListener('ratechange',()=>{player.playbackRate=audio.playbackRate});
     audio.addEventListener('timeupdate',()=>sync());
     group.onclick=e=>{if(e.target.dataset.stem)switchTo(e.target.dataset.stem)};
-    return {level,mix,switchTo,wav,load(song){
-      switchTo('mix');track=song;
+    return {level,mix,switchTo,refreshStem,currentStem:()=>stem,wav,load(song){
+      applyStemAudio('mix');track=song;
       group.hidden=!song.voice;
       const name=song.demo?'主旋律':'人声';
       group.querySelector('[data-stem=vocal]').textContent=name;
@@ -261,9 +284,9 @@
       for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing],[data-save=stems]')) btn.hidden=!song.voice;
     }};
   }
-  globalThis.createStudio=function({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume}){
+  globalThis.createStudio=function({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume,onStemChange,onMdxReady}){
     const queue=[];
-    const monitor=createMonitor(audio,volume);
+    const monitor=createMonitor(audio,volume,onStemChange);
     const shelf=$('shelf');
     let busy=false,rev=0;
     $('engine').hidden=!native;
@@ -326,6 +349,19 @@
         btn.innerHTML=icon(mark)+'<span>'+modes[id]+'<small>'+explain+'</small></span>'+icon('tick');
         btn.onclick=()=>{if(id==='mdx'&&!modelReady)return offerDownload(); choose(id);$('dialog').close()};
         $('modes').append(btn);
+      }
+      if(native?.platform==='windows'){
+        const extra=document.createElement('div');
+        extra.className='engine-extra';
+        extra.innerHTML='<label><span>AI 分离后自动检测拆分男女声</span><input type="checkbox" id="engineAutoGender"></label><small>开启后，AI 人声分离完成会花约 3 秒检测是否为男女合唱：单人独唱自动跳过，合唱则自动拆分男声 / 女声。</small>';
+        const chk=extra.querySelector('#engineAutoGender');
+        chk.checked=!!s.prefs.autoGenderSplit;
+        chk.onchange=()=>{
+          s.prefs.autoGenderSplit=chk.checked;
+          try{localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))}catch{}
+          toast(chk.checked?'已开启：AI 分离后自动检测拆分男女声':'已关闭自动男女声分离');
+        };
+        $('modes').after(extra);
       }
     };
     async function run(data,method,signal,progress) {
@@ -490,6 +526,7 @@
               Object.assign(preview,info,{saved:song.saved,mdxBackend:song.mdxBackend,analyzing:false});
               analysisChanged(preview);
               if(q.onReady)q.onReady(preview);
+              if(q.mode==='mdx'&&!cached&&s.prefs.autoGenderSplit)onMdxReady?.(preview);
             }
           }else if(q.select||!song.saved){
             ++rev;
@@ -498,6 +535,7 @@
             useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
             if(q.onReady)q.onReady(song);
+            if(q.mode==='mdx'&&!cached&&s.prefs.autoGenderSplit)onMdxReady?.(song);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
           }
@@ -530,7 +568,11 @@
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,decode,enqueue,storePosition,loadExample,choose,isBusy:()=>busy,modelReady:()=>modelReady,
+    async function saveTrack(track){
+      if(!track?.key||!s.prefs.remember||!track.original)return;
+      try{await write(track.key,track);track.saved=true}catch{/* ignore quota */}
+    }
+    return {monitor,run,decode,enqueue,storePosition,saveTrack,loadExample,choose,isBusy:()=>busy,modelReady:()=>modelReady,
       pitchRevision,needsPitchUpdate:song=>!!native&&song.pitchRevision!==pitchRevision&&canReuseStem(song,song.voice)};
   };
 })();

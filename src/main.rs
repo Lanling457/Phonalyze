@@ -9,6 +9,8 @@ fn main() {
 
 #[cfg(any(windows, target_os = "macos"))]
 mod aac;
+#[cfg(windows)]
+mod duet_sep;
 #[cfg(any(windows, target_os = "macos"))]
 mod export;
 #[cfg(windows)]
@@ -78,12 +80,23 @@ mod desktop {
         export_dir: Mutex<Option<PathBuf>>,
         active: Mutex<Option<Arc<Job>>>,
         upload: Mutex<Option<Upload>>,
+        #[cfg(windows)]
+        duet_active: Mutex<Option<Arc<crate::duet_sep::DuetJob>>>,
+        #[cfg(windows)]
+        duet_upload: Mutex<Option<crate::duet_sep::DuetUpload>>,
         exports: Mutex<HashMap<u64, crate::export::ExportFile>>,
     }
 
     impl Shared {
         fn shutdown(&self) {
             let _upload = self.upload.lock().unwrap().take();
+            #[cfg(windows)]
+            {
+                let _duet_upload = self.duet_upload.lock().unwrap().take();
+                if let Some(job) = self.duet_active.lock().unwrap().as_ref() {
+                    job.cancel();
+                }
+            }
             self.exports.lock().unwrap().clear();
             phonalyze::mdx::release_session();
         }
@@ -581,6 +594,160 @@ mod desktop {
                                 Err(e) => reply(resp, 422, plain, e),
                             }
                         });
+                    }
+                    _ => reply(resp, 404, plain, "Not found"),
+                }
+            }
+            #[cfg(windows)]
+            Some("duet") => {
+                let action = parts.get(3).copied();
+                let did = parts
+                    .get(4)
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(0);
+                match (req.method().as_str(), action) {
+                    ("POST", Some("check")) => {
+                        let body = req.into_body();
+                        thread::spawn(move || {
+                            let val: serde_json::Value =
+                                serde_json::from_slice(&body).unwrap_or_default();
+                            let custom = val.get("dir").and_then(|v| v.as_str());
+                            let status = crate::duet_sep::check_env(&home, custom);
+                            let json =
+                                serde_json::to_vec(&status).unwrap_or_else(|_| b"{}".to_vec());
+                            reply(resp, 200, "application/json; charset=utf-8", json);
+                        });
+                    }
+                    ("POST", Some("begin")) => {
+                        let rate = parts
+                            .get(5)
+                            .and_then(|v| v.parse::<u32>().ok())
+                            .unwrap_or(0);
+                        let expected = parts
+                            .get(6)
+                            .and_then(|v| v.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        if did == 0
+                            || !(8000..=96000).contains(&rate)
+                            || expected == 0
+                            || !expected.is_multiple_of(4)
+                            || expected > crate::duet_sep::MAX_DUET_BYTES
+                        {
+                            return reply(resp, 422, plain, "人声分轨参数无效或超出大小限制");
+                        }
+                        if shared.duet_active.lock().unwrap().is_some() {
+                            return reply(resp, 409, plain, "已有男女声分离任务运行中");
+                        }
+                        let mut up = shared.duet_upload.lock().unwrap();
+                        if up.is_some() {
+                            return reply(resp, 409, plain, "已有男女声传输任务进行中");
+                        }
+                        *up = Some(crate::duet_sep::DuetUpload {
+                            id: did,
+                            rate,
+                            expected,
+                            sequence: 0,
+                            bytes: Vec::with_capacity(expected.min(16 * 1024 * 1024)),
+                        });
+                        reply(resp, 200, plain, "ok");
+                    }
+                    ("POST", Some("append")) => {
+                        let seq = parts
+                            .get(5)
+                            .and_then(|v| v.parse::<usize>().ok())
+                            .unwrap_or(usize::MAX);
+                        let data = req.into_body();
+                        let mut up = shared.duet_upload.lock().unwrap();
+                        let Some(state) = up.as_mut() else {
+                            return reply(resp, 422, plain, "男女声分离任务已取消或结束");
+                        };
+                        if state.id != did {
+                            return reply(resp, 409, plain, "男女声分离任务不匹配");
+                        }
+                        if seq != state.sequence
+                            || data.is_empty()
+                            || data.len() > crate::MAX_CHUNK
+                            || state.bytes.len().saturating_add(data.len()) > state.expected
+                        {
+                            let _ = up.take();
+                            return reply(resp, 422, plain, "人声分片传输不完整或超出限制");
+                        }
+                        state.bytes.extend_from_slice(&data);
+                        state.sequence += 1;
+                        reply(resp, 200, plain, "ok");
+                    }
+                    ("POST", Some("run")) => {
+                        let upload = shared.duet_upload.lock().unwrap().take_if(|u| u.id == did);
+                        let Some(upload) = upload else {
+                            return reply(resp, 422, plain, "男女声分离任务未初始化或已取消");
+                        };
+                        if upload.bytes.len() != upload.expected {
+                            return reply(resp, 422, plain, "人声数据尚未传输完成");
+                        }
+                        let body = req.into_body();
+                        let val: serde_json::Value =
+                            serde_json::from_slice(&body).unwrap_or_default();
+                        let auto_check = val
+                            .get("auto_check")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
+                        let custom_dir =
+                            val.get("dir").and_then(|v| v.as_str()).map(str::to_string);
+                        let overlap =
+                            val.get("overlap").and_then(|v| v.as_u64()).unwrap_or(2) as u32;
+                        let job = Arc::new(crate::duet_sep::DuetJob::new(did));
+                        {
+                            let mut active = shared.duet_active.lock().unwrap();
+                            if active.is_some() {
+                                return reply(resp, 409, plain, "已有男女声分离任务运行中");
+                            }
+                            *active = Some(job.clone());
+                        }
+                        let shared_run = shared.clone();
+                        thread::spawn(move || {
+                            let output = crate::duet_sep::run_separation(
+                                &home,
+                                upload,
+                                auto_check,
+                                custom_dir.as_deref(),
+                                overlap,
+                                job,
+                            );
+                            shared_run.duet_active.lock().unwrap().take();
+                            match output {
+                                Ok(data) => reply(resp, 200, "application/octet-stream", data),
+                                Err(e) => reply(resp, 422, plain, e),
+                            }
+                        });
+                    }
+                    ("GET", Some("status")) => {
+                        let snap = shared
+                            .duet_active
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .filter(|j| j.id == did)
+                            .map(|j| j.snapshot())
+                            .unwrap_or_else(|| crate::duet_sep::DuetProgress {
+                                stage: "idle".to_string(),
+                                progress: 0.0,
+                                message: String::new(),
+                            });
+                        let json = serde_json::to_vec(&snap).unwrap_or_else(|_| b"{}".to_vec());
+                        reply(resp, 200, "application/json; charset=utf-8", json);
+                    }
+                    ("POST", Some("cancel")) => {
+                        let _ = shared.duet_upload.lock().unwrap().take_if(|u| u.id == did);
+                        if let Some(job) = shared
+                            .duet_active
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .filter(|j| j.id == did)
+                        {
+                            job.cancel();
+                        }
+                        reply(resp, 200, plain, "ok");
                     }
                     _ => reply(resp, 404, plain, "Not found"),
                 }

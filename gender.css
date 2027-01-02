@@ -1,0 +1,108 @@
+/* Male/female duet separation controls & role editor — strictly theme variables */
+#genderHost { position:relative; display:inline-flex; align-items:center; flex:none }
+#genderBtn {
+  display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px;
+  border-radius:9px; border:1px solid var(--border); background:var(--card);
+  color:var(--secondary); font-size:var(--font-label); font-weight:500;
+  white-space:nowrap; transition:border-color .15s, color .15s, background .15s;
+}
+#genderBtn:hover { color:var(--accent); border-color:var(--line) }
+#genderBtn[aria-expanded=true],
+#genderBtn.active { color:var(--accent-soft); background:var(--selected); border-color:var(--accent); font-weight:600 }
+#genderBtn.busy { color:var(--signal); border-color:var(--signal) }
+#genderBtn svg { width:14px; height:14px; flex:none }
+
+#genderMenu {
+  position:absolute; bottom:calc(100% + 10px); left:0; min-width:256px; max-width:310px;
+  padding:10px; border-radius:12px; border:1px solid var(--border);
+  background:var(--card); box-shadow:0 12px 35px color-mix(in srgb,var(--black) 40%,transparent); z-index:40;
+  display:flex; flex-direction:column; gap:8px;
+}
+#genderMenu[hidden] { display:none }
+.gm-section { display:flex; flex-direction:column; gap:4px }
+.gm-title {
+  font-size:11px; font-weight:600; color:var(--muted);
+  padding:2px 6px; letter-spacing:.04em;
+}
+.gm-opt {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  width:100%; padding:7px 9px; border-radius:8px; border:1px solid transparent;
+  background:transparent; color:var(--fg); font-size:13px; text-align:left;
+}
+.gm-opt small { color:var(--muted); font-size:11px }
+.gm-opt:hover { background:var(--raised) }
+.gm-opt[aria-pressed=true] {
+  background:var(--selected); color:var(--accent-soft); border-color:var(--accent); font-weight:600;
+}
+.gm-seg {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:4px;
+  padding:3px; border-radius:9px; background:var(--bg); border:1px solid var(--border);
+}
+.gm-seg button {
+  padding:5px 4px; border-radius:6px; font-size:12px; color:var(--muted);
+  border:0; background:transparent; white-space:nowrap;
+}
+.gm-seg button:hover { color:var(--fg) }
+.gm-seg button[aria-pressed=true] { background:var(--selected); color:var(--accent-soft); font-weight:600 }
+.gm-divider { height:1px; background:var(--line); margin:2px 0 }
+.gm-actions { display:flex; gap:6px; flex-wrap:wrap }
+.gm-actions button {
+  flex:1; padding:6px 8px; border-radius:8px; font-size:12px;
+  border:1px solid var(--border); background:var(--raised); color:var(--secondary);
+}
+.gm-actions button:hover { color:var(--fg); border-color:var(--line) }
+.gm-actions button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent) }
+.gm-progress { display:flex; flex-direction:column; gap:6px; padding:4px }
+.gm-progress p { margin:0; font-size:12px; color:var(--secondary) }
+.gm-progress progress { width:100% }
+.gm-hint { margin:0; padding:0 6px; font-size:11px; color:var(--muted); line-height:1.45 }
+
+/* Role editor dialog */
+.role-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap }
+.role-head small { color:var(--muted); font-size:12px }
+.role-list {
+  display:flex; flex-direction:column; gap:6px; max-height:360px; overflow:auto;
+  padding-right:4px; margin-bottom:12px;
+}
+.role-row {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:7px 10px; border-radius:9px; border:1px solid var(--border); background:var(--raised);
+}
+.role-meta { display:flex; align-items:center; gap:8px; min-width:0; flex:1 }
+.role-time {
+  font-size:11px; font-variant-numeric:tabular-nums; color:var(--muted);
+  padding:2px 6px; border-radius:5px; background:var(--bg); flex:none; cursor:pointer;
+}
+.role-time:hover { color:var(--accent) }
+.role-text { font-size:13px; color:var(--fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.role-btns { display:inline-flex; gap:3px; flex:none }
+.role-btns button {
+  padding:3px 9px; border-radius:6px; font-size:12px; border:1px solid var(--border);
+  background:var(--card); color:var(--muted);
+}
+.role-btns button:hover { color:var(--fg) }
+.role-btns button[aria-pressed=true] {
+  background:var(--selected); color:var(--accent-soft); border-color:var(--accent); font-weight:600;
+}
+
+/* Engine dialog & Settings additions */
+.engine-extra {
+  margin-top:12px; padding-top:10px; border-top:1px solid var(--line);
+  display:flex; flex-direction:column; gap:6px;
+}
+.engine-extra label {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  font-size:13px; color:var(--fg); cursor:pointer;
+}
+.engine-extra small { color:var(--muted); font-size:11px; line-height:1.45 }
+.duet-dir-pref { flex-direction:column; align-items:stretch; gap:6px }
+.duet-dir-row { display:flex; gap:6px; align-items:center }
+.duet-dir-row input {
+  flex:1; min-width:0; padding:6px 8px; border-radius:7px;
+  border:1px solid var(--border); background:var(--bg); color:var(--fg); font-size:12px;
+}
+.duet-status-note { font-size:11px; color:var(--muted) }
+.rv-part-badge {
+  display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px;
+  font-size:12px; background:var(--selected); color:var(--accent-soft); border:1px solid var(--accent);
+}

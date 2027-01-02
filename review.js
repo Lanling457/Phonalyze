@@ -787,7 +787,29 @@
     const refRange = trackRange(ref);
     const takeRange = dual ? trackRange(take) : null;
     const rawPhrases = segmentPhrases(ref, take, lyricLines, lyricDelayMs, hideCredits);
-    const hasLyrics = rawPhrases.some(p => !p.auto);
+    const activePart = (ref.activeVoicePart === 'male' || ref.activeVoicePart === 'female') ? ref.activeVoicePart : 'all';
+    const duetSegs = Array.isArray(ref.duet?.segments) ? ref.duet.segments : [];
+    const roleForWindow = (start, end) => {
+      if (!duetSegs.length) return 'duet';
+      const mid = (start + end) * 0.5;
+      let best = null, bestOverlap = 0;
+      for (const ds of duetSegs) {
+        const ov = Math.min(end, ds.end) - Math.max(start, ds.start);
+        if (ov > bestOverlap) { bestOverlap = ov; best = ds; }
+        else if (!best && mid >= ds.start && mid <= ds.end) best = ds;
+      }
+      return best?.role || 'duet';
+    };
+    let skippedPartCount = 0;
+    const activePhrases = activePart === 'all' || !duetSegs.length
+      ? rawPhrases
+      : rawPhrases.filter(seg => {
+          const r = roleForWindow(seg.start, seg.end);
+          const skip = (activePart === 'male' && r === 'female') || (activePart === 'female' && r === 'male');
+          if (skip) skippedPartCount++;
+          return !skip;
+        });
+    const hasLyrics = activePhrases.some(p => !p.auto);
 
     let gCount = 0, gHits = 0, gAbsSum = 0, gSharp = 0, gFlat = 0;
     let c25 = 0, c50 = 0, c75 = 0, c100 = 0, cOver = 0;
@@ -797,8 +819,8 @@
     const tagMap = new Map();
     const phrases = [];
 
-    for (let i = 0; i < rawPhrases.length; i++) {
-      const seg = rawPhrases[i];
+    for (let i = 0; i < activePhrases.length; i++) {
+      const seg = activePhrases[i];
       const errors = [];
       const samples = [];
       const tailErrors = [];
@@ -1027,7 +1049,7 @@
       prefs
     });
 
-    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, profile, recommendations, hasLyrics };
+    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, profile, recommendations, hasLyrics, activePart, skippedPartCount };
   }
 
   function toCsv(result) {
@@ -1467,7 +1489,7 @@
       return btn;
     }
 
-    function renderHeader(mode, shift) {
+    function renderHeader(mode, shift, res) {
       const keyControls = mode === 'dual'
         ? `<div class="rv-key">
             <button id="rvKeyDown" title="降 1 个半音">−</button>
@@ -1475,6 +1497,9 @@
             <button id="rvKeyUp" title="升 1 个半音">+</button>
             <button id="rvAutoKey">自动调Key</button>
           </div>`
+        : '';
+      const partBadge = res?.activePart && res.activePart !== 'all'
+        ? `<span class="rv-part-badge">${res.activePart === 'male' ? '男声 + 合唱' : '女声 + 合唱'}${res.skippedPartCount ? ` · 已排除 ${res.skippedPartCount} 句${res.activePart === 'male' ? '女' : '男'}独唱` : ''}</span>`
         : '';
       const exportsHtml = viewTab === 'sheet'
         ? `<button class="btn" id="rvSheetTxt"><i data-i="table"></i>导出 TXT</button>
@@ -1489,6 +1514,7 @@
           <button id="rvTabSheet" role="tab" aria-selected="${viewTab === 'sheet'}">歌词音高谱</button>
         </div>
         <span class="rv-badge ${mode === 'single' ? 'single' : ''}">${mode === 'dual' ? '双轨对比' : '单轨自检'}</span>
+        ${partBadge}
         ${keyControls}
         <span class="rv-spacer"></span>
         <button class="rv-chip rv-float-toggle" id="rvFloatToggle" aria-pressed="${floatOpen}" title="开启或关闭可拖动的跨页签悬浮音高曲线小窗">浮窗曲线</button>
@@ -1564,7 +1590,7 @@
             <button class="btn" id="rvSheetCurve">${floatOpen ? '关闭浮窗曲线' : '打开浮窗曲线'}</button>
           </div>`;
 
-      root.innerHTML = renderHeader(sheet.mode, sheet.shift) + body;
+      root.innerHTML = renderHeader(sheet.mode, sheet.shift, lastResult) + body;
       drawIcons(root);
       bindHeader(lastResult, sheet);
 
@@ -1893,7 +1919,7 @@
         : '';
 
       root.innerHTML = `
-        ${renderHeader(res.mode, res.shift)}
+        ${renderHeader(res.mode, res.shift, res)}
         ${hint}
         <div class="rv-summary">
           <div class="rv-card"><span>${res.mode === 'dual' ? `±${res.tolerance} ct 命中率` : '±25 ct 稳定率'}</span><strong class="${levelClass}">${o ? Math.round(o.match) + '%' : '—'}</strong><small>${o ? '有效时长 ' + o.seconds.toFixed(1) + ' 秒' + (res.mode === 'dual' && res.ignoreOctave ? '（忽略八度）' : '') : '暂无有效重合音高'}</small></div>
@@ -2020,7 +2046,7 @@
       ).join('');
 
       root.innerHTML = `
-        ${renderHeader(res.mode, res.shift)}
+        ${renderHeader(res.mode, res.shift, res)}
         <div class="rv-sheet-tools">
           <button class="rv-chip" id="rvFilterAll" aria-pressed="${filterMode === 'all' && !tagFilter}">全部 (${res.phrases.length})</button>
           <button class="rv-chip" id="rvFilterBad" aria-pressed="${filterMode === 'bad'}">仅看红黄句</button>

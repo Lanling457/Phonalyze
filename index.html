@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="practice.css">
   <link rel="stylesheet" href="review.css">
   <link rel="stylesheet" href="fetch.css">
+  <link rel="stylesheet" href="gender.css">
   <link rel="stylesheet" href="video.css">
   <link rel="stylesheet" href="appearance.css">
   <link rel="stylesheet" href="editions.css">
@@ -35,6 +36,7 @@
   <script defer src="duet.js"></script>
   <script defer src="review.js"></script>
   <script defer src="fetch.js"></script>
+  <script defer src="gender.js"></script>
   <script defer src="tempo.js"></script>
   <script defer src="mp4.js"></script>
   <script defer src="video-scene.js"></script>
@@ -143,6 +145,10 @@
           <button data-save="wav"><i data-i="wave"></i>音频 <small>WAV</small></button>
           <button data-save="vocal"><i data-i="mic"></i><span>人声</span> <small>WAV</small></button>
           <button data-save="backing"><i data-i="music"></i>伴奏 <small>WAV</small></button>
+          <button data-save="male" hidden><i data-i="mic"></i>纯男声 <small>WAV</small></button>
+          <button data-save="female" hidden><i data-i="mic"></i>纯女声 <small>WAV</small></button>
+          <button data-save="practice-male" hidden><i data-i="music"></i>练男声伴奏 <small>WAV</small></button>
+          <button data-save="practice-female" hidden><i data-i="music"></i>练女声伴奏 <small>WAV</small></button>
           <button data-save="stems" title="打包两份独立的 WAV 音轨"><i data-i="stack"></i>全部分轨 <small>ZIP</small></button>
           <button id="exportLocation" hidden title="设置所有导出文件的默认保存目录"><i data-i="library"></i>导出位置…</button>
         </div>
@@ -254,6 +260,10 @@
             <button data-stem="mix" aria-pressed="true">原曲</button>
             <button data-stem="vocal" aria-pressed="false">人声</button>
             <button data-stem="backing" aria-pressed="false">伴奏</button>
+          </div>
+          <div class="popover-host" id="genderHost" hidden>
+            <button id="genderBtn" aria-haspopup="true" aria-expanded="false" title="男女合唱分轨与对唱陪练"><i data-i="stack"></i><span>男女分轨</span><i data-i="chevron"></i></button>
+            <div id="genderMenu" hidden></div>
           </div>
         </div>
         <div class="controls">
@@ -465,6 +475,15 @@
     <label class="pref" id="uiScaleRow" hidden>界面缩放 <select id="uiScale"><option value="auto">自动适配</option><option value="0.75">75%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
     <label class="pref">字体大小 <select id="fontSize"><option value="compact">紧凑</option><option value="normal">标准</option><option value="large">偏大</option><option value="xlarge">特大</option></select></label>
     <label class="pref" id="mdxDeviceRow" hidden>AI 加速设备 <select id="mdxDevice"><option value="-2">自动（独显优先）</option><option value="-1">仅 CPU（兼容模式）</option></select></label>
+    <label class="pref" id="autoGenderSplitRow" hidden>AI 分离后自动检测拆分男女声（独唱跳过）<input type="checkbox" id="autoGenderSplit"></label>
+    <div class="pref duet-dir-pref" id="duetDirRow" hidden>
+      <span>男女声分离引擎目录</span>
+      <div class="duet-dir-row">
+        <input id="duetDir" type="text" placeholder="留空自动检测 G:\Tools\phonalyze-duet-sep">
+        <button type="button" class="btn" id="duetCheckBtn">检测</button>
+      </div>
+      <span class="duet-status-note" id="duetStatusNote">未检测</span>
+    </div>
     <div class="pref export-pref" id="exportDirRow" hidden>
       <div class="export-pref-head">
         <span>导出目录</span>

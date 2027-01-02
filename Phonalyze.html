@@ -1701,6 +1701,117 @@ body:not(.listening) #insights:has(+ #lyricStrip:not([hidden])) {
 
 </style>
   <style>
+/* Male/female duet separation controls & role editor — strictly theme variables */
+#genderHost { position:relative; display:inline-flex; align-items:center; flex:none }
+#genderBtn {
+  display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px;
+  border-radius:9px; border:1px solid var(--border); background:var(--card);
+  color:var(--secondary); font-size:var(--font-label); font-weight:500;
+  white-space:nowrap; transition:border-color .15s, color .15s, background .15s;
+}
+#genderBtn:hover { color:var(--accent); border-color:var(--line) }
+#genderBtn[aria-expanded=true],
+#genderBtn.active { color:var(--accent-soft); background:var(--selected); border-color:var(--accent); font-weight:600 }
+#genderBtn.busy { color:var(--signal); border-color:var(--signal) }
+#genderBtn svg { width:14px; height:14px; flex:none }
+
+#genderMenu {
+  position:absolute; bottom:calc(100% + 10px); left:0; min-width:256px; max-width:310px;
+  padding:10px; border-radius:12px; border:1px solid var(--border);
+  background:var(--card); box-shadow:0 12px 35px color-mix(in srgb,var(--black) 40%,transparent); z-index:40;
+  display:flex; flex-direction:column; gap:8px;
+}
+#genderMenu[hidden] { display:none }
+.gm-section { display:flex; flex-direction:column; gap:4px }
+.gm-title {
+  font-size:11px; font-weight:600; color:var(--muted);
+  padding:2px 6px; letter-spacing:.04em;
+}
+.gm-opt {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  width:100%; padding:7px 9px; border-radius:8px; border:1px solid transparent;
+  background:transparent; color:var(--fg); font-size:13px; text-align:left;
+}
+.gm-opt small { color:var(--muted); font-size:11px }
+.gm-opt:hover { background:var(--raised) }
+.gm-opt[aria-pressed=true] {
+  background:var(--selected); color:var(--accent-soft); border-color:var(--accent); font-weight:600;
+}
+.gm-seg {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:4px;
+  padding:3px; border-radius:9px; background:var(--bg); border:1px solid var(--border);
+}
+.gm-seg button {
+  padding:5px 4px; border-radius:6px; font-size:12px; color:var(--muted);
+  border:0; background:transparent; white-space:nowrap;
+}
+.gm-seg button:hover { color:var(--fg) }
+.gm-seg button[aria-pressed=true] { background:var(--selected); color:var(--accent-soft); font-weight:600 }
+.gm-divider { height:1px; background:var(--line); margin:2px 0 }
+.gm-actions { display:flex; gap:6px; flex-wrap:wrap }
+.gm-actions button {
+  flex:1; padding:6px 8px; border-radius:8px; font-size:12px;
+  border:1px solid var(--border); background:var(--raised); color:var(--secondary);
+}
+.gm-actions button:hover { color:var(--fg); border-color:var(--line) }
+.gm-actions button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent) }
+.gm-progress { display:flex; flex-direction:column; gap:6px; padding:4px }
+.gm-progress p { margin:0; font-size:12px; color:var(--secondary) }
+.gm-progress progress { width:100% }
+.gm-hint { margin:0; padding:0 6px; font-size:11px; color:var(--muted); line-height:1.45 }
+
+/* Role editor dialog */
+.role-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap }
+.role-head small { color:var(--muted); font-size:12px }
+.role-list {
+  display:flex; flex-direction:column; gap:6px; max-height:360px; overflow:auto;
+  padding-right:4px; margin-bottom:12px;
+}
+.role-row {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:7px 10px; border-radius:9px; border:1px solid var(--border); background:var(--raised);
+}
+.role-meta { display:flex; align-items:center; gap:8px; min-width:0; flex:1 }
+.role-time {
+  font-size:11px; font-variant-numeric:tabular-nums; color:var(--muted);
+  padding:2px 6px; border-radius:5px; background:var(--bg); flex:none; cursor:pointer;
+}
+.role-time:hover { color:var(--accent) }
+.role-text { font-size:13px; color:var(--fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.role-btns { display:inline-flex; gap:3px; flex:none }
+.role-btns button {
+  padding:3px 9px; border-radius:6px; font-size:12px; border:1px solid var(--border);
+  background:var(--card); color:var(--muted);
+}
+.role-btns button:hover { color:var(--fg) }
+.role-btns button[aria-pressed=true] {
+  background:var(--selected); color:var(--accent-soft); border-color:var(--accent); font-weight:600;
+}
+
+/* Engine dialog & Settings additions */
+.engine-extra {
+  margin-top:12px; padding-top:10px; border-top:1px solid var(--line);
+  display:flex; flex-direction:column; gap:6px;
+}
+.engine-extra label {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  font-size:13px; color:var(--fg); cursor:pointer;
+}
+.engine-extra small { color:var(--muted); font-size:11px; line-height:1.45 }
+.duet-dir-pref { flex-direction:column; align-items:stretch; gap:6px }
+.duet-dir-row { display:flex; gap:6px; align-items:center }
+.duet-dir-row input {
+  flex:1; min-width:0; padding:6px 8px; border-radius:7px;
+  border:1px solid var(--border); background:var(--bg); color:var(--fg); font-size:12px;
+}
+.duet-status-note { font-size:11px; color:var(--muted) }
+.rv-part-badge {
+  display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px;
+  font-size:12px; background:var(--selected); color:var(--accent-soft); border:1px solid var(--accent);
+}
+
+</style>
+  <style>
 #exports { min-width:218px; max-height:66vh; overflow:auto }
 .video-choice { display:flex; gap:2px; align-items:center; margin-bottom:5px; border-bottom:1px solid color-mix(in srgb,var(--fg) 9%,transparent); padding-bottom:5px }
 #videoQuick,#videoOptions { background:color-mix(in srgb,var(--accent) 9%,transparent); color:var(--accent); height:40px }
@@ -2736,6 +2847,10 @@ body.gallery { --spine:clamp(199px,17vw,263px); display:grid; grid-template-colu
           <button data-save="wav"><i data-i="wave"></i>音频 <small>WAV</small></button>
           <button data-save="vocal"><i data-i="mic"></i><span>人声</span> <small>WAV</small></button>
           <button data-save="backing"><i data-i="music"></i>伴奏 <small>WAV</small></button>
+          <button data-save="male" hidden><i data-i="mic"></i>纯男声 <small>WAV</small></button>
+          <button data-save="female" hidden><i data-i="mic"></i>纯女声 <small>WAV</small></button>
+          <button data-save="practice-male" hidden><i data-i="music"></i>练男声伴奏 <small>WAV</small></button>
+          <button data-save="practice-female" hidden><i data-i="music"></i>练女声伴奏 <small>WAV</small></button>
           <button data-save="stems" title="打包两份独立的 WAV 音轨"><i data-i="stack"></i>全部分轨 <small>ZIP</small></button>
           <button id="exportLocation" hidden title="设置所有导出文件的默认保存目录"><i data-i="library"></i>导出位置…</button>
         </div>
@@ -2847,6 +2962,10 @@ body.gallery { --spine:clamp(199px,17vw,263px); display:grid; grid-template-colu
             <button data-stem="mix" aria-pressed="true">原曲</button>
             <button data-stem="vocal" aria-pressed="false">人声</button>
             <button data-stem="backing" aria-pressed="false">伴奏</button>
+          </div>
+          <div class="popover-host" id="genderHost" hidden>
+            <button id="genderBtn" aria-haspopup="true" aria-expanded="false" title="男女合唱分轨与对唱陪练"><i data-i="stack"></i><span>男女分轨</span><i data-i="chevron"></i></button>
+            <div id="genderMenu" hidden></div>
           </div>
         </div>
         <div class="controls">
@@ -3058,6 +3177,15 @@ body.gallery { --spine:clamp(199px,17vw,263px); display:grid; grid-template-colu
     <label class="pref" id="uiScaleRow" hidden>界面缩放 <select id="uiScale"><option value="auto">自动适配</option><option value="0.75">75%</option><option value="0.85">85%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select></label>
     <label class="pref">字体大小 <select id="fontSize"><option value="compact">紧凑</option><option value="normal">标准</option><option value="large">偏大</option><option value="xlarge">特大</option></select></label>
     <label class="pref" id="mdxDeviceRow" hidden>AI 加速设备 <select id="mdxDevice"><option value="-2">自动（独显优先）</option><option value="-1">仅 CPU（兼容模式）</option></select></label>
+    <label class="pref" id="autoGenderSplitRow" hidden>AI 分离后自动检测拆分男女声（独唱跳过）<input type="checkbox" id="autoGenderSplit"></label>
+    <div class="pref duet-dir-pref" id="duetDirRow" hidden>
+      <span>男女声分离引擎目录</span>
+      <div class="duet-dir-row">
+        <input id="duetDir" type="text" placeholder="留空自动检测 G:\Tools\phonalyze-duet-sep">
+        <button type="button" class="btn" id="duetCheckBtn">检测</button>
+      </div>
+      <span class="duet-status-note" id="duetStatusNote">未检测</span>
+    </div>
     <div class="pref export-pref" id="exportDirRow" hidden>
       <div class="export-pref-head">
         <span>导出目录</span>
@@ -6025,8 +6153,16 @@ initMusic();
       try{
         if(item){
           const {name,duration,original,mode,sampleRate,chroma,frames,hop,voice,elapsed,mdxBackend}=item;
-          tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)});
-          const last=tx.objectStore('recordings').put({original,mode,sampleRate,chroma,frames,hop,voice,elapsed,mdxBackend,pitchRevision},key);
+          const duet=item.duet?.maleAi&&item.duet?.femaleAi?{
+            maleAi:item.duet.maleAi,femaleAi:item.duet.femaleAi,
+            maleFrames:item.duet.maleFrames,femaleFrames:item.duet.femaleFrames,
+            hop:item.duet.hop,fidelity:item.duet.fidelity,roles:item.duet.roles,
+            modelName:item.duet.modelName,device:item.duet.device,elapsedMs:item.duet.elapsedMs
+          }:null;
+          const duetBytes=duet?(duet.maleAi.byteLength+duet.femaleAi.byteLength):0;
+          const baseFrames=item.baseFrames||frames;
+          tx.objectStore('catalog').put({key,name,duration,mode,thumb:item.thumb,stamp:Date.now(),size:original.size+(voice?.byteLength||0)+duetBytes});
+          const last=tx.objectStore('recordings').put({original,mode,sampleRate,chroma,frames:baseFrames,hop,voice,elapsed,mdxBackend,duet,pitchRevision},key);
           // IndexedDB starts committing as soon as this last success handler returns.
           last.onsuccess=()=>{if(!signal?.aborted){detach();onCommit?.()}};
         }else{
@@ -6138,7 +6274,7 @@ initMusic();
 
   // Previewing a stem preserves the original media as the master clock, so
   // video, lyrics and seeking continue to use the same timeline.
-  function createMonitor(audio,volume) {
+  function createMonitor(audio,volume,onStemChange) {
     const player=$('stemAudio'), take=$('takeAudio');
     let url=null,track,stem='mix';
     let referenceLevel=1,takeLevel=0;
@@ -6174,13 +6310,18 @@ initMusic();
     }
     function wav(which) {
       if(which==='vocal')return Music.wave(track.voice,track.sampleRate);
+      if(which==='male'&&track.duet?.maleOut)return Music.wave(track.duet.maleOut,track.sampleRate);
+      if(which==='female'&&track.duet?.femaleOut)return Music.wave(track.duet.femaleOut,track.sampleRate);
       // Subtract the same centered vocal from each channel of the original.
       const l=track.buffer?.getChannelData(0)||track.samples;
       const r=track.buffer?.numberOfChannels===2?track.buffer.getChannelData(1):null;
+      if(which==='practice-male'&&track.duet?.femaleOut)
+        return Music.wave(l,track.sampleRate,r,DuetGender.makeSubtract(track.voice,track.duet.femaleOut));
+      if(which==='practice-female'&&track.duet?.maleOut)
+        return Music.wave(l,track.sampleRate,r,DuetGender.makeSubtract(track.voice,track.duet.maleOut));
       return Music.wave(l,track.sampleRate,r,track.voice);
     }
-    function switchTo(which) {
-      if(which===stem) return;
+    function applyStemAudio(which) {
       player.pause();
       if(url){URL.revokeObjectURL(url);url=null;}
       stem=which;
@@ -6191,14 +6332,24 @@ initMusic();
       level();
       for(const b of group.children) b.setAttribute('aria-pressed',b.dataset.stem===which);
     }
+    function switchTo(which) {
+      if(which===stem) return;
+      applyStemAudio(which);
+      onStemChange?.(which);
+    }
+    function refreshStem() {
+      if(['male','female','practice-male','practice-female'].includes(stem) && track?.duet?.maleOut) {
+        applyStemAudio(stem);
+      }
+    }
     audio.addEventListener('playing',play);
     for(const type of ['pause','waiting','seeking','ended']) audio.addEventListener(type,()=>player.pause());
     audio.addEventListener('seeked',()=>{sync(true);if(!audio.paused)play()});
     audio.addEventListener('ratechange',()=>{player.playbackRate=audio.playbackRate});
     audio.addEventListener('timeupdate',()=>sync());
     group.onclick=e=>{if(e.target.dataset.stem)switchTo(e.target.dataset.stem)};
-    return {level,mix,switchTo,wav,load(song){
-      switchTo('mix');track=song;
+    return {level,mix,switchTo,refreshStem,currentStem:()=>stem,wav,load(song){
+      applyStemAudio('mix');track=song;
       group.hidden=!song.voice;
       const name=song.demo?'主旋律':'人声';
       group.querySelector('[data-stem=vocal]').textContent=name;
@@ -6206,9 +6357,9 @@ initMusic();
       for(const btn of document.querySelectorAll('[data-save=vocal],[data-save=backing],[data-save=stems]')) btn.hidden=!song.voice;
     }};
   }
-  globalThis.createStudio=function({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume}){
+  globalThis.createStudio=function({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume,onStemChange,onMdxReady}){
     const queue=[];
-    const monitor=createMonitor(audio,volume);
+    const monitor=createMonitor(audio,volume,onStemChange);
     const shelf=$('shelf');
     let busy=false,rev=0;
     $('engine').hidden=!native;
@@ -6271,6 +6422,19 @@ initMusic();
         btn.innerHTML=icon(mark)+'<span>'+modes[id]+'<small>'+explain+'</small></span>'+icon('tick');
         btn.onclick=()=>{if(id==='mdx'&&!modelReady)return offerDownload(); choose(id);$('dialog').close()};
         $('modes').append(btn);
+      }
+      if(native?.platform==='windows'){
+        const extra=document.createElement('div');
+        extra.className='engine-extra';
+        extra.innerHTML='<label><span>AI 分离后自动检测拆分男女声</span><input type="checkbox" id="engineAutoGender"></label><small>开启后，AI 人声分离完成会花约 3 秒检测是否为男女合唱：单人独唱自动跳过，合唱则自动拆分男声 / 女声。</small>';
+        const chk=extra.querySelector('#engineAutoGender');
+        chk.checked=!!s.prefs.autoGenderSplit;
+        chk.onchange=()=>{
+          s.prefs.autoGenderSplit=chk.checked;
+          try{localStorage.setItem('phonalyze-prefs',JSON.stringify(s.prefs))}catch{}
+          toast(chk.checked?'已开启：AI 分离后自动检测拆分男女声':'已关闭自动男女声分离');
+        };
+        $('modes').after(extra);
       }
     };
     async function run(data,method,signal,progress) {
@@ -6435,6 +6599,7 @@ initMusic();
               Object.assign(preview,info,{saved:song.saved,mdxBackend:song.mdxBackend,analyzing:false});
               analysisChanged(preview);
               if(q.onReady)q.onReady(preview);
+              if(q.mode==='mdx'&&!cached&&s.prefs.autoGenderSplit)onMdxReady?.(preview);
             }
           }else if(q.select||!song.saved){
             ++rev;
@@ -6443,6 +6608,7 @@ initMusic();
             useTrack(song,Music.clamp(pos,0,song.duration));
             if(q.lyric)await lyrics.importFile(q.lyric);
             if(q.onReady)q.onReady(song);
+            if(q.mode==='mdx'&&!cached&&s.prefs.autoGenderSplit)onMdxReady?.(song);
           }else if(q.lyric) {
             await lyrics.attachFile?.(key,q.lyric);
           }
@@ -6475,7 +6641,11 @@ initMusic();
       }
       refreshQueue();processQueue();
     }
-    return {monitor,run,decode,enqueue,storePosition,loadExample,choose,isBusy:()=>busy,modelReady:()=>modelReady,
+    async function saveTrack(track){
+      if(!track?.key||!s.prefs.remember||!track.original)return;
+      try{await write(track.key,track);track.saved=true}catch{/* ignore quota */}
+    }
+    return {monitor,run,decode,enqueue,storePosition,saveTrack,loadExample,choose,isBusy:()=>busy,modelReady:()=>modelReady,
       pitchRevision,needsPitchUpdate:song=>!!native&&song.pitchRevision!==pitchRevision&&canReuseStem(song,song.voice)};
   };
 })();
@@ -8132,7 +8302,29 @@ initMusic();
     const refRange = trackRange(ref);
     const takeRange = dual ? trackRange(take) : null;
     const rawPhrases = segmentPhrases(ref, take, lyricLines, lyricDelayMs, hideCredits);
-    const hasLyrics = rawPhrases.some(p => !p.auto);
+    const activePart = (ref.activeVoicePart === 'male' || ref.activeVoicePart === 'female') ? ref.activeVoicePart : 'all';
+    const duetSegs = Array.isArray(ref.duet?.segments) ? ref.duet.segments : [];
+    const roleForWindow = (start, end) => {
+      if (!duetSegs.length) return 'duet';
+      const mid = (start + end) * 0.5;
+      let best = null, bestOverlap = 0;
+      for (const ds of duetSegs) {
+        const ov = Math.min(end, ds.end) - Math.max(start, ds.start);
+        if (ov > bestOverlap) { bestOverlap = ov; best = ds; }
+        else if (!best && mid >= ds.start && mid <= ds.end) best = ds;
+      }
+      return best?.role || 'duet';
+    };
+    let skippedPartCount = 0;
+    const activePhrases = activePart === 'all' || !duetSegs.length
+      ? rawPhrases
+      : rawPhrases.filter(seg => {
+          const r = roleForWindow(seg.start, seg.end);
+          const skip = (activePart === 'male' && r === 'female') || (activePart === 'female' && r === 'male');
+          if (skip) skippedPartCount++;
+          return !skip;
+        });
+    const hasLyrics = activePhrases.some(p => !p.auto);
 
     let gCount = 0, gHits = 0, gAbsSum = 0, gSharp = 0, gFlat = 0;
     let c25 = 0, c50 = 0, c75 = 0, c100 = 0, cOver = 0;
@@ -8142,8 +8334,8 @@ initMusic();
     const tagMap = new Map();
     const phrases = [];
 
-    for (let i = 0; i < rawPhrases.length; i++) {
-      const seg = rawPhrases[i];
+    for (let i = 0; i < activePhrases.length; i++) {
+      const seg = activePhrases[i];
       const errors = [];
       const samples = [];
       const tailErrors = [];
@@ -8372,7 +8564,7 @@ initMusic();
       prefs
     });
 
-    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, profile, recommendations, hasLyrics };
+    return { mode: dual ? 'dual' : 'single', shift, tolerance: activeTol, ignoreOctave, overall, refRange, takeRange, phrases, topIssues, tagCounts, profile, recommendations, hasLyrics, activePart, skippedPartCount };
   }
 
   function toCsv(result) {
@@ -8812,7 +9004,7 @@ initMusic();
       return btn;
     }
 
-    function renderHeader(mode, shift) {
+    function renderHeader(mode, shift, res) {
       const keyControls = mode === 'dual'
         ? `<div class="rv-key">
             <button id="rvKeyDown" title="降 1 个半音">−</button>
@@ -8820,6 +9012,9 @@ initMusic();
             <button id="rvKeyUp" title="升 1 个半音">+</button>
             <button id="rvAutoKey">自动调Key</button>
           </div>`
+        : '';
+      const partBadge = res?.activePart && res.activePart !== 'all'
+        ? `<span class="rv-part-badge">${res.activePart === 'male' ? '男声 + 合唱' : '女声 + 合唱'}${res.skippedPartCount ? ` · 已排除 ${res.skippedPartCount} 句${res.activePart === 'male' ? '女' : '男'}独唱` : ''}</span>`
         : '';
       const exportsHtml = viewTab === 'sheet'
         ? `<button class="btn" id="rvSheetTxt"><i data-i="table"></i>导出 TXT</button>
@@ -8834,6 +9029,7 @@ initMusic();
           <button id="rvTabSheet" role="tab" aria-selected="${viewTab === 'sheet'}">歌词音高谱</button>
         </div>
         <span class="rv-badge ${mode === 'single' ? 'single' : ''}">${mode === 'dual' ? '双轨对比' : '单轨自检'}</span>
+        ${partBadge}
         ${keyControls}
         <span class="rv-spacer"></span>
         <button class="rv-chip rv-float-toggle" id="rvFloatToggle" aria-pressed="${floatOpen}" title="开启或关闭可拖动的跨页签悬浮音高曲线小窗">浮窗曲线</button>
@@ -8909,7 +9105,7 @@ initMusic();
             <button class="btn" id="rvSheetCurve">${floatOpen ? '关闭浮窗曲线' : '打开浮窗曲线'}</button>
           </div>`;
 
-      root.innerHTML = renderHeader(sheet.mode, sheet.shift) + body;
+      root.innerHTML = renderHeader(sheet.mode, sheet.shift, lastResult) + body;
       drawIcons(root);
       bindHeader(lastResult, sheet);
 
@@ -9238,7 +9434,7 @@ initMusic();
         : '';
 
       root.innerHTML = `
-        ${renderHeader(res.mode, res.shift)}
+        ${renderHeader(res.mode, res.shift, res)}
         ${hint}
         <div class="rv-summary">
           <div class="rv-card"><span>${res.mode === 'dual' ? `±${res.tolerance} ct 命中率` : '±25 ct 稳定率'}</span><strong class="${levelClass}">${o ? Math.round(o.match) + '%' : '—'}</strong><small>${o ? '有效时长 ' + o.seconds.toFixed(1) + ' 秒' + (res.mode === 'dual' && res.ignoreOctave ? '（忽略八度）' : '') : '暂无有效重合音高'}</small></div>
@@ -9365,7 +9561,7 @@ initMusic();
       ).join('');
 
       root.innerHTML = `
-        ${renderHeader(res.mode, res.shift)}
+        ${renderHeader(res.mode, res.shift, res)}
         <div class="rv-sheet-tools">
           <button class="rv-chip" id="rvFilterAll" aria-pressed="${filterMode === 'all' && !tagFilter}">全部 (${res.phrases.length})</button>
           <button class="rv-chip" id="rvFilterBad" aria-pressed="${filterMode === 'bad'}">仅看红黄句</button>
@@ -9928,6 +10124,701 @@ initMusic();
 
     btn.onclick = open;
     return { open };
+  };
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+
+  function clamp(x, a, b) {
+    return Math.max(a, Math.min(b, x));
+  }
+
+  function rmsDbSlice(arr, startIdx, endIdx) {
+    const a = Math.max(0, startIdx | 0);
+    const b = Math.min(arr.length, endIdx | 0);
+    if (b <= a) return -90;
+    let sum = 0;
+    for (let i = a; i < b; i++) {
+      const v = arr[i];
+      sum += v * v;
+    }
+    return 20 * Math.log10(Math.max(Math.sqrt(sum / (b - a)), 1e-9));
+  }
+
+  function buildSegments(voice, sampleRate, lyricLines = [], lyricDelayMs = 0) {
+    const duration = voice && sampleRate ? voice.length / sampleRate : 0;
+    if (!duration) return [];
+
+    // 1. Prefer lyrics when available
+    if (Array.isArray(lyricLines) && lyricLines.length >= 2) {
+      const filtered = globalThis.Review?.filterLyricLines
+        ? globalThis.Review.filterLyricLines(lyricLines, true).lines
+        : lyricLines;
+      if (filtered.length >= 2) {
+        const segs = [];
+        for (let i = 0; i < filtered.length; i++) {
+          const line = filtered[i];
+          const start = clamp((line.start + lyricDelayMs) / 1000, 0, duration);
+          const rawEnd = Number.isFinite(line.end)
+            ? (line.end + lyricDelayMs) / 1000
+            : (filtered[i + 1] ? (filtered[i + 1].start + lyricDelayMs) / 1000 : duration);
+          const end = clamp(Math.min(rawEnd, start + 18), start, duration);
+          if (end - start < 0.25) continue;
+          segs.push({
+            index: segs.length,
+            start,
+            end,
+            text: String(line.text || '').trim() || `第 ${segs.length + 1} 句`,
+            fromLyrics: true,
+            role: 'duet',
+          });
+        }
+        if (segs.length) return segs;
+      }
+    }
+
+    // 2. Fallback without lyrics: split on vocal silence pauses (>= 0.45s below -44 dB)
+    const hop = Math.max(1, Math.round(sampleRate * 0.05)); // 50 ms blocks
+    const nBlocks = Math.floor(voice.length / hop);
+    const active = new Uint8Array(nBlocks);
+    for (let b = 0; b < nBlocks; b++) {
+      if (rmsDbSlice(voice, b * hop, (b + 1) * hop) > -44) active[b] = 1;
+    }
+    const minGapBlocks = 9; // 0.45s
+    const minPhraseBlocks = 8; // 0.40s
+    const segs = [];
+    let inSeg = false, segStart = 0, gapCount = 0, lastActive = 0;
+    for (let b = 0; b < nBlocks; b++) {
+      if (active[b]) {
+        if (!inSeg) {
+          inSeg = true;
+          segStart = b;
+        }
+        lastActive = b;
+        gapCount = 0;
+      } else if (inSeg) {
+        gapCount++;
+        if (gapCount >= minGapBlocks) {
+          if (lastActive - segStart + 1 >= minPhraseBlocks) {
+            segs.push({
+              index: segs.length,
+              start: (segStart * hop) / sampleRate,
+              end: Math.min(duration, ((lastActive + 1) * hop) / sampleRate),
+              text: `第 ${segs.length + 1} 段`,
+              fromLyrics: false,
+              role: 'duet',
+            });
+          }
+          inSeg = false;
+          gapCount = 0;
+        }
+      }
+    }
+    if (inSeg && lastActive - segStart + 1 >= minPhraseBlocks) {
+      segs.push({
+        index: segs.length,
+        start: (segStart * hop) / sampleRate,
+        end: Math.min(duration, ((lastActive + 1) * hop) / sampleRate),
+        text: `第 ${segs.length + 1} 段`,
+        fromLyrics: false,
+        role: 'duet',
+      });
+    }
+    return segs;
+  }
+
+  function classifySegments(segments, maleAi, femaleAi, sampleRate) {
+    if (!Array.isArray(segments) || !maleAi || !femaleAi || !sampleRate) return [];
+    return segments.map(seg => {
+      const a = Math.round(seg.start * sampleRate);
+      const b = Math.round(seg.end * sampleRate);
+      const maleDb = rmsDbSlice(maleAi, a, b);
+      const femaleDb = rmsDbSlice(femaleAi, a, b);
+      let role = 'duet';
+      // Dual condition: strong ratio (>= 10 dB) AND opposite stem near silence (< -34 dB)
+      if (maleDb > -40 && maleDb - femaleDb >= 10 && femaleDb < -34) role = 'male';
+      else if (femaleDb > -40 && femaleDb - maleDb >= 10 && maleDb < -34) role = 'female';
+      return { ...seg, maleDb: Math.round(maleDb * 10) / 10, femaleDb: Math.round(femaleDb * 10) / 10, role };
+    });
+  }
+
+  function computePresenceEnv(arr, sampleRate, hopSamples) {
+    const nFrames = Math.ceil(arr.length / hopSamples);
+    const env = new Float32Array(nFrames);
+    for (let f = 0; f < nFrames; f++) {
+      const db = rmsDbSlice(arr, f * hopSamples, (f + 1) * hopSamples);
+      // Only active when this voice itself is above -34 dB (smooth ramp -36..-28 dB)
+      env[f] = clamp((db + 36) / 8, 0, 1);
+    }
+    // Gentle 3-frame smoothing (~60ms) to avoid crackle
+    const smooth = new Float32Array(nFrames);
+    for (let f = 0; f < nFrames; f++) {
+      const a = env[Math.max(0, f - 1)];
+      const b = env[f];
+      const c = env[Math.min(nFrames - 1, f + 1)];
+      smooth[f] = (a + 2 * b + c) * 0.25;
+    }
+    return smooth;
+  }
+
+  function remixStems(voice, maleAi, femaleAi, sampleRate, opts = {}) {
+    const n = Math.min(voice.length, maleAi.length, femaleAi.length);
+    const beta = clamp(Number(opts.fidelity ?? 0.2), 0, 0.35);
+    const segments = Array.isArray(opts.segments) ? opts.segments : [];
+    const fadeSamples = Math.max(1, Math.round(sampleRate * 0.045)); // 45ms smooth crossfade
+    const hop = Math.max(1, Math.round(sampleRate * 0.02)); // 20ms presence envelope
+
+    // Role map per sample: 0 = duet (AI), 1 = male solo passthrough, 2 = female solo passthrough
+    const roleAt = new Uint8Array(n);
+    for (const seg of segments) {
+      if (seg.role !== 'male' && seg.role !== 'female') continue;
+      const code = seg.role === 'male' ? 1 : 2;
+      const a = clamp(Math.round(seg.start * sampleRate), 0, n);
+      const b = clamp(Math.round(seg.end * sampleRate), a, n);
+      roleAt.fill(code, a, b);
+    }
+
+    // Self-gated presence envelopes so fidelity restore NEVER leaks opposite voice into silence
+    const mPres = beta > 0 ? computePresenceEnv(maleAi, sampleRate, hop) : null;
+    const fPres = beta > 0 ? computePresenceEnv(femaleAi, sampleRate, hop) : null;
+
+    const maleOut = new Float32Array(n);
+    const femaleOut = new Float32Array(n);
+
+    // Track smoothed weights (wm, wf) with linear ramp over fadeSamples
+    let wm = roleAt[0] === 1 ? 1 : 0;
+    let wf = roleAt[0] === 2 ? 1 : 0;
+    const step = 1 / fadeSamples;
+
+    for (let i = 0; i < n; i++) {
+      const code = roleAt[i];
+      const tm = code === 1 ? 1 : 0;
+      const tf = code === 2 ? 1 : 0;
+      if (wm < tm) wm = Math.min(tm, wm + step);
+      else if (wm > tm) wm = Math.max(tm, wm - step);
+      if (wf < tf) wf = Math.min(tf, wf + step);
+      else if (wf > tf) wf = Math.max(tf, wf - step);
+
+      const wAi = Math.max(0, 1 - wm - wf);
+      const v = voice[i];
+      const ma = maleAi[i];
+      const fa = femaleAi[i];
+
+      let mc = ma;
+      let fc = fa;
+      if (beta > 0 && wAi > 0) {
+        const fi = (i / hop) | 0;
+        const bm = beta * mPres[fi];
+        const bf = beta * fPres[fi];
+        mc = (1 - bm) * ma + bm * v;
+        fc = (1 - bf) * fa + bf * v;
+      }
+
+      const mo = wAi * mc + wm * v;
+      const fo = wAi * fc + wf * v;
+      maleOut[i] = mo > 0.99 ? 0.99 : mo < -0.99 ? -0.99 : mo;
+      femaleOut[i] = fo > 0.99 ? 0.99 : fo < -0.99 ? -0.99 : fo;
+    }
+
+    return { maleOut, femaleOut };
+  }
+
+  function makeSubtract(voice, partnerVocal) {
+    const n = Math.min(voice.length, partnerVocal.length);
+    const sub = new Float32Array(n);
+    for (let i = 0; i < n; i++) sub[i] = voice[i] - partnerVocal[i];
+    return sub;
+  }
+
+  function unpackDuetBinary(buffer) {
+    const view = new DataView(buffer);
+    const headerLen = view.getUint32(0, true);
+    const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerLen)));
+    if (header.status !== 'ok' || !header.is_duet) {
+      return { header, maleAi: null, femaleAi: null };
+    }
+    const offset = 4 + headerLen;
+    const len = header.length;
+    const maleAi = new Float32Array(buffer.slice(offset, offset + len * 4));
+    const femaleAi = new Float32Array(buffer.slice(offset + len * 4, offset + len * 8));
+    return { header, maleAi, femaleAi };
+  }
+
+  const DuetGender = {
+    buildSegments,
+    classifySegments,
+    remixStems,
+    makeSubtract,
+    unpackDuetBinary,
+  };
+  globalThis.DuetGender = DuetGender;
+  if (typeof module !== 'undefined') module.exports = DuetGender;
+
+  if (typeof document === 'undefined') return;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+  const MODE_LABELS = {
+    mix: '男女分轨',
+    vocal: '男女分轨',
+    backing: '男女分轨',
+    male: '纯男声',
+    female: '纯女声',
+    'practice-male': '练男声',
+    'practice-female': '练女声',
+  };
+
+  globalThis.createGenderController = function ({
+    s,
+    studio,
+    lyrics,
+    toast,
+    showDialog,
+    hideMenus,
+    seek,
+    onVoicePartChange,
+    onDuetUpdated,
+  }) {
+    const isWinDesktop = window.phonalyzeDesktop?.platform === 'windows';
+    const host = $('genderHost');
+    const btn = $('genderBtn');
+    const menu = $('genderMenu');
+    let busy = false;
+    let activeJobId = 0;
+    let activeAbort = null;
+    let envCache = null;
+
+    function voicePartForStem(stem) {
+      if (stem === 'male' || stem === 'practice-male') return 'male';
+      if (stem === 'female' || stem === 'practice-female') return 'female';
+      return 'all';
+    }
+
+    function ensureRemixed(track, forceRebuildSegments = false) {
+      if (!track?.duet?.maleAi || !track?.duet?.femaleAi || !track?.voice) return;
+      const d = track.duet;
+      if (forceRebuildSegments || !Array.isArray(d.segments) || !d.segments.length) {
+        const lrc = lyrics?.getLines?.() || [];
+        const delay = lyrics?.getDelay?.() || 0;
+        const raw = buildSegments(track.voice, track.sampleRate, lrc, delay);
+        const classified = classifySegments(raw, d.maleAi, d.femaleAi, track.sampleRate);
+        // Preserve manual overrides if segment count matches
+        if (!forceRebuildSegments && Array.isArray(d.roles) && d.roles.length === classified.length) {
+          classified.forEach((seg, i) => {
+            if (['male', 'female', 'duet'].includes(d.roles[i])) seg.role = d.roles[i];
+          });
+        }
+        d.segments = classified;
+        d.roles = classified.map(x => x.role);
+      }
+      const fidelity = Number.isFinite(d.fidelity) ? d.fidelity : (Number(s.prefs.duetFidelity) || 0.2);
+      d.fidelity = fidelity;
+      const { maleOut, femaleOut } = remixStems(track.voice, d.maleAi, d.femaleAi, track.sampleRate, {
+        fidelity,
+        segments: d.segments,
+      });
+      d.maleOut = maleOut;
+      d.femaleOut = femaleOut;
+    }
+
+    async function checkEnv(force = false) {
+      if (!isWinDesktop) return { ready: false, message: '当前平台暂不支持本地男女声 AI 分离' };
+      if (envCache && !force) return envCache;
+      try {
+        const res = await fetch('/engine/duet/check', {
+          method: 'POST',
+          headers: { 'X-Phonalyze': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dir: s.prefs.duetDir || '' }),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        envCache = await res.json();
+        return envCache;
+      } catch (e) {
+        return { ready: false, message: e.message || '引擎检测失败' };
+      }
+    }
+
+    function updateExportButtons() {
+      const hasDuet = !!s.track?.duet?.maleOut;
+      for (const el of document.querySelectorAll('[data-save=male],[data-save=female],[data-save=practice-male],[data-save=practice-female]')) {
+        el.hidden = !hasDuet;
+      }
+    }
+
+    function updateButton() {
+      if (!host || !btn) return;
+      const track = s.track;
+      const canShow = isWinDesktop && !!track?.voice && !track.demo && !s.live;
+      host.hidden = !canShow;
+      updateExportButtons();
+      if (!canShow) return;
+      const stem = studio.monitor.currentStem();
+      const hasDuet = !!track.duet?.maleAi;
+      const isGenderStem = ['male', 'female', 'practice-male', 'practice-female'].includes(stem);
+      btn.classList.toggle('active', isGenderStem);
+      btn.classList.toggle('busy', busy);
+      const label = busy
+        ? '男女分离中…'
+        : isGenderStem
+          ? MODE_LABELS[stem]
+          : hasDuet
+            ? '男女分轨 ✓'
+            : '男女分轨';
+      btn.querySelector('span').textContent = label;
+    }
+
+    function renderMenu() {
+      if (!menu) return;
+      const track = s.track;
+      if (!track?.voice) {
+        menu.innerHTML = '<p class="gm-hint">请先使用 AI 人声分离处理带伴奏歌曲。</p>';
+        return;
+      }
+      if (busy) {
+        menu.innerHTML = `
+          <div class="gm-progress">
+            <p id="gmProgText">正在分离男女声…</p>
+            <progress id="gmProgBar" max="1" value="0"></progress>
+            <div class="gm-actions"><button type="button" id="gmCancel">取消分离</button></div>
+          </div>`;
+        $('gmCancel').onclick = () => cancelActive();
+        return;
+      }
+      if (!track.duet?.maleAi) {
+        menu.innerHTML = `
+          <div class="gm-section">
+            <div class="gm-title">男女合唱分轨</div>
+            <p class="gm-hint">复用当前纯人声，用本地 BS-RoFormer 拆分男声与女声，解锁「练男声 / 练女声」陪练伴奏与分声部音高复盘。</p>
+            <div class="gm-actions">
+              <button type="button" class="primary" id="gmStart">拆分男女声 (AI)</button>
+            </div>
+            <div class="gm-actions">
+              <button type="button" id="gmAutoStart">先检测是否合唱再拆分</button>
+            </div>
+          </div>`;
+        $('gmStart').onclick = () => { closeMenu(); startSplit(track, false); };
+        $('gmAutoStart').onclick = () => { closeMenu(); startSplit(track, true); };
+        return;
+      }
+
+      const stem = studio.monitor.currentStem();
+      const fid = track.duet.fidelity ?? 0.2;
+      const segs = track.duet.segments || [];
+      const nMale = segs.filter(x => x.role === 'male').length;
+      const nFemale = segs.filter(x => x.role === 'female').length;
+      const nDuet = segs.filter(x => x.role === 'duet').length;
+
+      menu.innerHTML = `
+        <div class="gm-section">
+          <div class="gm-title">试听与参考声部</div>
+          <button type="button" class="gm-opt" data-gstem="mix" aria-pressed="${!['male', 'female', 'practice-male', 'practice-female'].includes(stem)}"><span>合轨原音</span><small>全部音高</small></button>
+          <button type="button" class="gm-opt" data-gstem="male" aria-pressed="${stem === 'male'}"><span>纯男声</span><small>男声音高</small></button>
+          <button type="button" class="gm-opt" data-gstem="female" aria-pressed="${stem === 'female'}"><span>纯女声</span><small>女声音高</small></button>
+          <button type="button" class="gm-opt" data-gstem="practice-male" aria-pressed="${stem === 'practice-male'}"><span>练男声伴奏</span><small>伴奏+女声 · 评男声</small></button>
+          <button type="button" class="gm-opt" data-gstem="practice-female" aria-pressed="${stem === 'practice-female'}"><span>练女声伴奏</span><small>伴奏+男声 · 评女声</small></button>
+        </div>
+        <div class="gm-divider"></div>
+        <div class="gm-section">
+          <div class="gm-title">合唱保真度（实时生效）</div>
+          <div class="gm-seg">
+            <button type="button" data-fid="0.2" aria-pressed="${Math.abs(fid - 0.2) < 0.03}">自然保真</button>
+            <button type="button" data-fid="0.1" aria-pressed="${Math.abs(fid - 0.1) < 0.03}">均衡</button>
+            <button type="button" data-fid="0" aria-pressed="${fid < 0.03}">极致隔离</button>
+          </div>
+        </div>
+        <div class="gm-divider"></div>
+        <p class="gm-hint">声部统计：男独唱 ${nMale} · 女独唱 ${nFemale} · 合唱 ${nDuet}</p>
+        <div class="gm-actions">
+          <button type="button" id="gmRoles">逐句声部标轨…</button>
+          <button type="button" id="gmResplit">重拆</button>
+        </div>`;
+
+      for (const opt of menu.querySelectorAll('[data-gstem]')) {
+        opt.onclick = () => {
+          const next = opt.dataset.gstem;
+          studio.monitor.switchTo(next);
+          closeMenu();
+        };
+      }
+      for (const fb of menu.querySelectorAll('[data-fid]')) {
+        fb.onclick = () => {
+          const val = Number(fb.dataset.fid);
+          track.duet.fidelity = val;
+          s.prefs.duetFidelity = val;
+          try { localStorage.setItem('phonalyze-prefs', JSON.stringify(s.prefs)); } catch {}
+          ensureRemixed(track, false);
+          studio.monitor.refreshStem();
+          studio.saveTrack?.(track);
+          renderMenu();
+          toast('已切换保真度并实时重混', 1800);
+        };
+      }
+      $('gmRoles').onclick = () => { closeMenu(); openRoleDialog(track); };
+      $('gmResplit').onclick = () => { closeMenu(); startSplit(track, false); };
+    }
+
+    function openRoleDialog(track) {
+      if (!track?.duet) return;
+      ensureRemixed(track, false);
+      const segs = track.duet.segments || [];
+      if (!segs.length) return toast('当前歌曲未识别出可分段的乐句');
+
+      const renderRows = () => {
+        const list = $('roleList');
+        if (!list) return;
+        list.innerHTML = segs.map((seg, idx) => `
+          <div class="role-row">
+            <div class="role-meta">
+              <button type="button" class="role-time" data-jump="${seg.start}" title="点击跳转试听">${Music.time(seg.start, false)}</button>
+              <span class="role-text" title="${esc(seg.text)}">${esc(seg.text)}</span>
+            </div>
+            <div class="role-btns" role="group" aria-label="声部角色">
+              <button type="button" data-idx="${idx}" data-role="male" aria-pressed="${seg.role === 'male'}">男</button>
+              <button type="button" data-idx="${idx}" data-role="female" aria-pressed="${seg.role === 'female'}">女</button>
+              <button type="button" data-idx="${idx}" data-role="duet" aria-pressed="${seg.role === 'duet'}">合</button>
+            </div>
+          </div>`).join('');
+
+        for (const tbtn of list.querySelectorAll('[data-jump]')) {
+          tbtn.onclick = () => seek(Number(tbtn.dataset.jump));
+        }
+        for (const rbtn of list.querySelectorAll('[data-role]')) {
+          rbtn.onclick = () => {
+            const idx = Number(rbtn.dataset.idx);
+            const role = rbtn.dataset.role;
+            segs[idx].role = role;
+            track.duet.roles = segs.map(x => x.role);
+            ensureRemixed(track, false);
+            studio.monitor.refreshStem();
+            studio.saveTrack?.(track);
+            onDuetUpdated?.(track);
+            renderRows();
+          };
+        }
+      };
+
+      const sourceHint = segs[0]?.fromLyrics ? '按当前同步歌词分句' : '当前无歌词，已按人声停顿自动分段';
+      showDialog('逐句声部标轨（男 / 女 / 合）', `
+        <div class="role-head">
+          <small>${sourceHint} · 独唱句直通无损原人声，合唱句走 AI 分离</small>
+          <button type="button" class="btn" id="roleAutoReset">恢复自动识别</button>
+        </div>
+        <div class="role-list" id="roleList"></div>
+        <div class="dialog-buttons"><button type="button" class="btn primary" id="roleDone">完成</button></div>`);
+      renderRows();
+      $('roleAutoReset').onclick = () => {
+        ensureRemixed(track, true);
+        studio.monitor.refreshStem();
+        studio.saveTrack?.(track);
+        onDuetUpdated?.(track);
+        openRoleDialog(track);
+        toast('已按最新歌词与能量重新识别声部');
+      };
+      $('roleDone').onclick = () => $('dialog').close();
+    }
+
+    function closeMenu() {
+      if (menu) menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function cancelActive() {
+      if (activeAbort) activeAbort.abort();
+      if (activeJobId) {
+        fetch('/engine/duet/cancel/' + activeJobId, { method: 'POST', headers: { 'X-Phonalyze': '1' } }).catch(() => {});
+      }
+    }
+
+    async function startSplit(track, autoCheck = false) {
+      if (!isWinDesktop || !track?.voice || track.demo) return;
+      if (busy) {
+        if (!autoCheck) toast('已有男女声分离任务运行中');
+        return;
+      }
+      const env = await checkEnv(true);
+      if (!env.ready) {
+        if (!autoCheck) toast(env.message, 5500);
+        return;
+      }
+
+      busy = true;
+      const id = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+      activeJobId = id;
+      const ctl = new AbortController();
+      activeAbort = ctl;
+      updateButton();
+      if (menu && !menu.hidden) renderMenu();
+
+      const progBanner = $('jobs');
+      const showJob = (stageText, p) => {
+        if ($('gmProgText')) $('gmProgText').textContent = stageText;
+        if ($('gmProgBar')) $('gmProgBar').value = p;
+        if (!studio.isBusy() && progBanner) {
+          progBanner.hidden = false;
+          $('jobName').textContent = track.name + ' · 男女分轨';
+          $('jobStage').textContent = stageText + ' ' + Math.round(p * 100) + '%';
+          $('jobProgress').value = p;
+          $('jobCancel').disabled = false;
+        }
+      };
+
+      const prevCancelHandler = $('jobCancel').onclick;
+      if (!studio.isBusy()) $('jobCancel').onclick = () => cancelActive();
+
+      let pollBusy = false, finished = false;
+      const timer = setInterval(async () => {
+        if (pollBusy || finished) return;
+        pollBusy = true;
+        try {
+          const r = await fetch('/engine/duet/status/' + id, { headers: { 'X-Phonalyze': '1' } });
+          if (r.ok) {
+            const st = await r.json();
+            if (!finished && st.message) showJob(st.message, Number(st.progress) || 0);
+          }
+        } catch {}
+        finally { pollBusy = false; }
+      }, 350);
+
+      try {
+        showJob(autoCheck ? '正在传输人声并检测是否为合唱…' : '正在传输纯人声到分离引擎…', 0.01);
+        const voice = track.voice;
+        const totalBytes = voice.byteLength;
+        const begin = await fetch(`/engine/duet/begin/${id}/${track.sampleRate}/${totalBytes}`, {
+          method: 'POST',
+          headers: { 'X-Phonalyze': '1' },
+          signal: ctl.signal,
+        });
+        if (!begin.ok) throw new Error(await begin.text());
+
+        const chunkBytes = 4 * 1024 * 1024;
+        let seq = 0;
+        for (let off = 0; off < totalBytes; off += chunkBytes) {
+          ctl.signal.throwIfAborted();
+          const len = Math.min(chunkBytes, totalBytes - off);
+          const slice = new Uint8Array(voice.buffer, voice.byteOffset + off, len).slice();
+          const up = await fetch(`/engine/duet/append/${id}/${seq++}`, {
+            method: 'POST',
+            headers: { 'X-Phonalyze': '1' },
+            body: slice,
+            signal: ctl.signal,
+          });
+          if (!up.ok) throw new Error(await up.text());
+        }
+
+        const runRes = await fetch('/engine/duet/run/' + id, {
+          method: 'POST',
+          headers: { 'X-Phonalyze': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            auto_check: !!autoCheck,
+            dir: s.prefs.duetDir || '',
+            overlap: 2,
+          }),
+          signal: ctl.signal,
+        });
+        if (!runRes.ok) throw new Error(await runRes.text());
+
+        const body = await runRes.arrayBuffer();
+        const { header, maleAi, femaleAi } = unpackDuetBinary(body);
+        if (header.status === 'skipped') {
+          toast(header.reason || '检测到单人演唱，已自动跳过男女声分离', 4200);
+          return;
+        }
+        if (!maleAi || !femaleAi) throw new Error('男女声分离未返回有效音轨');
+
+        track.duet = {
+          maleAi,
+          femaleAi,
+          maleFrames: header.male_frames || [],
+          femaleFrames: header.female_frames || [],
+          hop: header.hop || track.hop,
+          modelName: header.model_name || '',
+          device: header.device || '',
+          elapsedMs: header.elapsed_ms || 0,
+          fidelity: Number.isFinite(Number(s.prefs.duetFidelity)) ? Number(s.prefs.duetFidelity) : 0.2,
+          segments: null,
+          roles: null,
+        };
+        ensureRemixed(track, true);
+        await studio.saveTrack?.(track);
+        if (s.track === track) {
+          updateButton();
+          onDuetUpdated?.(track);
+        }
+        const sec = ((header.elapsed_ms || 0) / 1000).toFixed(1);
+        toast(`男女声分离完成（${sec}s），可点击「男女分轨」切换纯男声 / 纯女声 / 练男声伴奏`, 5000);
+      } catch (e) {
+        if (ctl.signal.aborted) {
+          toast('已取消男女声分离');
+        } else {
+          console.error(e);
+          toast('男女声分离失败 · ' + (e.message || '未知错误'), 5500);
+        }
+      } finally {
+        finished = true;
+        clearInterval(timer);
+        busy = false;
+        activeJobId = 0;
+        activeAbort = null;
+        if (!studio.isBusy() && progBanner) {
+          progBanner.hidden = true;
+          $('jobCancel').onclick = prevCancelHandler;
+        }
+        updateButton();
+        if (menu && !menu.hidden) renderMenu();
+      }
+    }
+
+    if (btn && menu) {
+      btn.onclick = () => {
+        const show = menu.hidden;
+        hideMenus?.();
+        if (show) renderMenu();
+        menu.hidden = !show;
+        btn.setAttribute('aria-expanded', String(show));
+      };
+    }
+
+    function onStemChanged(stem) {
+      updateButton();
+      const part = voicePartForStem(stem);
+      if (s.track) {
+        s.track.activeVoicePart = part;
+        onVoicePartChange?.(part, stem);
+      }
+    }
+
+    function load(track) {
+      closeMenu();
+      if (track) {
+        track.activeVoicePart = 'all';
+        if (track.duet?.maleAi && !track.duet.maleOut) ensureRemixed(track, false);
+      }
+      updateButton();
+    }
+
+    function lyricsChanged(track) {
+      if (track?.duet?.maleAi) {
+        ensureRemixed(track, true);
+        studio.monitor.refreshStem();
+        onDuetUpdated?.(track);
+      }
+    }
+
+    return {
+      load,
+      closeMenu,
+      updateButton,
+      onStemChanged,
+      lyricsChanged,
+      startSplit,
+      checkEnv,
+      ensureRemixed,
+      isBusy: () => busy,
+    };
   };
 })();
 
@@ -13278,7 +14169,7 @@ function createEditions(s,lyrics,seek){
   document.querySelector('.summary').style.setProperty('--scape','url("data:image/svg+xml,'+encodeURIComponent(cover)+'")');
   const plot = $('plot'), wave = $('waveform'), dialog = $('dialog');
   let context, toastTimeout, raf, currentUrl, wantsPlay=false;
-  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note',lyricSource:'both',biliLimit:20};
+  const defaults = {tuning:440,notation:'sharp',showConfidence:false,smoothing:1,labels:true,energy:false,cutoff:0,minConfidence:0,remember:true,uiScale:'auto',fontSize:'normal',tolerance:50,ignoreOctave:false,autoKeyShift:false,ktvPreset:false,ktvPrev:null,hideLyricCredits:true,sheetFormat:'note',lyricSource:'both',biliLimit:20,autoGenderSplit:false,duetDir:'',duetFidelity:0.2};
   let prefs;
   try { prefs = JSON.parse(localStorage.getItem('phonalyze-prefs')); } catch { /* private browsing */ }
   const s = {
@@ -13298,14 +14189,20 @@ function createEditions(s,lyrics,seek){
     if(window.ipc) window.ipc.postMessage('zoom:'+factor.toFixed(2));
   }
   applyDisplayPrefs();
-  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
-  const studio=createStudio({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100});
+  let gender;
+  const lyrics=createLyrics({seek,getTime:()=>s.t,toast,download,getPrefs:()=>s.prefs,onChange:song=>{gender?.lyricsChanged(song);videoWorkspace.lyricsChanged(song);if(!$('review').hidden||review.isFloatOpen?.())review.refresh()}});
+  const studio=createStudio({s,toast,showDialog,useTrack,analysisChanged,demo,analyze,lyrics,audio,volume:()=>+$('volume').value/100,
+    onStemChange:stem=>gender?.onStemChanged(stem),
+    onMdxReady:song=>{if(s.prefs.autoGenderSplit)gender?.startSplit(song,true)}});
   const insights=createInsights({seek,showPitch});
   const editor=document.querySelector('.editor');
   const practice=createPractice({s,audio,studio,showDialog,toast,seek,play,render,showPitch,soundContext,download,
     onChange:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh()},
     onReview:()=>{videoWorkspace.close();setView('review')}});
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
+  gender=createGenderController({s,studio,lyrics,toast,showDialog,hideMenus,seek,
+    onVoicePartChange:part=>applyVoicePart(part),
+    onDuetUpdated:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh();render()}});
   const onlineFetch=createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
   if($('onlineImport')) $('onlineImport').onclick=()=>onlineFetch.open();
   const metronome=createMetronome(audio,soundContext,toast);
@@ -13378,6 +14275,7 @@ function createEditions(s,lyrics,seek){
   function hideMenus() {
     for (const id of ['exports','rates','metroPanel']) $(id).hidden = true;
     for (const id of ['export','speed','metro']) $(id).setAttribute('aria-expanded','false');
+    gender?.closeMenu();
   }
   for (const [id,menu] of [['export','exports'],['speed','rates'],['metro','metroPanel']]) {
     $(id).onclick=()=>{
@@ -13495,10 +14393,35 @@ function createEditions(s,lyrics,seek){
   new ResizeObserver(render).observe(plot);
   new ResizeObserver(render).observe(wave);
 
+  function applyVoicePart(part) {
+    const track=s.track;
+    if(!track||s.live)return;
+    const targetFrames=part==='male'&&track.duet?.maleFrames?.length?track.duet.maleFrames
+      :part==='female'&&track.duet?.femaleFrames?.length?track.duet.femaleFrames
+      :(track.baseFrames||track.frames);
+    if(track.frames!==targetFrames){
+      track.frames=targetFrames;
+      prepareSong(track);
+      const specAudio=part==='male'&&track.duet?.maleOut?track.duet.maleOut
+        :part==='female'&&track.duet?.femaleOut?track.duet.femaleOut
+        :(track.voice&&!track.demo?track.voice:track.samples);
+      track.spec=createSpectrogram(specAudio,track.sampleRate);
+      s.camera=null;
+      practice.refresh();
+      pitchSummary();
+      if(!$('insights').hidden) insights.load(track,s.prefs);
+      if(!$('review').hidden||review.isFloatOpen?.()) review.refresh();
+      render();
+    } else if(!$('review').hidden||review.isFloatOpen?.()) {
+      review.refresh();
+    }
+  }
   function useTrack(track,pos=0) {
     studio.storePosition();
     wantsPlay=false;
     audio.pause();
+    track.baseFrames=track.baseFrames||track.frames;
+    track.frames=track.baseFrames;
     studio.monitor.load(track);
     videoSize(false);
     prepareSong(track);
@@ -13514,6 +14437,7 @@ function createEditions(s,lyrics,seek){
     audio.currentTime=pos;
     audio.playbackRate=audio.defaultPlaybackRate;
     lyrics.load(track);
+    gender.load(track);
     practice.load(track);
     metronome.load(track);
     overview(false);
@@ -13523,9 +14447,11 @@ function createEditions(s,lyrics,seek){
     render();
   }
   function analysisChanged(track){
+    track.baseFrames=track.frames;
     prepareSong(track);
     track.spec=createSpectrogram(track.voice||track.samples,track.sampleRate);
     studio.monitor.load(track);
+    gender.load(track);
     s.camera=null;
     describe();
     if(!$('insights').hidden)insights.load(track,s.prefs);
@@ -14022,16 +14948,20 @@ function createEditions(s,lyrics,seek){
     if (ext==='csv') download(Music.csv(s.track,s.prefs),ext);
     if (ext==='mid') download(Music.midiFile(s.track),ext);
     if (ext==='wav') download(Music.wave(s.track.samples,s.track.sampleRate),ext);
-    if (['vocal','backing','stems'].includes(ext)) {
+    if (['vocal','backing','stems','male','female','practice-male','practice-female'].includes(ext)) {
       const track=s.track,button=e.target.closest('button');
       if(!track.voice || button.disabled)return;
+      if(['male','female','practice-male','practice-female'].includes(ext)&&!track.duet?.maleOut)return;
       button.disabled=true;
       try {
         if(ext==='stems'){
           toast('正在打包两个 WAV 音轨…');
           const zip=await Music.stemZip(studio.monitor.wav('vocal'),studio.monitor.wav('backing'),track.demo);
           await download(zip,'分轨.zip',track.name);
-        }else await download(studio.monitor.wav(ext),ext==='backing'?'伴奏.wav':track.demo?'主旋律.wav':'人声.wav');
+        }else{
+          const suffix={backing:'伴奏.wav',vocal:track.demo?'主旋律.wav':'人声.wav',male:'纯男声.wav',female:'纯女声.wav','practice-male':'练男声伴奏(伴奏+女声).wav','practice-female':'练女声伴奏(伴奏+男声).wav'}[ext];
+          await download(studio.monitor.wav(ext),suffix);
+        }
       } catch {toast('无法生成分轨文件，请检查可用内存或分别导出')}
       finally {button.disabled=false}
     }
@@ -14136,6 +15066,10 @@ function createEditions(s,lyrics,seek){
       if($('sheetFormat')) $('sheetFormat').value=p.sheetFormat==='jianpu'?'jianpu':'note';
       if($('lyricSourceRow')) $('lyricSourceRow').hidden=!isWinDesktop;
       if($('biliLimitRow')) $('biliLimitRow').hidden=!isWinDesktop;
+      if($('autoGenderSplitRow')) $('autoGenderSplitRow').hidden=!isWinDesktop;
+      if($('duetDirRow')) $('duetDirRow').hidden=!isWinDesktop;
+      if($('autoGenderSplit')) $('autoGenderSplit').checked=!!p.autoGenderSplit;
+      if($('duetDir')) $('duetDir').value=p.duetDir||'';
       if($('lyricSource')) $('lyricSource').value=['netease','lrclib'].includes(p.lyricSource)?p.lyricSource:'both';
       if($('biliLimit')) $('biliLimit').value=String(Number(p.biliLimit)||20);
       if($('uiScaleRow')) $('uiScaleRow').hidden=!window.phonalyzeDesktop;
@@ -14172,6 +15106,20 @@ function createEditions(s,lyrics,seek){
         resetExportDir().then(paintExportDir).catch(err=>toast('恢复默认失败 · '+err.message,4500));
       };
     }
+    if(isWinDesktop && $('duetDirRow') && $('duetCheckBtn')){
+      const runDuetCheck=()=>{
+        const noteEl=$('duetStatusNote');
+        if(noteEl) noteEl.textContent='正在检测…';
+        fetch('/engine/duet/check',{method:'POST',headers:{'X-Phonalyze':'1','Content-Type':'application/json'},body:JSON.stringify({dir:$('duetDir')?.value||''})})
+          .then(r=>r.ok?r.json():null)
+          .then(info=>{
+            if(!info||!document.body.contains(noteEl))return;
+            noteEl.textContent=info.ready?('已就绪 · '+(info.model_name||info.dir)):info.message;
+          }).catch(()=>{if(noteEl)noteEl.textContent='检测失败'});
+      };
+      $('duetCheckBtn').onclick=runDuetCheck;
+      runDuetCheck();
+    }
     if(isWinDesktop && $('mdxDeviceRow') && $('mdxDevice')){
       $('mdxDeviceRow').hidden=false;
       const sel=$('mdxDevice');
@@ -14201,6 +15149,8 @@ function createEditions(s,lyrics,seek){
                sheetFormat:$('sheetFormat')?$('sheetFormat').value:'note',
                lyricSource:$('lyricSource')?$('lyricSource').value:'both',
                biliLimit:$('biliLimit')?+$('biliLimit').value:20,
+               autoGenderSplit:$('autoGenderSplit')?$('autoGenderSplit').checked:false,
+               duetDir:$('duetDir')?$('duetDir').value.trim():'',
                ktvPreset:s.prefs.ktvPreset&&nextCutoff>=80&&s.prefs.minConfidence>0,
                uiScale:$('uiScale')?$('uiScale').value:'auto',
                fontSize:$('fontSize')?$('fontSize').value:'normal'};
