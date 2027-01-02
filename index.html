@@ -250,6 +250,7 @@
     <div id="lyricStrip" hidden></div>
 
     <section class="player" aria-label="播放控制">
+      <div id="duetBar" aria-label="男女合唱声部分轨" hidden></div>
       <div id="seek" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0">
         <canvas id="waveform"></canvas>
       </div>
@@ -261,9 +262,8 @@
             <button data-stem="vocal" aria-pressed="false">人声</button>
             <button data-stem="backing" aria-pressed="false">伴奏</button>
           </div>
-          <div class="popover-host" id="genderHost" hidden>
-            <button id="genderBtn" aria-haspopup="true" aria-expanded="false" title="男女合唱分轨与对唱陪练"><i data-i="stack"></i><span>男女分轨</span><i data-i="chevron"></i></button>
-            <div id="genderMenu" hidden></div>
+          <div id="genderHost" hidden>
+            <button id="genderBtn" title="男女合唱分轨与对唱陪练"><i data-i="stack"></i><span>男女分轨</span></button>
           </div>
         </div>
         <div class="controls">

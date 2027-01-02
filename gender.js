@@ -122,7 +122,6 @@
       // Only active when this voice itself is above -34 dB (smooth ramp -36..-28 dB)
       env[f] = clamp((db + 36) / 8, 0, 1);
     }
-    // Gentle 3-frame smoothing (~60ms) to avoid crackle
     const smooth = new Float32Array(nFrames);
     for (let f = 0; f < nFrames; f++) {
       const a = env[Math.max(0, f - 1)];
@@ -140,7 +139,6 @@
     const fadeSamples = Math.max(1, Math.round(sampleRate * 0.045)); // 45ms smooth crossfade
     const hop = Math.max(1, Math.round(sampleRate * 0.02)); // 20ms presence envelope
 
-    // Role map per sample: 0 = duet (AI), 1 = male solo passthrough, 2 = female solo passthrough
     const roleAt = new Uint8Array(n);
     for (const seg of segments) {
       if (seg.role !== 'male' && seg.role !== 'female') continue;
@@ -150,14 +148,12 @@
       roleAt.fill(code, a, b);
     }
 
-    // Self-gated presence envelopes so fidelity restore NEVER leaks opposite voice into silence
     const mPres = beta > 0 ? computePresenceEnv(maleAi, sampleRate, hop) : null;
     const fPres = beta > 0 ? computePresenceEnv(femaleAi, sampleRate, hop) : null;
 
     const maleOut = new Float32Array(n);
     const femaleOut = new Float32Array(n);
 
-    // Track smoothed weights (wm, wf) with linear ramp over fadeSamples
     let wm = roleAt[0] === 1 ? 1 : 0;
     let wf = roleAt[0] === 2 ? 1 : 0;
     const step = 1 / fadeSamples;
@@ -216,12 +212,20 @@
     return { header, maleAi, femaleAi };
   }
 
+  function alignMonoLength(samples, targetLen) {
+    if (samples.length === targetLen) return samples;
+    const out = new Float32Array(targetLen);
+    out.set(samples.subarray(0, Math.min(samples.length, targetLen)));
+    return out;
+  }
+
   const DuetGender = {
     buildSegments,
     classifySegments,
     remixStems,
     makeSubtract,
     unpackDuetBinary,
+    alignMonoLength,
   };
   globalThis.DuetGender = DuetGender;
   if (typeof module !== 'undefined') module.exports = DuetGender;
@@ -230,16 +234,6 @@
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-
-  const MODE_LABELS = {
-    mix: '男女分轨',
-    vocal: '男女分轨',
-    backing: '男女分轨',
-    male: '纯男声',
-    female: '纯女声',
-    'practice-male': '练男声',
-    'practice-female': '练女声',
-  };
 
   globalThis.createGenderController = function ({
     s,
@@ -255,7 +249,7 @@
     const isWinDesktop = window.phonalyzeDesktop?.platform === 'windows';
     const host = $('genderHost');
     const btn = $('genderBtn');
-    const menu = $('genderMenu');
+    const bar = $('duetBar');
     let busy = false;
     let activeJobId = 0;
     let activeAbort = null;
@@ -275,7 +269,6 @@
         const delay = lyrics?.getDelay?.() || 0;
         const raw = buildSegments(track.voice, track.sampleRate, lrc, delay);
         const classified = classifySegments(raw, d.maleAi, d.femaleAi, track.sampleRate);
-        // Preserve manual overrides if segment count matches
         if (!forceRebuildSegments && Array.isArray(d.roles) && d.roles.length === classified.length) {
           classified.forEach((seg, i) => {
             if (['male', 'female', 'duet'].includes(d.roles[i])) seg.role = d.roles[i];
@@ -318,61 +311,12 @@
       }
     }
 
-    function updateButton() {
-      if (!host || !btn) return;
+    function renderBar() {
+      if (!bar) return;
       const track = s.track;
-      const canShow = isWinDesktop && !!track?.voice && !track.demo && !s.live;
-      host.hidden = !canShow;
-      updateExportButtons();
-      if (!canShow) return;
-      const stem = studio.monitor.currentStem();
-      const hasDuet = !!track.duet?.maleAi;
-      const isGenderStem = ['male', 'female', 'practice-male', 'practice-female'].includes(stem);
-      btn.classList.toggle('active', isGenderStem);
-      btn.classList.toggle('busy', busy);
-      const label = busy
-        ? '男女分离中…'
-        : isGenderStem
-          ? MODE_LABELS[stem]
-          : hasDuet
-            ? '男女分轨 ✓'
-            : '男女分轨';
-      btn.querySelector('span').textContent = label;
-    }
-
-    function renderMenu() {
-      if (!menu) return;
-      const track = s.track;
-      if (!track?.voice) {
-        menu.innerHTML = '<p class="gm-hint">请先使用 AI 人声分离处理带伴奏歌曲。</p>';
-        return;
-      }
-      if (busy) {
-        menu.innerHTML = `
-          <div class="gm-progress">
-            <p id="gmProgText">正在分离男女声…</p>
-            <progress id="gmProgBar" max="1" value="0"></progress>
-            <div class="gm-actions"><button type="button" id="gmCancel">取消分离</button></div>
-          </div>`;
-        $('gmCancel').onclick = () => cancelActive();
-        return;
-      }
-      if (!track.duet?.maleAi) {
-        menu.innerHTML = `
-          <div class="gm-section">
-            <div class="gm-title">男女合唱分轨</div>
-            <p class="gm-hint">复用当前纯人声，用本地 BS-RoFormer 拆分男声与女声，解锁「练男声 / 练女声」陪练伴奏与分声部音高复盘。</p>
-            <div class="gm-actions">
-              <button type="button" class="primary" id="gmStart">拆分男女声 (AI)</button>
-            </div>
-            <div class="gm-actions">
-              <button type="button" id="gmAutoStart">先检测是否合唱再拆分</button>
-            </div>
-          </div>`;
-        $('gmStart').onclick = () => { closeMenu(); startSplit(track, false); };
-        $('gmAutoStart').onclick = () => { closeMenu(); startSplit(track, true); };
-        return;
-      }
+      const hasDuet = !!track?.voice && !track.demo && !s.live && !!track?.duet?.maleAi;
+      bar.hidden = !hasDuet;
+      if (!hasDuet) return;
 
       const stem = studio.monitor.currentStem();
       const fid = track.duet.fidelity ?? 0.2;
@@ -381,39 +325,37 @@
       const nFemale = segs.filter(x => x.role === 'female').length;
       const nDuet = segs.filter(x => x.role === 'duet').length;
 
-      menu.innerHTML = `
-        <div class="gm-section">
-          <div class="gm-title">试听与参考声部</div>
-          <button type="button" class="gm-opt" data-gstem="mix" aria-pressed="${!['male', 'female', 'practice-male', 'practice-female'].includes(stem)}"><span>合轨原音</span><small>全部音高</small></button>
-          <button type="button" class="gm-opt" data-gstem="male" aria-pressed="${stem === 'male'}"><span>纯男声</span><small>男声音高</small></button>
-          <button type="button" class="gm-opt" data-gstem="female" aria-pressed="${stem === 'female'}"><span>纯女声</span><small>女声音高</small></button>
-          <button type="button" class="gm-opt" data-gstem="practice-male" aria-pressed="${stem === 'practice-male'}"><span>练男声伴奏</span><small>伴奏+女声 · 评男声</small></button>
-          <button type="button" class="gm-opt" data-gstem="practice-female" aria-pressed="${stem === 'practice-female'}"><span>练女声伴奏</span><small>伴奏+男声 · 评女声</small></button>
-        </div>
-        <div class="gm-divider"></div>
-        <div class="gm-section">
-          <div class="gm-title">合唱保真度（实时生效）</div>
-          <div class="gm-seg">
-            <button type="button" data-fid="0.2" aria-pressed="${Math.abs(fid - 0.2) < 0.03}">自然保真</button>
-            <button type="button" data-fid="0.1" aria-pressed="${Math.abs(fid - 0.1) < 0.03}">均衡</button>
-            <button type="button" data-fid="0" aria-pressed="${fid < 0.03}">极致隔离</button>
+      bar.innerHTML = `
+        <div class="db-group">
+          <span class="db-label">男女声部</span>
+          <div class="db-pills" role="group" aria-label="男女分轨试听">
+            <button type="button" data-gstem="male" aria-pressed="${stem === 'male'}" title="试听纯男声并切到男声音高曲线">纯男声</button>
+            <button type="button" data-gstem="female" aria-pressed="${stem === 'female'}" title="试听纯女声并切到女声音高曲线">纯女声</button>
+            <button type="button" data-gstem="practice-male" aria-pressed="${stem === 'practice-male'}" title="播放伴奏+女声，画布和复盘仅评估男声与合唱">练男声</button>
+            <button type="button" data-gstem="practice-female" aria-pressed="${stem === 'practice-female'}" title="播放伴奏+男声，画布和复盘仅评估女声与合唱">练女声</button>
           </div>
         </div>
-        <div class="gm-divider"></div>
-        <p class="gm-hint">声部统计：男独唱 ${nMale} · 女独唱 ${nFemale} · 合唱 ${nDuet}</p>
-        <div class="gm-actions">
-          <button type="button" id="gmRoles">逐句声部标轨…</button>
-          <button type="button" id="gmResplit">重拆</button>
+        <div class="db-group">
+          <span class="db-label">合唱保真</span>
+          <div class="db-pills" role="group" aria-label="合唱保真度">
+            <button type="button" data-fid="0.2" aria-pressed="${Math.abs(fid - 0.2) < 0.03}" title="自然饱满，背景留极轻对声部">保真 20%</button>
+            <button type="button" data-fid="0.1" aria-pressed="${Math.abs(fid - 0.1) < 0.03}" title="均衡隔离与音色厚度">均衡 10%</button>
+            <button type="button" data-fid="0" aria-pressed="${fid < 0.03}" title="纯 AI 极致隔离">隔离 0%</button>
+          </div>
+        </div>
+        <div class="db-group">
+          <button type="button" class="db-btn" id="dbRoles" title="按歌词或乐句查看并修改男/女/合声部">逐句标轨 <small>${nMale}/${nFemale}/${nDuet}</small></button>
+          <button type="button" class="db-btn" id="dbManage" title="重新拆分、导入现成男/女声 WAV 或清除分轨">管理…</button>
         </div>`;
 
-      for (const opt of menu.querySelectorAll('[data-gstem]')) {
-        opt.onclick = () => {
-          const next = opt.dataset.gstem;
-          studio.monitor.switchTo(next);
-          closeMenu();
+      for (const b of bar.querySelectorAll('[data-gstem]')) {
+        b.onclick = () => {
+          const target = b.dataset.gstem;
+          // Clicking an already-selected duet stem returns cleanly to 原曲 (mix)
+          studio.monitor.switchTo(stem === target ? 'mix' : target);
         };
       }
-      for (const fb of menu.querySelectorAll('[data-fid]')) {
+      for (const fb of bar.querySelectorAll('[data-fid]')) {
         fb.onclick = () => {
           const val = Number(fb.dataset.fid);
           track.duet.fidelity = val;
@@ -422,12 +364,200 @@
           ensureRemixed(track, false);
           studio.monitor.refreshStem();
           studio.saveTrack?.(track);
-          renderMenu();
-          toast('已切换保真度并实时重混', 1800);
+          renderBar();
+          toast('已切换合唱保真度并实时重混', 1800);
         };
       }
-      $('gmRoles').onclick = () => { closeMenu(); openRoleDialog(track); };
-      $('gmResplit').onclick = () => { closeMenu(); startSplit(track, false); };
+      $('dbRoles').onclick = () => openRoleDialog(track);
+      $('dbManage').onclick = () => openSetupDialog(track);
+    }
+
+    function updateButton() {
+      const track = s.track;
+      const eligible = !!track?.voice && !track.demo && !s.live;
+      const hasDuet = eligible && !!track.duet?.maleAi;
+      // Show compact trigger beside #stems only BEFORE split (or while splitting); once split, #duetBar takes over!
+      if (host && btn) {
+        host.hidden = !eligible || (hasDuet && !busy);
+        btn.classList.toggle('busy', busy);
+        btn.querySelector('span').textContent = busy ? '男女分离中…' : '男女分轨';
+      }
+      updateExportButtons();
+      renderBar();
+    }
+
+    async function decodeStemToTrackRate(file, targetRate, targetLen) {
+      const bytes = await file.arrayBuffer();
+      const ctx = new OfflineAudioContext(1, 1, targetRate);
+      const buf = await ctx.decodeAudioData(bytes);
+      // Resample if sampleRate differs
+      let outBuf = buf;
+      if (buf.sampleRate !== targetRate) {
+        const resampledLen = Math.max(1, Math.round(buf.duration * targetRate));
+        const off = new OfflineAudioContext(1, resampledLen, targetRate);
+        const src = off.createBufferSource();
+        src.buffer = buf;
+        src.connect(off.destination);
+        src.start(0);
+        outBuf = await off.startRendering();
+      }
+      const ch = outBuf.numberOfChannels;
+      const mono = new Float32Array(outBuf.length);
+      for (let c = 0; c < ch; c++) {
+        const data = outBuf.getChannelData(c);
+        for (let i = 0; i < mono.length; i++) mono[i] += data[i] / ch;
+      }
+      return alignMonoLength(mono, targetLen);
+    }
+
+    async function importExistingStems(track, maleFile, femaleFile) {
+      if (!track?.voice || !maleFile || !femaleFile) return;
+      if (busy || studio.isBusy()) return toast('请等待当前分析任务完成');
+      busy = true;
+      updateButton();
+      const ctl = new AbortController();
+      activeAbort = ctl;
+
+      showDialog('正在载入男 / 女声分轨', `
+        <div class="duet-prog">
+          <p id="duetImpText">正在解码男声与女声音频…</p>
+          <progress id="duetImpBar" max="1" value="0.1"></progress>
+        </div>
+        <div class="dialog-buttons"><button type="button" class="btn" id="duetImpCancel">取消</button></div>`);
+      $('duetImpCancel').onclick = () => { ctl.abort(); $('dialog').close(); };
+
+      try {
+        const sr = track.sampleRate;
+        const len = track.voice.length;
+        const [maleAi, femaleAi] = await Promise.all([
+          decodeStemToTrackRate(maleFile, sr, len),
+          decodeStemToTrackRate(femaleFile, sr, len),
+        ]);
+        ctl.signal.throwIfAborted();
+
+        if ($('duetImpText')) $('duetImpText').textContent = '正在提取男声音高曲线…';
+        if ($('duetImpBar')) $('duetImpBar').value = 0.35;
+        const maleInfo = await studio.run({ samples: maleAi, sampleRate: sr }, 'dry', ctl.signal, p => {
+          if ($('duetImpBar')) $('duetImpBar').value = 0.35 + p * 0.3;
+        });
+        ctl.signal.throwIfAborted();
+
+        if ($('duetImpText')) $('duetImpText').textContent = '正在提取女声音高曲线…';
+        if ($('duetImpBar')) $('duetImpBar').value = 0.65;
+        const femaleInfo = await studio.run({ samples: femaleAi, sampleRate: sr }, 'dry', ctl.signal, p => {
+          if ($('duetImpBar')) $('duetImpBar').value = 0.65 + p * 0.3;
+        });
+        ctl.signal.throwIfAborted();
+
+        track.duet = {
+          maleAi,
+          femaleAi,
+          maleFrames: maleInfo.frames || [],
+          femaleFrames: femaleInfo.frames || [],
+          hop: maleInfo.hop || track.hop,
+          modelName: '外部导入 WAV',
+          device: 'import',
+          elapsedMs: 0,
+          fidelity: Number.isFinite(Number(s.prefs.duetFidelity)) ? Number(s.prefs.duetFidelity) : 0.2,
+          segments: null,
+          roles: null,
+        };
+        ensureRemixed(track, true);
+        await studio.saveTrack?.(track);
+        if ($('dialog').open) $('dialog').close();
+        if (s.track === track) {
+          updateButton();
+          onDuetUpdated?.(track);
+        }
+        toast('已载入现成男 / 女声分轨并提取音高，可直接在下方声部栏切换试听', 4500);
+      } catch (e) {
+        if (!ctl.signal.aborted) {
+          console.error(e);
+          toast('导入男 / 女声失败 · ' + (e.message || '请确认音频格式正确'), 5500);
+        }
+        if ($('dialog').open) $('dialog').close();
+      } finally {
+        busy = false;
+        activeAbort = null;
+        updateButton();
+      }
+    }
+
+    function openSetupDialog(track) {
+      if (!track?.voice) return;
+      if (busy) {
+        showDialog('男女声分离进行中', `
+          <div class="duet-prog">
+            <p id="gmProgText">正在分离男女声…</p>
+            <progress id="gmProgBar" max="1" value="0"></progress>
+          </div>
+          <div class="dialog-buttons"><button type="button" class="btn" id="gmCancel">取消分离</button></div>`);
+        $('gmCancel').onclick = () => { cancelActive(); $('dialog').close(); };
+        return;
+      }
+
+      const hasDuet = !!track.duet?.maleAi;
+      let pickedMale = null, pickedFemale = null;
+
+      showDialog(hasDuet ? '管理男女声分轨' : '男女合唱分轨', `
+        <div class="duet-choices">
+          ${isWinDesktop ? `
+            <button type="button" class="duet-choice primary" id="dcRunAi">
+              <span><b>${hasDuet ? '重新 AI 拆分男女声' : 'AI 拆分男女声（本地 GPU）'}</b><small>复用当前纯人声，使用 BS-RoFormer 拆出男声与女声并提取双轨音高</small></span>
+            </button>
+            <button type="button" class="duet-choice" id="dcRunProbe">
+              <span><b>先 3 秒检测是否合唱再拆分</b><small>单人独唱自动跳过，确认是男女合唱再跑完整分离</small></span>
+            </button>` : ''}
+        </div>
+        <div class="duet-import-box">
+          <div class="db-label">直接载入现成男 / 女声 WAV（免重跑 AI，快速测 UI）</div>
+          <div class="duet-file-row">
+            <button type="button" class="btn" id="pickMaleWav">选择男声 WAV…</button>
+            <span id="maleWavName">未选择</span>
+          </div>
+          <div class="duet-file-row">
+            <button type="button" class="btn" id="pickFemaleWav">选择女声 WAV…</button>
+            <span id="femaleWavName">未选择</span>
+          </div>
+          <div class="dialog-buttons">
+            <button type="button" class="btn primary" id="confirmImportWav" disabled>载入这两轨</button>
+          </div>
+          <input type="file" id="maleWavInput" accept="audio/*,.wav,.mp3,.flac,.m4a" hidden>
+          <input type="file" id="femaleWavInput" accept="audio/*,.wav,.mp3,.flac,.m4a" hidden>
+        </div>
+        <div class="dialog-buttons">
+          ${hasDuet ? '<button type="button" class="btn" id="dcClear">清除分轨</button>' : ''}
+          <button type="button" class="btn" id="dcClose">关闭</button>
+        </div>`);
+
+      if ($('dcRunAi')) $('dcRunAi').onclick = () => { $('dialog').close(); startSplit(track, false); };
+      if ($('dcRunProbe')) $('dcRunProbe').onclick = () => { $('dialog').close(); startSplit(track, true); };
+      const refreshReady = () => { $('confirmImportWav').disabled = !(pickedMale && pickedFemale); };
+      $('pickMaleWav').onclick = () => $('maleWavInput').click();
+      $('pickFemaleWav').onclick = () => $('femaleWavInput').click();
+      $('maleWavInput').onchange = e => {
+        pickedMale = e.target.files?.[0] || null;
+        $('maleWavName').textContent = pickedMale ? pickedMale.name : '未选择';
+        refreshReady();
+      };
+      $('femaleWavInput').onchange = e => {
+        pickedFemale = e.target.files?.[0] || null;
+        $('femaleWavName').textContent = pickedFemale ? pickedFemale.name : '未选择';
+        refreshReady();
+      };
+      $('confirmImportWav').onclick = () => importExistingStems(track, pickedMale, pickedFemale);
+      if ($('dcClear')) {
+        $('dcClear').onclick = async () => {
+          track.duet = null;
+          studio.monitor.switchTo('mix');
+          await studio.saveTrack?.(track);
+          $('dialog').close();
+          updateButton();
+          onDuetUpdated?.(track);
+          toast('已清除当前歌曲的男女声分轨');
+        };
+      }
+      $('dcClose').onclick = () => $('dialog').close();
     }
 
     function openRoleDialog(track) {
@@ -464,6 +594,7 @@
             ensureRemixed(track, false);
             studio.monitor.refreshStem();
             studio.saveTrack?.(track);
+            renderBar();
             onDuetUpdated?.(track);
             renderRows();
           };
@@ -483,6 +614,7 @@
         ensureRemixed(track, true);
         studio.monitor.refreshStem();
         studio.saveTrack?.(track);
+        renderBar();
         onDuetUpdated?.(track);
         openRoleDialog(track);
         toast('已按最新歌词与能量重新识别声部');
@@ -490,10 +622,7 @@
       $('roleDone').onclick = () => $('dialog').close();
     }
 
-    function closeMenu() {
-      if (menu) menu.hidden = true;
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-    }
+    function closeMenu() { /* no popover menu anymore */ }
 
     function cancelActive() {
       if (activeAbort) activeAbort.abort();
@@ -520,7 +649,6 @@
       const ctl = new AbortController();
       activeAbort = ctl;
       updateButton();
-      if (menu && !menu.hidden) renderMenu();
 
       const progBanner = $('jobs');
       const showJob = (stageText, p) => {
@@ -618,7 +746,7 @@
           onDuetUpdated?.(track);
         }
         const sec = ((header.elapsed_ms || 0) / 1000).toFixed(1);
-        toast(`男女声分离完成（${sec}s），可点击「男女分轨」切换纯男声 / 纯女声 / 练男声伴奏`, 5000);
+        toast(`男女声分离完成（${sec}s），已在播放栏上方展开「男女声部」工具条`, 5000);
       } catch (e) {
         if (ctl.signal.aborted) {
           toast('已取消男女声分离');
@@ -637,17 +765,13 @@
           $('jobCancel').onclick = prevCancelHandler;
         }
         updateButton();
-        if (menu && !menu.hidden) renderMenu();
       }
     }
 
-    if (btn && menu) {
+    if (btn) {
       btn.onclick = () => {
-        const show = menu.hidden;
         hideMenus?.();
-        if (show) renderMenu();
-        menu.hidden = !show;
-        btn.setAttribute('aria-expanded', String(show));
+        openSetupDialog(s.track);
       };
     }
 
@@ -661,7 +785,6 @@
     }
 
     function load(track) {
-      closeMenu();
       if (track) {
         track.activeVoicePart = 'all';
         if (track.duet?.maleAi && !track.duet.maleOut) ensureRemixed(track, false);
@@ -673,6 +796,7 @@
       if (track?.duet?.maleAi) {
         ensureRemixed(track, true);
         studio.monitor.refreshStem();
+        renderBar();
         onDuetUpdated?.(track);
       }
     }

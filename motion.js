@@ -30,7 +30,14 @@ function slidingSelection(host){
   let previous;
   function sync(){
     const selected=host.querySelector('button[aria-pressed=true]');
-    if(!selected?.offsetWidth){host.removeAttribute('data-slide');previous=null;return}
+    if(!selected?.offsetWidth){
+      host.removeAttribute('data-slide');
+      host.setAttribute('data-empty','');
+      host.style.setProperty('--pill-width','0px');
+      previous=null;
+      return;
+    }
+    host.removeAttribute('data-empty');
     const moving=previous&&previous!==selected;
     host.toggleAttribute('data-slide',!!moving);
     host.style.setProperty('--pill-x',selected.offsetLeft+'px');

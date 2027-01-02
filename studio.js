@@ -255,6 +255,8 @@
       if(which!=='mix') {
         url=URL.createObjectURL(wav(which));
         player.src=url;
+        const tTarget=audio.currentTime;
+        player.addEventListener('loadedmetadata',()=>{if(stem===which&&Math.abs(player.currentTime-tTarget)>.08)player.currentTime=tTarget},{once:true});
       }else {player.removeAttribute('src');player.load()}
       level();
       for(const b of group.children) b.setAttribute('aria-pressed',b.dataset.stem===which);
