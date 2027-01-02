@@ -25,6 +25,10 @@ pub struct DuetEnvStatus {
     pub python: Option<String>,
     pub model: Option<String>,
     pub config: Option<String>,
+    pub dereverb_model: Option<String>,
+    pub dereverb_config: Option<String>,
+    pub duet_model: Option<String>,
+    pub duet_config: Option<String>,
     pub model_name: Option<String>,
     pub message: String,
 }
@@ -110,7 +114,32 @@ fn candidate_dirs(home: &Path, custom_dir: Option<&str>) -> Vec<PathBuf> {
     dirs
 }
 
-fn find_in_dir(root: &Path) -> Option<(PathBuf, PathBuf, PathBuf, String)> {
+struct FoundEnv {
+    python: PathBuf,
+    model: PathBuf,
+    config: PathBuf,
+    dereverb_model: Option<PathBuf>,
+    dereverb_config: Option<PathBuf>,
+    duet_model: Option<PathBuf>,
+    duet_config: Option<PathBuf>,
+    model_name: String,
+}
+
+fn find_optional_pair(
+    models_dir: &Path,
+    ckpt: &str,
+    cfg: &str,
+) -> (Option<PathBuf>, Option<PathBuf>) {
+    let m = models_dir.join(ckpt);
+    let c = models_dir.join(cfg);
+    if m.is_file() && c.is_file() {
+        (Some(m), Some(c))
+    } else {
+        (None, None)
+    }
+}
+
+fn find_in_dir(root: &Path) -> Option<FoundEnv> {
     if !root.is_dir() {
         return None;
     }
@@ -162,7 +191,7 @@ fn find_in_dir(root: &Path) -> Option<(PathBuf, PathBuf, PathBuf, String)> {
             }
         }
     }
-    let (model, model_name) = chosen_model?;
+    let (model, base_name) = chosen_model?;
 
     let mut config = models_dir.join("config_chorus_male_female_bs_roformer.yaml");
     if !config.is_file() {
@@ -176,19 +205,54 @@ fn find_in_dir(root: &Path) -> Option<(PathBuf, PathBuf, PathBuf, String)> {
             })?;
     }
 
-    Some((python, model, config, model_name))
+    let (dereverb_model, dereverb_config) = find_optional_pair(
+        &models_dir,
+        "dereverb_echo_mbr_v2_sdr_dry_13.4843.ckpt",
+        "config_dereverb_echo_mbr_v2.yaml",
+    );
+    let (duet_model, duet_config) = find_optional_pair(
+        &models_dir,
+        "model_mel_band_roformer_ep_0_sdr_7.9319_fixed.ckpt",
+        "config_mel_band_roformer_duet_dual-mlp2.yaml",
+    );
+
+    let model_name = match (dereverb_model.is_some(), duet_model.is_some()) {
+        (true, true) => "G1 合唱增强（去混响 + aufr33 + MelBand-Duet）".to_string(),
+        (false, true) => format!("{base_name} + MelBand-Duet"),
+        (true, false) => format!("去混响 + {base_name}"),
+        (false, false) => base_name,
+    };
+
+    Some(FoundEnv {
+        python,
+        model,
+        config,
+        dereverb_model,
+        dereverb_config,
+        duet_model,
+        duet_config,
+        model_name,
+    })
 }
 
 pub fn check_env(home: &Path, custom_dir: Option<&str>) -> DuetEnvStatus {
     for dir in candidate_dirs(home, custom_dir) {
-        if let Some((python, model, config, model_name)) = find_in_dir(&dir) {
+        if let Some(found) = find_in_dir(&dir) {
             return DuetEnvStatus {
                 ready: true,
                 dir: dir.to_string_lossy().into_owned(),
-                python: Some(python.to_string_lossy().into_owned()),
-                model: Some(model.to_string_lossy().into_owned()),
-                config: Some(config.to_string_lossy().into_owned()),
-                model_name: Some(model_name),
+                python: Some(found.python.to_string_lossy().into_owned()),
+                model: Some(found.model.to_string_lossy().into_owned()),
+                config: Some(found.config.to_string_lossy().into_owned()),
+                dereverb_model: found
+                    .dereverb_model
+                    .map(|p| p.to_string_lossy().into_owned()),
+                dereverb_config: found
+                    .dereverb_config
+                    .map(|p| p.to_string_lossy().into_owned()),
+                duet_model: found.duet_model.map(|p| p.to_string_lossy().into_owned()),
+                duet_config: found.duet_config.map(|p| p.to_string_lossy().into_owned()),
+                model_name: Some(found.model_name),
                 message: "男女声分离引擎已就绪".to_string(),
             };
         }
@@ -203,6 +267,10 @@ pub fn check_env(home: &Path, custom_dir: Option<&str>) -> DuetEnvStatus {
         python: None,
         model: None,
         config: None,
+        dereverb_model: None,
+        dereverb_config: None,
+        duet_model: None,
+        duet_config: None,
         model_name: None,
         message: "未检测到男女声分离环境（需包含 .venv\\Scripts\\python.exe 与 models 下的 BS-RoFormer 模型）".to_string(),
     }
@@ -316,6 +384,20 @@ pub fn run_separation(
     if auto_check {
         cmd.arg("--auto-check");
     }
+    if let (Some(dm), Some(dc)) = (&env.dereverb_model, &env.dereverb_config) {
+        cmd.arg("--dereverb-model")
+            .arg(dm)
+            .arg("--dereverb-config")
+            .arg(dc);
+    }
+    if let (Some(pm), Some(pc)) = (&env.duet_model, &env.duet_config) {
+        cmd.arg("--duet-model")
+            .arg(pm)
+            .arg("--duet-config")
+            .arg(pc)
+            .arg("--duet-overlap")
+            .arg("4");
+    }
 
     let mut child = cmd
         .spawn()
@@ -361,7 +443,13 @@ pub fn run_separation(
         let stage = val.get("stage").and_then(|v| v.as_str()).unwrap_or("");
         let prog = val.get("progress").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
         match stage {
-            "load" => job.set_progress("load", prog, "正在加载男女声模型…"),
+            "load" => {
+                let msg = val
+                    .get("label")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("正在加载男女声模型…");
+                job.set_progress("load", prog, msg);
+            }
             "probe" => {
                 let msg = val
                     .get("reason")
@@ -372,10 +460,14 @@ pub fn run_separation(
             "running" => {
                 let done = val.get("done").and_then(|v| v.as_u64()).unwrap_or(0);
                 let total = val.get("total").and_then(|v| v.as_u64()).unwrap_or(0);
+                let label = val
+                    .get("label")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("男女声 AI 分离中");
                 let msg = if total > 0 {
-                    format!("男女声 AI 分离中（{done}/{total} 段）…")
+                    format!("{label}（{done}/{total} 段）…")
                 } else {
-                    "男女声 AI 分离中…".to_string()
+                    format!("{label}…")
                 };
                 job.set_progress("running", prog, &msg);
             }
@@ -547,6 +639,36 @@ mod tests {
         let status = check_env(Path::new("."), Some(tmp.to_str().unwrap()));
         assert!(status.ready);
         assert!(status.model_name.unwrap().contains("aufr33"));
+
+        // Adding dereverb + MelBand-Duet models activates G1 enhanced pipeline
+        fs::write(
+            tmp.join("models")
+                .join("dereverb_echo_mbr_v2_sdr_dry_13.4843.ckpt"),
+            b"ckpt",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("models").join("config_dereverb_echo_mbr_v2.yaml"),
+            b"yaml",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("models")
+                .join("model_mel_band_roformer_ep_0_sdr_7.9319_fixed.ckpt"),
+            b"ckpt",
+        )
+        .unwrap();
+        fs::write(
+            tmp.join("models")
+                .join("config_mel_band_roformer_duet_dual-mlp2.yaml"),
+            b"yaml",
+        )
+        .unwrap();
+        let enhanced = check_env(Path::new("."), Some(tmp.to_str().unwrap()));
+        assert!(enhanced.ready);
+        assert!(enhanced.dereverb_model.is_some());
+        assert!(enhanced.duet_model.is_some());
+        assert!(enhanced.model_name.unwrap().contains("G1"));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

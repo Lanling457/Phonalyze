@@ -96,3 +96,41 @@ test('unpackDuetBinary decodes aligned header and float32 stems', () => {
   assert.ok(Math.abs(maleAi[0] - 0.5) < 1e-6);
   assert.ok(Math.abs(femaleAi[1] - 0.2) < 1e-6);
 });
+
+test('viterbiSegment snaps solo handoffs to silence gaps and protects weak chorus harmonies', () => {
+  const sr = 1000;
+  // 0-3s: male solo, 3.0-3.3s: silence breath gap, 3.3-6.3s: female solo,
+  // 6.3-6.6s: breath gap, 6.6-9.0s: chorus (female loud 0.25, male weak harmony 0.08 ~ -25 dB)
+  const n = 9000;
+  const voice = new Float32Array(n);
+  const male = new Float32Array(n);
+  const female = new Float32Array(n);
+  for (let i = 0; i < 3000; i++) {
+    const s = 0.25 * Math.sin(i * 0.12);
+    voice[i] = s;
+    male[i] = s;
+    female[i] = 0.0005 * Math.sin(i * 0.2);
+  }
+  for (let i = 3300; i < 6300; i++) {
+    const s = 0.25 * Math.sin(i * 0.22);
+    voice[i] = s;
+    male[i] = 0.0005 * Math.sin(i * 0.12);
+    female[i] = s;
+  }
+  for (let i = 6600; i < 9000; i++) {
+    const sm = 0.08 * Math.sin(i * 0.12);
+    const sf = 0.25 * Math.sin(i * 0.22);
+    voice[i] = sm + sf;
+    male[i] = sm;
+    female[i] = sf;
+  }
+  const segs = DuetGender.viterbiSegment(voice, male, female, sr);
+  assert.equal(segs.length, 3);
+  assert.equal(segs[0].role, 'male');
+  assert.equal(segs[1].role, 'female');
+  assert.equal(segs[2].role, 'duet');
+  // Boundary between male solo and female solo must snap cleanly inside the 3.0-3.3s breath gap
+  assert.ok(segs[0].end >= 2.95 && segs[0].end <= 3.35, `expected handoff in [2.95, 3.35], got ${segs[0].end}`);
+  // Boundary into chorus must snap cleanly inside the 6.3-6.6s breath gap
+  assert.ok(segs[1].end >= 6.25 && segs[1].end <= 6.65, `expected chorus start in [6.25, 6.65], got ${segs[1].end}`);
+});

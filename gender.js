@@ -219,9 +219,181 @@
     return out;
   }
 
+  function percentile(arr, a, b, q) {
+    if (b <= a) return -90;
+    const slice = Array.from(arr.subarray(a, b)).sort((x, y) => x - y);
+    const idx = clamp(Math.floor((slice.length - 1) * q), 0, slice.length - 1);
+    return slice[idx];
+  }
+
+  function viterbiSegment(voice, maleAi, femaleAi, sampleRate, opts = {}) {
+    const n = Math.min(voice?.length || 0, maleAi?.length || 0, femaleAi?.length || 0);
+    if (!n || !sampleRate) return [];
+    const hop = Math.max(1, Math.round(sampleRate * 0.05)); // 50ms frames
+    const nFrames = Math.floor(n / hop);
+    if (nFrames < 4) {
+      return [{
+        index: 0,
+        start: 0,
+        end: n / sampleRate,
+        text: '第 1 段',
+        fromLyrics: false,
+        role: 'duet',
+        maleDb: Math.round(rmsDbSlice(maleAi, 0, n) * 10) / 10,
+        femaleDb: Math.round(rmsDbSlice(femaleAi, 0, n) * 10) / 10,
+      }];
+    }
+
+    const switchCost = Number(opts.switchCost ?? 16.0);
+    const soloMarginDb = Number(opts.soloMarginDb ?? 10.5);
+    const oppSilentDb = Number(opts.oppSilentDb ?? -33.0);
+
+    const vDb = new Float64Array(nFrames);
+    const mDb = new Float64Array(nFrames);
+    const fDb = new Float64Array(nFrames);
+    for (let t = 0; t < nFrames; t++) {
+      const a = t * hop;
+      const b = a + hop;
+      vDb[t] = rmsDbSlice(voice, a, b);
+      mDb[t] = rmsDbSlice(maleAi, a, b);
+      fDb[t] = rmsDbSlice(femaleAi, a, b);
+    }
+
+    const dp = new Float64Array(nFrames * 3);
+    const back = new Uint8Array(nFrames * 3);
+
+    const emitAt = (t, out) => {
+      if (vDb[t] < -44) {
+        out[0] = 0; out[1] = 0; out[2] = 0;
+        return;
+      }
+      const diff = mDb[t] - fDb[t];
+      const fActive = Math.max(0, (fDb[t] - oppSilentDb) / 3);
+      const mActive = Math.max(0, (mDb[t] - oppSilentDb) / 3);
+      const fStrong = Math.pow(Math.max(0, (fDb[t] - -29) / 2.5), 1.5);
+      const mStrong = Math.pow(Math.max(0, (mDb[t] - -29) / 2.5), 1.5);
+
+      out[0] = Math.max(0, (soloMarginDb - diff) / 4) + 3.2 * fActive + 4.0 * fStrong + (mDb[t] < -40 ? 5 : 0);
+      out[1] = Math.max(0, (soloMarginDb + diff) / 4) + 3.2 * mActive + 4.0 * mStrong + (fDb[t] < -40 ? 5 : 0);
+
+      const onlyM = Math.max(0, (diff - soloMarginDb) / 4.5) * (fDb[t] < oppSilentDb ? 1 : 0);
+      const onlyF = Math.max(0, (-diff - soloMarginDb) / 4.5) * (mDb[t] < oppSilentDb ? 1 : 0);
+      out[2] = 0.30 + 1.5 * (onlyM + onlyF);
+    };
+
+    const e = [0, 0, 0];
+    emitAt(0, e);
+    dp[0] = e[0]; dp[1] = e[1]; dp[2] = e[2];
+
+    for (let t = 1; t < nFrames; t++) {
+      emitAt(t, e);
+      const pen = switchCost * (vDb[t] < -40 ? 0.20 : (vDb[t] < -32 ? 0.55 : 1.0));
+      const pBase = (t - 1) * 3;
+      const cBase = t * 3;
+      for (let s = 0; s < 3; s++) {
+        let bestP = s;
+        let bestV = dp[pBase + s];
+        for (let p = 0; p < 3; p++) {
+          if (p === s) continue;
+          const val = dp[pBase + p] + pen;
+          if (val < bestV) {
+            bestV = val;
+            bestP = p;
+          }
+        }
+        dp[cBase + s] = bestV + e[s];
+        back[cBase + s] = bestP;
+      }
+    }
+
+    const states = new Uint8Array(nFrames);
+    const lastBase = (nFrames - 1) * 3;
+    let cur = 0;
+    if (dp[lastBase + 1] < dp[lastBase + cur]) cur = 1;
+    if (dp[lastBase + 2] < dp[lastBase + cur]) cur = 2;
+    states[nFrames - 1] = cur;
+    for (let t = nFrames - 2; t >= 0; t--) {
+      cur = back[(t + 1) * 3 + cur];
+      states[t] = cur;
+    }
+
+    const names = ['male', 'female', 'duet'];
+    const segs = [];
+    let runState = states[0];
+    let startF = 0;
+    for (let t = 1; t <= nFrames; t++) {
+      if (t === nFrames || states[t] !== runState) {
+        segs.push({ startF, endF: t, role: names[runState] });
+        if (t < nFrames) {
+          runState = states[t];
+          startF = t;
+        }
+      }
+    }
+
+    // Merge tiny micro-islands (< 0.9s) sandwiched between matching neighbors unless minority voice is active
+    let changed = true;
+    while (changed && segs.length > 2) {
+      changed = false;
+      for (let i = 1; i < segs.length - 1; i++) {
+        const dur = (segs[i].endF - segs[i].startF) * 0.05;
+        if (dur < 0.9 && segs[i - 1].role === segs[i + 1].role) {
+          const parent = segs[i - 1].role;
+          if (parent === 'female' && percentile(mDb, segs[i].startF, segs[i].endF, 0.85) > -28) continue;
+          if (parent === 'male' && percentile(fDb, segs[i].startF, segs[i].endF, 0.85) > -28) continue;
+          segs[i - 1].endF = segs[i + 1].endF;
+          segs.splice(i, 2);
+          changed = true;
+          break;
+        }
+      }
+    }
+
+    // Silence-snap every boundary to the quietest vocal frame within +/- 0.55s (11 frames)
+    for (let i = 0; i < segs.length - 1; i++) {
+      const b = segs[i].endF;
+      const lo = Math.max(segs[i].startF + 2, b - 11);
+      const hi = Math.min(segs[i + 1].endF - 2, b + 11);
+      if (lo < hi) {
+        let best = lo;
+        let bestCost = Infinity;
+        for (let k = lo; k < hi; k++) {
+          const cost = vDb[k] + 0.35 * Math.abs(k - b);
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = k;
+          }
+        }
+        if (vDb[best] < -32) {
+          segs[i].endF = best;
+          segs[i + 1].startF = best;
+        }
+      }
+    }
+
+    const duration = n / sampleRate;
+    return segs.map((seg, idx) => {
+      const start = (seg.startF * hop) / sampleRate;
+      const end = idx === segs.length - 1 ? duration : (seg.endF * hop) / sampleRate;
+      const a = Math.round(start * sampleRate);
+      const b = Math.round(end * sampleRate);
+      return {
+        index: idx,
+        start,
+        end,
+        text: `第 ${idx + 1} 段`,
+        fromLyrics: false,
+        role: seg.role,
+        maleDb: Math.round(rmsDbSlice(maleAi, a, b) * 10) / 10,
+        femaleDb: Math.round(rmsDbSlice(femaleAi, a, b) * 10) / 10,
+      };
+    });
+  }
+
   const DuetGender = {
     buildSegments,
     classifySegments,
+    viterbiSegment,
     remixStems,
     makeSubtract,
     unpackDuetBinary,
@@ -267,8 +439,12 @@
       if (forceRebuildSegments || !Array.isArray(d.segments) || !d.segments.length) {
         const lrc = lyrics?.getLines?.() || [];
         const delay = lyrics?.getDelay?.() || 0;
-        const raw = buildSegments(track.voice, track.sampleRate, lrc, delay);
-        const classified = classifySegments(raw, d.maleAi, d.femaleAi, track.sampleRate);
+        const lyricSegs = Array.isArray(lrc) && lrc.length >= 2
+          ? buildSegments(track.voice, track.sampleRate, lrc, delay)
+          : [];
+        const classified = lyricSegs.length && lyricSegs[0].fromLyrics
+          ? classifySegments(lyricSegs, d.maleAi, d.femaleAi, track.sampleRate)
+          : viterbiSegment(track.voice, d.maleAi, d.femaleAi, track.sampleRate);
         if (!forceRebuildSegments && Array.isArray(d.roles) && d.roles.length === classified.length) {
           classified.forEach((seg, i) => {
             if (['male', 'female', 'duet'].includes(d.roles[i])) seg.role = d.roles[i];
@@ -277,7 +453,8 @@
         d.segments = classified;
         d.roles = classified.map(x => x.role);
       }
-      const fidelity = Number.isFinite(d.fidelity) ? d.fidelity : (Number(s.prefs.duetFidelity) || 0.2);
+      const prefFid = Number(s.prefs.duetFidelity);
+      const fidelity = Number.isFinite(d.fidelity) ? d.fidelity : (Number.isFinite(prefFid) ? prefFid : 0.1);
       d.fidelity = fidelity;
       const { maleOut, femaleOut } = remixStems(track.voice, d.maleAi, d.femaleAi, track.sampleRate, {
         fidelity,
@@ -319,7 +496,7 @@
       if (!hasDuet) return;
 
       const stem = studio.monitor.currentStem();
-      const fid = track.duet.fidelity ?? 0.2;
+      const fid = track.duet.fidelity ?? 0.1;
       const segs = track.duet.segments || [];
       const nMale = segs.filter(x => x.role === 'male').length;
       const nFemale = segs.filter(x => x.role === 'female').length;
@@ -459,7 +636,7 @@
           modelName: '外部导入 WAV',
           device: 'import',
           elapsedMs: 0,
-          fidelity: Number.isFinite(Number(s.prefs.duetFidelity)) ? Number(s.prefs.duetFidelity) : 0.2,
+          fidelity: Number.isFinite(Number(s.prefs.duetFidelity)) ? Number(s.prefs.duetFidelity) : 0.1,
           segments: null,
           roles: null,
         };
@@ -504,7 +681,7 @@
         <div class="duet-choices">
           ${isWinDesktop ? `
             <button type="button" class="duet-choice primary" id="dcRunAi">
-              <span><b>${hasDuet ? '重新 AI 拆分男女声' : 'AI 拆分男女声（本地 GPU）'}</b><small>复用当前纯人声，使用 BS-RoFormer 拆出男声与女声并提取双轨音高</small></span>
+              <span><b>${hasDuet ? '重新 AI 拆分男女声' : 'AI 拆分男女声（本地 GPU）'}</b><small>复用当前纯人声，自动启用去混响 + 男女声定位 + 合唱精细分离（含维特比无歌词独唱切分）</small></span>
             </button>
             <button type="button" class="duet-choice" id="dcRunProbe">
               <span><b>先 3 秒检测是否合唱再拆分</b><small>单人独唱自动跳过，确认是男女合唱再跑完整分离</small></span>
@@ -602,7 +779,7 @@
         }
       };
 
-      const sourceHint = segs[0]?.fromLyrics ? '按当前同步歌词分句' : '当前无歌词，已按人声停顿自动分段';
+      const sourceHint = segs[0]?.fromLyrics ? '按当前同步歌词分句' : '当前无歌词，已通过全局维特比算法自动识别独唱与合唱段';
       showDialog('逐句声部标轨（男 / 女 / 合）', `
         <div class="role-head">
           <small>${sourceHint} · 独唱句直通无损原人声，合唱句走 AI 分离</small>
@@ -736,7 +913,7 @@
           modelName: header.model_name || '',
           device: header.device || '',
           elapsedMs: header.elapsed_ms || 0,
-          fidelity: Number.isFinite(Number(s.prefs.duetFidelity)) ? Number(s.prefs.duetFidelity) : 0.2,
+          fidelity: Number.isFinite(Number(s.prefs.duetFidelity)) ? Number(s.prefs.duetFidelity) : 0.1,
           segments: null,
           roles: null,
         };
