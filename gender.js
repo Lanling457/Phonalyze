@@ -365,6 +365,7 @@
           studio.monitor.refreshStem();
           studio.saveTrack?.(track);
           renderBar();
+          onDuetUpdated?.(track);
           toast('已切换合唱保真度并实时重混', 1800);
         };
       }

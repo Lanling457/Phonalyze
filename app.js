@@ -68,7 +68,7 @@
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   gender=createGenderController({s,studio,lyrics,toast,showDialog,hideMenus,seek,
     onVoicePartChange:part=>applyVoicePart(part),
-    onDuetUpdated:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh();render()}});
+    onDuetUpdated:track=>{videoWorkspace.duetChanged?.(track);if(!$('review').hidden||review.isFloatOpen?.())review.refresh();render()}});
   const onlineFetch=createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
   if($('onlineImport')) $('onlineImport').onclick=()=>onlineFetch.open();
   const metronome=createMetronome(audio,soundContext,toast);

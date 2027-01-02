@@ -3084,7 +3084,8 @@ body.gallery { --spine:clamp(199px,17vw,263px); display:grid; grid-template-colu
               <label>帧率<select id="filmFps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
             </div>
             <label class="film-field">视频主题<select id="filmTheme"><option value="follow">跟随工作台</option></select></label>
-            <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option></select></label>
+            <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option><option value="male" hidden>纯男声</option><option value="female" hidden>纯女声</option><option value="practice-male" hidden>练男声伴奏（伴奏+女声）</option><option value="practice-female" hidden>练女声伴奏（伴奏+男声）</option></select></label>
+            <label class="film-field" id="filmPartRow" hidden>音高声部<select id="filmPart"><option value="auto">自动匹配音轨</option><option value="all">全部音高</option><option value="male">男声音高</option><option value="female">女声音高</option></select></label>
           </div>
           <div class="film-section">
             <h3>分析显示</h3>
@@ -10504,6 +10505,7 @@ initMusic();
           studio.monitor.refreshStem();
           studio.saveTrack?.(track);
           renderBar();
+          onDuetUpdated?.(track);
           toast('已切换合唱保真度并实时重混', 1800);
         };
       }
@@ -13030,7 +13032,20 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
   const $=id=>document.getElementById(id);
   const {time,clamp}=Music;
   const view=$('videoSetup'),cv=$('filmPreview'),seek=$('filmSeek'),wave=$('filmWave');
-  const range=$('filmRange'),source=$('filmAudio'),volume=$('filmVolume');
+  const range=$('filmRange'),source=$('filmAudio'),partSelect=$('filmPart'),partRow=$('filmPartRow'),volume=$('filmVolume');
+  const duetSources=['male','female','practice-male','practice-female'];
+  function syncAudioOptions(song){
+    const hasDuet=!!song?.duet?.maleOut&&!!song?.duet?.femaleOut;
+    source.options[1].textContent=song?.demo?'主旋律':'人声';
+    for(const opt of source.options){
+      const isDuet=duetSources.includes(opt.value);
+      opt.hidden=isDuet&&!hasDuet;
+      opt.disabled=isDuet?!hasDuet:(opt.value!=='original'&&!song?.voice);
+    }
+    if(partRow) partRow.hidden=!hasDuet;
+    if(!hasDuet&&duetSources.includes(source.value)) source.value='original';
+    if(!hasDuet&&partSelect) partSelect.value='auto';
+  }
   const layouts=view.querySelectorAll('[data-layout]');
   const drafts=new WeakMap();
   let previous=null,continuous=false;
@@ -13060,7 +13075,10 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
     $('filmLyrics').checked=!!item.lyric.lines.length&&options.lyrics;
     ed.layers.find(l=>l.id==='lyrics').visible=$('filmLyrics').checked;
     item.pendingSource=item.song.analyzing&&!item.song.voice?options.source:null;
-    source.value=item.song.voice?options.source:'original';
+    syncAudioOptions(item.song);
+    const hasDuet=!!item.song.duet?.maleOut&&!!item.song.duet?.femaleOut;
+    source.value=(duetSources.includes(options.source)?hasDuet:!!item.song.voice)?options.source:'original';
+    if(partSelect) partSelect.value=hasDuet&&(options.part||'auto')||'auto';
     reuse.hidden=true;
     editor.applyStyle(safe);
     toast(ed.layers.some(l=>l.visible&&(l.id==='mask'||l.id.startsWith('mosaic')))?
@@ -13088,7 +13106,8 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
   function settings(){
     const opts={theme:$('filmTheme').value,title:$('filmName').value,artist:$('filmArtist').value,
       layout:item.layout,size:+$('filmSize').value,fps:+$('filmFps').value,
-      source:source.value,lyrics:$('filmLyrics').checked,spectrum:$('filmSpec').checked,
+      source:source.value,part:partSelect?partSelect.value:'auto',
+      lyrics:$('filmLyrics').checked,spectrum:$('filmSpec').checked,
       cover:$('filmCover').checked,confidence:$('filmConfidence').checked};
     if(range.value!=='all')opts.clip=bounds().slice();
     if(item.edit){
@@ -13177,6 +13196,11 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
       const song={draftLyrics:lyrics.draft(),pitchRevision:track.pitchRevision??studio.pitchRevision};
       // AudioBuffer and the live spectrogram cannot be structured-cloned.
       for(const key of ['name','original','video','format','channels','duration','sampleRate','mode','demo','builtin','embedded','title','artist','cover','frames','hop','chroma','voice','mdxBackend','analyzing'])song[key]=track[key];
+      if(track.baseFrames)song.frames=track.baseFrames;
+      if(track.duet?.maleAi&&track.duet?.femaleAi){
+        const d=track.duet;
+        song.duet={maleAi:d.maleAi,femaleAi:d.femaleAi,maleFrames:d.maleFrames,femaleFrames:d.femaleFrames,hop:d.hop,fidelity:d.fidelity,roles:d.roles,modelName:d.modelName,device:d.device,elapsedMs:d.elapsedMs};
+      }
       if(!song.original)song.samples=track.samples;
       await movieDraftStore('save',id,{name,song,draft:drafts.get(track)});
       savedProjects.set(track,{id,name});
@@ -13248,8 +13272,15 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
     c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
     const {song,t}=item;
     const {duration}=song;
-    const samples=source.value==='voice'?song.voice:song.samples;
-    const subtract=source.value==='backing'?song.voice:null;
+    const sv=source.value;
+    const samples=sv==='voice'?song.voice
+      :sv==='male'&&song.duet?.maleOut?song.duet.maleOut
+      :sv==='female'&&song.duet?.femaleOut?song.duet.femaleOut
+      :song.samples;
+    const subtract=sv==='backing'?song.voice
+      :sv==='practice-male'&&song.duet?.femaleOut?DuetGender.makeSubtract(song.voice,song.duet.femaleOut)
+      :sv==='practice-female'&&song.duet?.maleOut?DuetGender.makeSubtract(song.voice,song.duet.maleOut)
+      :null;
     const x=sec=>clamp(sec/duration*w,1,w-1);
     const [a,b]=bounds().map(x),now=x(t);
     const count=Math.ceil(w/4);
@@ -13381,8 +13412,23 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
         }else node.connect(gain);
         sources.push(node);
       };
-      if(source.value!=='voice')connect(song.buffer||mono(song.samples,'mixBuffer'));
-      if(source.value!=='original')connect(mono(song.voice,'voiceBuffer'),source.value==='backing');
+      const sv=source.value;
+      if(sv==='male'&&song.duet?.maleOut){
+        connect(mono(song.duet.maleOut,'maleBuffer'));
+      }else if(sv==='female'&&song.duet?.femaleOut){
+        connect(mono(song.duet.femaleOut,'femaleBuffer'));
+      }else if(sv==='practice-male'&&song.duet?.femaleOut){
+        connect(song.buffer||mono(song.samples,'mixBuffer'));
+        connect(mono(song.voice,'voiceBuffer'),true);
+        connect(mono(song.duet.femaleOut,'femaleBuffer'),false);
+      }else if(sv==='practice-female'&&song.duet?.maleOut){
+        connect(song.buffer||mono(song.samples,'mixBuffer'));
+        connect(mono(song.voice,'voiceBuffer'),true);
+        connect(mono(song.duet.maleOut,'maleBuffer'),false);
+      }else{
+        if(sv!=='voice')connect(song.buffer||mono(song.samples,'mixBuffer'));
+        if(sv!=='original')connect(mono(song.voice,'voiceBuffer'),sv==='backing');
+      }
       gain.gain.value=muted?0:+volume.value/100;
       gain.connect(ctx.destination);
       const when=ctx.currentTime+.015;
@@ -13466,6 +13512,7 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
   for(const btn of layouts)btn.onclick=()=>{item.layout=btn.dataset.layout;rebuild()};
   view.querySelector('.film-form').oninput=e=>{
     if(e.target===source)item.pendingSource=null;
+    if(e.target===source||e.target===partSelect)item.cache={};
     const resume=playback&&e.target===source;
     if(resume)pause();
     rebuild();
@@ -13488,11 +13535,12 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
     range.options[2].disabled=!ab;
     range.value=draft?.choice==='ab'&&!ab?'all':draft?.choice||'all';
     item.custom=draft?.custom||[0,song.duration];
-    source.options[1].textContent=song.demo?'主旋律':'人声';
-    for(const opt of source.options)opt.disabled=opt.value!=='original'&&!song.voice;
+    syncAudioOptions(song);
     item.inheritLyrics=draft?.inheritLyrics;
     item.pendingSource=song.analyzing&&!song.voice?opts.source:null;
-    source.value=song.voice?opts.source:'original';
+    const hasDuet=!!song.duet?.maleOut&&!!song.duet?.femaleOut;
+    source.value=(duetSources.includes(opts.source)?hasDuet:!!song.voice)?opts.source:'original';
+    if(partSelect) partSelect.value=hasDuet?(opts.part||'auto'):'auto';
     $('filmLyrics').checked=!!lyric.lines.length&&opts.lyrics;
     $('filmLyrics').disabled=!lyric.lines.length;
     $('filmCover').checked=!!song.cover&&opts.cover;$('filmCover').disabled=!song.cover;
@@ -13623,16 +13671,22 @@ function createVideoWorkspace({s,lyrics,toast,hideMenus,soundContext,useTrack,st
   function analysisChanged(song){
     if(item?.song!==song)return;
     // Preserve transport, chosen layers, edits and selection while enabling stems.
-    for(const opt of source.options)opt.disabled=opt.value!=='original'&&!song.voice;
+    syncAudioOptions(song);
     if(item.pendingSource&&song.voice&&item.pendingSource!=='original'){
       if(playback)toast('分轨已就绪，暂停后将沿用上个视频的音轨');
       else source.value=item.pendingSource;
     }
     if(!playback||!song.voice)item.pendingSource=null;
-    item.cache={};item.wave=null;
+    item.cache={};item.wave=null;item.maleBuffer=null;item.femaleBuffer=null;
     rebuild();
   }
-  return {load,close,keydown,lyricsChanged,analysisChanged,get visible(){return !view.hidden},refresh:rebuild};
+  function duetChanged(song){
+    if(item?.song!==song)return;
+    syncAudioOptions(song);
+    item.cache={};item.wave=null;item.maleBuffer=null;item.femaleBuffer=null;
+    rebuild();
+  }
+  return {load,close,keydown,lyricsChanged,analysisChanged,duetChanged,get visible(){return !view.hidden},refresh:rebuild};
 }
 if(typeof module!=='undefined')module.exports={readMovieTime,movieRange,movieStyleSnapshot};
 
@@ -13640,20 +13694,68 @@ if(typeof module!=='undefined')module.exports={readMovieTime,movieRange,movieSty
 <script>
 // Snapshot just the analysis and selected sound. No DOM, playback speed,
 // monitor gain, microphone stream or metronome is captured.
+function resolveFilmPart(song,options){
+  const requested=options.part||'auto';
+  if(!song.duet?.maleFrames?.length || !song.duet?.femaleFrames?.length) return 'all';
+  if(requested==='male'||requested==='female'||requested==='all') return requested;
+  if(options.source==='male'||options.source==='practice-male') return 'male';
+  if(options.source==='female'||options.source==='practice-female') return 'female';
+  return song.activeVoicePart==='male'||song.activeVoicePart==='female'?song.activeVoicePart:'all';
+}
+function filmTrackForPart(song,settings,part,preview){
+  const music=typeof Music!=='undefined'?Music:require('./music.js');
+  const activePart=song.activeVoicePart||'all';
+  if(part===activePart){
+    const {duration,frames,notes,low,high,hop,keys}=song;
+    const track={duration,frames,notes,low,high,hop,keys:keys||[]};
+    if(!preview){
+      track.frames=frames.map(({time,value,y,hz})=>({time,value,y,hz}));
+      track.notes=notes.map(({start,end,n,confidence})=>({start,end,n,confidence}));
+    }
+    return track;
+  }
+  const srcFrames=part==='male'?song.duet.maleFrames
+    :part==='female'?song.duet.femaleFrames
+    :(song.baseFrames||song.frames);
+  const cloned={
+    duration:song.duration,
+    hop:song.duet?.hop||song.hop,
+    keys:song.keys||[],
+    samples:song.samples,
+    sampleRate:song.sampleRate,
+    frames:srcFrames.map(f=>({time:f.time,hz:f.hz,confidence:f.confidence}))
+  };
+  music.prepare(cloned,{...settings,energy:false,minConfidence:0});
+  if(settings?.minConfidence) music.filterBlocks(cloned,settings.minConfidence);
+  const track={duration:cloned.duration,frames:cloned.frames,notes:cloned.notes,low:cloned.low,high:cloned.high,hop:cloned.hop,keys:cloned.keys};
+  if(!preview){
+    track.frames=track.frames.map(({time,value,y,hz})=>({time,value,y,hz}));
+    track.notes=track.notes.map(({start,end,n,confidence})=>({start,end,n,confidence}));
+  }
+  return track;
+}
 function filmProject(song,settings,lyrics,options,preview=false){
-  const {duration,frames,notes,low,high,hop,keys}=song;
+  const {duration}=song;
   const {clip,layout,size,fps,source}=options;
   const wide=layout==='wide',long=size===1080?1920:1280;
   const {buffer}=song;
+  const isDuetSource=['male','female','practice-male','practice-female'].includes(source);
   if(source!=='original'&&!song.voice)throw Error('请先分离人声和伴奏');
+  if(isDuetSource&&(!song.duet?.maleOut||!song.duet?.femaleOut))throw Error('请先完成男女声分轨');
   if(clip && !(clip[0]>=0 && clip[1]>clip[0] && clip[1]<=duration))throw Error('A–B 片段超出歌曲范围');
-  const track={duration,frames,notes,low,high,hop,keys:keys||[]};
-  // Filter changes mutate frames in place. Freeze them before the first await,
-  // retaining only the fields that will actually be drawn by the worker.
-  if(!preview){
-    track.frames=frames.map(({time,value,y,hz})=>({time,value,y,hz}));
-    track.notes=notes.map(({start,end,n,confidence})=>({start,end,n,confidence}));
-  }
+  const part=resolveFilmPart(song,options);
+  const track=filmTrackForPart(song,settings,part,preview);
+  const makeSub=(v,partner)=>{
+    const n=Math.min(v.length,partner.length),sub=new Float32Array(n);
+    for(let i=0;i<n;i++)sub[i]=v[i]-partner[i];
+    return sub;
+  };
+  let workerSource=source;
+  let vocal=song.voice;
+  if(source==='male'){workerSource='voice';vocal=song.duet.maleOut}
+  else if(source==='female'){workerSource='voice';vocal=song.duet.femaleOut}
+  else if(source==='practice-male'){workerSource='backing';vocal=makeSub(song.voice,song.duet.femaleOut)}
+  else if(source==='practice-female'){workerSource='backing';vocal=makeSub(song.voice,song.duet.maleOut)}
   return {
     layers:options.layers, translation:options.translation, segments:options.segments,
     palette:(typeof module==='undefined'?Theme:require('./theme.js')).resolve(options.theme),
@@ -13661,11 +13763,11 @@ function filmProject(song,settings,lyrics,options,preview=false){
     title:options.title.trim()||song.title||song.name,artist:options.artist.trim(),
     bpm:song.bpm,lines:options.lyrics?lyrics.lines:[],delay:lyrics.delay,
     showSpectrum:options.spectrum,melody:!!song.demo,
-    mix:song.samples,vocal:song.voice,sampleRate:song.sampleRate,
-    stereo:source!=='voice' && buffer?.numberOfChannels===2?
+    mix:song.samples,vocal,sampleRate:song.sampleRate,
+    stereo:workerSource!=='voice' && buffer?.numberOfChannels===2?
       [buffer.getChannelData(0),buffer.getChannelData(1)]:null,
     start:clip?clip[0]:0,end:clip?clip[1]:duration,
-    width:wide?long:size,height:wide?size:long,fps,source
+    width:wide?long:size,height:wide?size:long,fps,source:workerSource,voicePart:part
   };
 }
 
@@ -13675,8 +13777,11 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,useTrack,stu
   const mac=window.phonalyzeDesktop?.platform==='macos'||/Mac/i.test(navigator.platform||'');
   let active=null,renderedPath='';
   function defaults(song,lyric){
+    const curStem=studio?.monitor?.currentStem?.()||'mix';
+    const hasDuet=!!song.duet?.maleOut&&!!song.duet?.femaleOut;
+    const source=hasDuet&&['male','female','practice-male','practice-female'].includes(curStem)?curStem:'original';
     return {title:song.title||song.name,artist:song.artist||'',layout:'wide',size:1080,fps:30,
-      source:'original',spectrum:s.spectrum,lyrics:lyric.visible,cover:!!song.cover,confidence:s.prefs.showConfidence};
+      source,part:'auto',spectrum:s.spectrum,lyrics:lyric.visible,cover:!!song.cover,confidence:s.prefs.showConfidence};
   }
   async function artwork(song){
     if(!song.cover)return null;
@@ -13815,8 +13920,10 @@ function createVideoExporter({s,lyrics,toast,hideMenus,soundContext,useTrack,stu
   }
   async function start(song,lyric,opts){
     const id=crypto.getRandomValues(new Uint32Array(2));
+    const partSuffix={male:' 纯男声',female:' 纯女声','practice-male':' 练男声','practice-female':' 练女声'}[opts.source]
+      ||(opts.part==='male'?' 男声音高':opts.part==='female'?' 女声音高':'');
     const job={id:(BigInt(id[0])<<32n|BigInt(id[1])).toString(),seq:0,aacSeq:0,parts:[],time:performance.now(),
-      name:(opts.title.trim()||song.name).slice(0,62)+' - 音乐分析'+(opts.layout==='tall'?' 竖屏':'')+(opts.clip?' 片段':'')};
+      name:(opts.title.trim()||song.name).slice(0,56)+' - 音乐分析'+partSuffix+(opts.layout==='tall'?' 竖屏':'')+(opts.clip?' 片段':'')};
     active=job;
     status('rendering','正在准备分析视频…',job.name);
     $('filmProgress').value=0;
@@ -14341,7 +14448,7 @@ function createEditions(s,lyrics,seek){
   const review=createReview({s,lyrics,practice,audio,seek,selectAB,resetAB,play,showPitch,setSpeed,download,toast});
   gender=createGenderController({s,studio,lyrics,toast,showDialog,hideMenus,seek,
     onVoicePartChange:part=>applyVoicePart(part),
-    onDuetUpdated:()=>{if(!$('review').hidden||review.isFloatOpen?.())review.refresh();render()}});
+    onDuetUpdated:track=>{videoWorkspace.duetChanged?.(track);if(!$('review').hidden||review.isFloatOpen?.())review.refresh();render()}});
   const onlineFetch=createOnlineFetch({s,studio,practice,showDialog,toast,dialog});
   if($('onlineImport')) $('onlineImport').onclick=()=>onlineFetch.open();
   const metronome=createMetronome(audio,soundContext,toast);

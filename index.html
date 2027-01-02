@@ -376,7 +376,8 @@
               <label>帧率<select id="filmFps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
             </div>
             <label class="film-field">视频主题<select id="filmTheme"><option value="follow">跟随工作台</option></select></label>
-            <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option></select></label>
+            <label class="film-field">音轨<select id="filmAudio"><option value="original">原曲</option><option value="voice">人声</option><option value="backing">伴奏</option><option value="male" hidden>纯男声</option><option value="female" hidden>纯女声</option><option value="practice-male" hidden>练男声伴奏（伴奏+女声）</option><option value="practice-female" hidden>练女声伴奏（伴奏+男声）</option></select></label>
+            <label class="film-field" id="filmPartRow" hidden>音高声部<select id="filmPart"><option value="auto">自动匹配音轨</option><option value="all">全部音高</option><option value="male">男声音高</option><option value="female">女声音高</option></select></label>
           </div>
           <div class="film-section">
             <h3>分析显示</h3>

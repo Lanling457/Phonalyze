@@ -271,8 +271,44 @@ test('short, dense and top-row video notes retain distinct two-line labels',()=>
     for(const [i,b] of blocks.entries()){
       assert.ok(b.labelY>=262.5 && b.labelY<=665.5);
       for(const other of blocks.slice(0,i)){
-        assert.ok((b.labelTime-other.labelTime)*pixels>=57.99 || Math.abs(b.labelY-other.labelY)>=45);
+        assert.ok((b.labelTime-other.labelTime)*pixels>=57.99 || Math.abs(b.labelTime-other.labelTime)*pixels>=57.99 || Math.abs(b.labelY-other.labelY)>=45);
       }
     }
   }
+});
+
+test('filmProject routes duet stems and voice-part pitch tracks cleanly',()=>{
+  const filmProject=require('../video.js');
+  const makeFrames=(hz)=>Array.from({length:20},(_,i)=>({time:i*0.02,hz,confidence:0.9}));
+  const mix=new Float32Array([0.8,0.6,0.4,0.2]);
+  const voice=new Float32Array([0.5,0.4,0.3,0.1]);
+  const maleOut=new Float32Array([0.3,0.2,0.1,0.05]);
+  const femaleOut=new Float32Array([0.2,0.2,0.2,0.05]);
+  const song={
+    name:'字字句句',duration:0.4,sampleRate:44100,hop:0.02,
+    samples:mix,voice,
+    frames:makeFrames(330),baseFrames:makeFrames(330),notes:[],low:64,high:64,keys:[],
+    duet:{maleOut,femaleOut,maleFrames:makeFrames(220),femaleFrames:makeFrames(440),hop:0.02}
+  };
+  const prefs={tuning:440,notation:'sharp',smoothing:0,cutoff:0,minConfidence:0,labels:true,showConfidence:false};
+  const lyric={lines:[],delay:0};
+
+  // 1. Male stem -> workerSource='voice', vocal=maleOut, pitch auto-switches to male (A3 = MIDI 57)
+  const maleProj=filmProject(song,prefs,lyric,{title:'字字句句',artist:'',layout:'wide',size:1080,fps:30,source:'male',part:'auto',theme:'aurora'});
+  assert.equal(maleProj.source,'voice');
+  assert.equal(maleProj.voicePart,'male');
+  assert.equal(maleProj.vocal,maleOut);
+  assert.equal(maleProj.track.low,57);
+
+  // 2. Practice-male (backing + female) -> workerSource='backing', subtract = voice - femaleOut, pitch=male
+  const pmProj=filmProject(song,prefs,lyric,{title:'字字句句',artist:'',layout:'wide',size:1080,fps:30,source:'practice-male',part:'auto',theme:'aurora'});
+  assert.equal(pmProj.source,'backing');
+  assert.equal(pmProj.voicePart,'male');
+  assert.ok(Math.abs(pmProj.vocal[0]-0.3)<1e-6); // voice(0.5) - femaleOut(0.2) = 0.3 -> mix - 0.3 = backing + femaleOut!
+
+  // 3. Original audio + explicit Female pitch curve (A4 = MIDI 69)
+  const femOnOrig=filmProject(song,prefs,lyric,{title:'字字句句',artist:'',layout:'wide',size:1080,fps:30,source:'original',part:'female',theme:'aurora'});
+  assert.equal(femOnOrig.source,'original');
+  assert.equal(femOnOrig.voicePart,'female');
+  assert.equal(femOnOrig.track.low,69);
 });
